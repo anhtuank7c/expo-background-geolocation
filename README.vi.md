@@ -12,20 +12,22 @@ Theo dõi vị trí nền (background location) tiết kiệm pin cho Expo, xây
 | TypeScript (`src/`, `plugin/`) | ✅ compile sạch (`tsc`, strict) |
 | Kotlin (`android/`) | ✅ compile được (Gradle `assembleDebug`) |
 | Swift (`ios/`) | ✅ compile được (xcodebuild, Xcode 27.2) |
-| Chạy trên thiết bị | 🟡 Luồng foreground **và** phân phối khi chạy nền lúc di chuyển đã chạy trên thiết bị thật Android (API 30, có whitelist Doze); iOS mới chỉ chạy luồng foreground trên simulator |
+| Chạy trên thiết bị | 🟡 Luồng foreground **và** phân phối khi chạy nền lúc di chuyển đã chạy trên thiết bị thật Android (API 30), gồm cả lần chạy không whitelist Doze / tắt autostart MIUI; iOS mới chỉ chạy luồng foreground trên simulator |
 
 Lượt build đầu tiên đã xong. Trên thiết bị Android thật và trên simulator iOS, luồng foreground chạy
 thông suốt: permission → `start` → một location fix → odometer → hàng đợi SQLite, cùng với foreground
 service của Android, và dọn dẹp khi `stop`. Trên thiết bị Android, **phân phối khi chạy nền lúc di
-chuyển** cũng đã chạy: với app ở nền và màn hình tắt, 289 fix được truyền liên tục trong 33 phút với
-nhịp đều ~3 giây (distance filter 10 m, độ chính xác trung bình ~2.8 m), mỗi fix đều lưu vào SQLite,
-và tiến trình không hề bị kill. Lần chạy đó **có whitelist Doze** (trường hợp tốt nhất), và odometer
-bị cộng dư ở đầu phiên do các fix cache cũ (chưa có bộ lọc speed-jump).
+chuyển** cũng đã chạy, qua hai lần với app ở nền và màn hình tắt (đo bằng cách soi trực tiếp các hàng
+SQLite): một lần có whitelist Doze (289 fix trong 33 phút) và một **lần thực tế không whitelist Doze,
+tắt autostart MIUI** (206 fix trong 36 phút). Cả hai lần, tiến trình đều không bị kill và foreground
+service vẫn trụ. Một giới hạn tìm thấy: chế độ nền "Restricted" của Android hạ cấp service và làm hỏng
+việc phân phối. Odometer bị cộng dư ở đầu phiên do các fix cache cũ (chưa có bộ lọc speed-jump).
 
-**Vẫn chưa kiểm chứng** (đừng dựa vào các phần này): phân phối khi chạy nền của Android *khi không*
-whitelist Doze / khi tắt autostart của OEM, phân phối nền/suspended trên iOS (iOS mới chỉ chạy trên
-simulator), phát hiện dừng dựa trên chuyển động, geofence enter/exit, HTTP sync, và luồng boot/headless
-của Android (`HeadlessDispatcher` vẫn là stub). iOS chưa chạy trên một chiếc iPhone thật.
+**Vẫn chưa kiểm chứng** (đừng dựa vào các phần này): phân phối khi chạy nền lúc **đứng yên** đủ lâu để
+vào deep Doze (cả hai lần đều đang di chuyển) và đường đánh thức phụ thuộc vào nó, phân phối nền/suspended
+trên iOS (iOS mới chỉ chạy trên simulator), phát hiện dừng dựa trên chuyển động (đo riêng), geofence
+**băng qua ranh giới**, HTTP sync, và luồng boot/headless của Android (`HeadlessDispatcher` vẫn là stub).
+iOS chưa chạy trên một chiếc iPhone thật.
 
 Đây là một thư viện giai đoạn đầu, **chưa phải** một thư viện hoàn chỉnh. **Đừng publish lên npm hay
 giao cho người dùng cho tới khi luồng chạy nền và geofence được kiểm chứng trên thiết bị thật** — mảng

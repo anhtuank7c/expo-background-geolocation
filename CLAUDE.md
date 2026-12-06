@@ -22,7 +22,7 @@ Surviving force-quit is explicitly **out of scope** — see `docs/platform-compl
 | `src/`, `plugin/` TypeScript | compiles clean under `tsc --strict` |
 | `android/` Kotlin | compiles (Gradle `assembleDebug`). First build needed one fix: `requestPermission` passed lambdas to a `Promise`-taking helper |
 | `ios/` Swift | compiles (xcodebuild, Xcode 27.2 / Swift 6.4.2); no changes were needed |
-| On device / simulator | Android: the foreground path **and** background delivery while moving **ran on a physical device** (Redmi Note 8 Pro, API 30; the background run was Doze-whitelisted — best case). iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
+| On device / simulator | Android: the foreground path **and** background delivery while moving **ran on a physical device** (Redmi Note 8 Pro, API 30) — including a realistic run with no Doze whitelist and MIUI autostart off. iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
 
 The first build pass (2026-12-06) is done. What ran end to end on Android hardware and the iOS
 simulator: the `ready` event over the native→JS bridge, the config plugin's Info.plist / manifest
@@ -30,22 +30,32 @@ permission strings, `requestPermission` (Android resolved ALWAYS via the API-30 
 `start` → a real/simulated location fix → odometer → the SQLite queue, the Android foreground service
 (`isForeground=true` with its notification), and `stop` tearing the service down while retaining the queue.
 
-**Android background delivery while moving (2026-12-06):** with the app backgrounded and the screen
-off, 289 fixes streamed over 33 minutes at a steady ~3 s cadence while moving (distanceFilter 10 m,
-avg accuracy 2.8 m, ~6.5 km traced), each persisted to SQLite, and the process (same pid throughout)
-was never killed — verified by direct SQLite row inspection, not the UI. The large inter-fix gaps were
-all near-stationary stretches where the distance filter correctly suppressed redundant fixes, not
-dropouts. **This run was Doze-whitelisted — the best case, not the realistic one.** The odometer is
-accurate for real movement (~10–13 m per 3 s fix) but over-counts badly at session start (first fixes
-summed stale/cached FusedLocationProvider positions: 0 → ~22 km in ~84 s with speed 0); there is no
-`speedJumpFilter` yet — see `TODO(speed-jump)`.
+**Android background delivery while moving (2026-12-06):** verified on the Redmi Note 8 Pro across two
+runs, app backgrounded with the screen off, measured by direct SQLite row inspection (not the UI).
+Run 1 (Doze-whitelisted, best case): 289 fixes over 33 min at ~3 s cadence, avg accuracy 2.8 m, ~6.5 km.
+Run 2 (**realistic hostile config — no Doze whitelist, MIUI autostart off, background app-op at
+default**): 206 fixes over 36.5 min at ~8.6 s cadence while moving, avg accuracy 3.8 m, ~2.3 km. In both
+runs the process (pid unchanged) was never killed and the foreground service stayed `isForeground=true`
+throughout. Most large inter-fix gaps coincided with near-stationary stretches (distance filter
+suppressing), not dropouts — though run 2 had one ~5.6 min gap that could not be fully disambiguated
+from the filtered data (`is_moving` stayed 1); delivery resumed cleanly after.
 
-**Still unverified anywhere — do not describe these as working:** Android background delivery *without*
-the Doze whitelist / with OEM autostart off (the realistic case that separates this from libraries that
-die in the field), iOS background/suspended delivery (iOS has only run on a simulator), motion-based
-stop detection (hardware off while stationary — the verified run kept moving, so `is_moving` stayed 1),
-geofence enter/exit, HTTP sync (no server wired), and the Android boot/headless path
-(`HeadlessDispatcher` is still a stub). iOS has never run on a physical iPhone.
+**Known limit found:** under Android's explicit **"Restricted"** background bucket
+(`RUN_ANY_IN_BACKGROUND=ignore`), the FGS is demoted (`isForeground=false`) the instant the app
+backgrounds — background delivery breaks there. That is an opt-in user setting, not the default.
+
+The odometer is accurate for real movement (~10–13 m per 3 s fix) but over-counts badly at session
+start (first fixes summed stale/cached FusedLocationProvider positions: 0 → ~22 km in ~84 s with
+speed 0); there is no `speedJumpFilter` yet — see `TODO(speed-jump)`.
+
+**Still unverified anywhere — do not describe these as working:** background delivery while the device
+is **stationary** long enough to enter deep Doze (both verified runs kept moving) and the
+stationary→moving wake path that depends on it (geofence / significant-change); iOS background/suspended
+delivery (iOS has only run on a simulator); motion-based stop detection in isolation (a
+`motionchange STATIONARY` did fire at the end of run 1, but hardware-off-while-stationary was not cleanly
+measured); geofence **boundary crossing** (an at-start ENTER fired, but no outside→inside crossing was
+tested); HTTP sync (no server wired); and the Android boot/headless path (`HeadlessDispatcher` is still
+a stub). iOS has never run on a physical iPhone.
 
 **Do not describe this library as working, tested, feature-complete or production-ready beyond the
 device/simulator-verified foreground path above** — in README, docs, commit messages or npm metadata —
