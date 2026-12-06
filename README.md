@@ -13,7 +13,7 @@ dependency.
 | TypeScript (`src/`, `plugin/`) | ✅ compiles clean (`tsc`, strict) |
 | Kotlin (`android/`) | ✅ compiles (Gradle `assembleDebug`) |
 | Swift (`ios/`) | ✅ compiles (xcodebuild, Xcode 27.2) |
-| On-device run | 🟡 Android foreground path **and** background delivery while moving run on a real device (API 30), incl. no Doze whitelist / autostart off; stop-detection + deep-Doze FGS survival verified. ⚠️ the stationary **wake path does not fire on this OEM** without a battery-optimization exemption. iOS foreground path on a simulator only |
+| On-device run | 🟡 Android verified on a real device (API 30): foreground path, background delivery while moving (incl. no Doze whitelist / autostart off), stop-detection, deep-Doze FGS survival, and — **with a battery-optimization exemption** — the stationary **wake path** and **geofence boundary crossing** (A/B verified). ⚠️ *without* the exemption the wake path does not fire on this OEM (MIUI). iOS foreground path on a simulator only |
 
 The first build pass is done. On Android hardware and the iOS simulator, the
 foreground path runs end to end: permission → `start` → a location fix → odometer
@@ -26,25 +26,30 @@ and the foreground service stayed up. Also verified: motion-based **stop detecti
 hardware switches off when stationary) and the foreground service **surviving forced deep
 Doze**, and the **resume path** works end to end when triggered.
 
-⚠️ **The one thing that failed: the field wake path.** With the app stationary, backgrounded
-and screen-off on this OEM (MIUI) without a battery-optimization exemption, a real walk
-produced *no* geofence-exit or activity-transition — so tracking never resumed. The wake
-code is correct (verified by review + a working `changePace` resume); the OS/OEM simply does
-not deliver the background wake broadcasts to an unexempted app. This is the classic reason
-background location "dies in the field" on Chinese OEM ROMs, and it needs a disable-battery-
-optimization / autostart flow (not yet built). The odometer also over-counts at session start
-from stale cached fixes (no speed-jump filter yet).
+⚠️ **The wake path needs a battery-optimization exemption on this OEM — and with one, it works.**
+First run: with the app stationary, backgrounded and screen-off on MIUI *without* an exemption, a
+real walk produced *no* geofence-exit or activity-transition, so tracking never resumed — the classic
+reason background location "dies in the field" on Chinese OEM ROMs. The wake code was never the problem
+(verified by review + a working `changePace` resume); the OS/OEM simply withholds the background wake
+broadcasts from an unexempted app. An **A/B on the same device confirmed the cure**: with a
+battery-optimization exemption applied, the identical walk woke the app — **95 background fixes vs zero
+un-exempted** — and the **user-geofence EXIT/ENTER were recorded**. So this ships with a first-class
+disable-battery-optimization / OEM auto-start flow (`requestIgnoreBatteryOptimizations()`,
+`openSettings('autostart')`, plugin opt-in `enableBatteryOptimizationExemption`). The odometer still
+over-counts at session start from stale cached fixes (no speed-jump filter yet).
 
-**Still unverified / known-failing** (don't rely on these yet): the **wake path on
-battery-optimized OEMs** (fails without an exemption; works-with-exemption not yet confirmed),
-iOS background/suspended delivery (iOS has run on a simulator only), geofence **boundary
-crossing** (rides the same OEM delivery path), HTTP sync, and the Android boot/headless path
-(`HeadlessDispatcher` is a stub). iOS has not run on a physical iPhone.
+**Still unverified / known-failing** (don't rely on these yet): **iOS background/suspended delivery**
+(iOS has run on a simulator only — never a physical iPhone), **HTTP sync** (no server wired), the
+Android **boot/headless** path (`HeadlessDispatcher` is a stub), and the `activitychange` **audit row**
+(persistence is wired and compiles, but needs a real activity transition to exercise). Location rows are
+tagged with an `event` (`motionchange`/`activitychange`/`geofence`) so a background trace is auditable
+without a JS listener; the SQLite migration for that column is device-verified.
 
-This is an early library, not a shipping one. **Do not publish it to npm or ship it
-to users until the background and geofence paths are verified on real devices** —
-prior art in this space is littered with repos whose READMEs claim feature parity
-over code that has never been driven; don't add another.
+This is an early library, not a shipping one. The Android background and geofence paths are now
+verified on real hardware (with the exemption), but **iOS has only run on a simulator** — so **do not
+publish to npm or ship for iOS until it is driven on a physical iPhone**. Prior art in this space is
+littered with repos whose READMEs claim feature parity over code that has never been driven; don't add
+another.
 
 ## What works by design, and what doesn't
 

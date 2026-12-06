@@ -12,7 +12,7 @@ Theo dõi vị trí nền (background location) tiết kiệm pin cho Expo, xây
 | TypeScript (`src/`, `plugin/`) | ✅ compile sạch (`tsc`, strict) |
 | Kotlin (`android/`) | ✅ compile được (Gradle `assembleDebug`) |
 | Swift (`ios/`) | ✅ compile được (xcodebuild, Xcode 27.2) |
-| Chạy trên thiết bị | 🟡 Luồng foreground **và** phân phối khi chạy nền lúc di chuyển đã chạy trên thiết bị thật Android (API 30), gồm cả lần không whitelist Doze / tắt autostart; đã kiểm chứng phát hiện dừng + FGS sống qua deep Doze. ⚠️ đường **đánh thức lúc đứng yên không kích hoạt trên OEM này** nếu không miễn trừ battery-optimization. iOS mới chỉ chạy luồng foreground trên simulator |
+| Chạy trên thiết bị | 🟡 Đã kiểm chứng trên thiết bị thật Android (API 30): luồng foreground, phân phối khi chạy nền lúc di chuyển (gồm cả lần không whitelist Doze / tắt autostart), phát hiện dừng, FGS sống qua deep Doze, và — **khi có miễn trừ battery-optimization** — đường **đánh thức lúc đứng yên** cùng **băng qua ranh giới geofence** (kiểm chứng A/B). ⚠️ *không* có miễn trừ thì đường đánh thức không kích hoạt trên OEM này (MIUI). iOS mới chỉ chạy luồng foreground trên simulator |
 
 Lượt build đầu tiên đã xong. Trên thiết bị Android thật và trên simulator iOS, luồng foreground chạy
 thông suốt: permission → `start` → một location fix → odometer → hàng đợi SQLite, cùng với foreground
@@ -24,24 +24,30 @@ service vẫn trụ. Cũng đã kiểm chứng: **phát hiện dừng** dựa tr
 yên), foreground service **sống qua forced deep Doze**, và đường **resume** chạy thông suốt khi được kích
 hoạt.
 
-⚠️ **Thứ duy nhất thất bại: đường đánh thức thực địa.** Với app đứng yên, chạy nền, màn hình tắt trên OEM
-này (MIUI) mà không miễn trừ battery-optimization, một lần đi bộ thật **không** sinh ra geofence-exit hay
-activity-transition nào — nên tracking không bao giờ resume. Code đánh thức là đúng (đã review + `changePace`
-resume chạy được); chỉ là OS/OEM không gửi broadcast đánh thức cho app chưa được miễn trừ. Đây chính là lý
-do kinh điển khiến background location "chết ngoài thực địa" trên ROM OEM Trung Quốc, và cần một luồng tắt
-battery-optimization / autostart (chưa làm). Odometer cũng bị cộng dư ở đầu phiên do fix cache cũ (chưa có
-bộ lọc speed-jump).
+⚠️ **Đường đánh thức cần miễn trừ battery-optimization trên OEM này — và khi có, nó chạy.** Lần đầu: với
+app đứng yên, chạy nền, màn hình tắt trên MIUI *không* có miễn trừ, một lần đi bộ thật **không** sinh ra
+geofence-exit hay activity-transition nào, nên tracking không bao giờ resume — lý do kinh điển khiến
+background location "chết ngoài thực địa" trên ROM OEM Trung Quốc. Code đánh thức chưa bao giờ là vấn đề
+(đã review + `changePace` resume chạy được); chỉ là OS/OEM giữ lại broadcast đánh thức với app chưa miễn
+trừ. Một **A/B trên cùng thiết bị đã xác nhận cách chữa**: khi áp dụng miễn trừ battery-optimization, đúng
+lần đi bộ đó đã đánh thức app — **95 fix chạy nền so với 0 khi chưa miễn trừ** — và **EXIT/ENTER của geofence
+người dùng được ghi lại**. Nên bản này ship kèm một luồng tắt battery-optimization / OEM auto-start hạng nhất
+(`requestIgnoreBatteryOptimizations()`, `openSettings('autostart')`, opt-in plugin
+`enableBatteryOptimizationExemption`). Odometer vẫn bị cộng dư ở đầu phiên do fix cache cũ (chưa có bộ lọc
+speed-jump).
 
-**Vẫn chưa kiểm chứng / đã biết lỗi** (đừng dựa vào các phần này): đường **đánh thức trên OEM tối ưu pin**
-(thất bại nếu không miễn trừ; chưa xác nhận hoạt-động-khi-có-miễn-trừ), phân phối nền/suspended trên iOS
-(iOS mới chỉ chạy trên simulator), geofence **băng qua ranh giới** (đi cùng đường phân phối OEM đó), HTTP
-sync, và luồng boot/headless của Android (`HeadlessDispatcher` vẫn là stub).
-iOS chưa chạy trên một chiếc iPhone thật.
+**Vẫn chưa kiểm chứng / đã biết lỗi** (đừng dựa vào các phần này): **phân phối nền/suspended trên iOS** (iOS
+mới chỉ chạy trên simulator — chưa bao giờ trên iPhone thật), **HTTP sync** (chưa nối server), luồng
+**boot/headless** của Android (`HeadlessDispatcher` vẫn là stub), và **audit row `activitychange`** (phần lưu
+đã nối và compile, nhưng cần một activity-transition thật để chạy). Các location row được gắn `event`
+(`motionchange`/`activitychange`/`geofence`) để một trace nền có thể kiểm toán mà không cần JS listener;
+migration SQLite cho cột đó đã kiểm chứng trên thiết bị.
 
-Đây là một thư viện giai đoạn đầu, **chưa phải** một thư viện hoàn chỉnh. **Đừng publish lên npm hay
-giao cho người dùng cho tới khi luồng chạy nền và geofence được kiểm chứng trên thiết bị thật** — mảng
-này đầy rẫy những repo có README tuyên bố parity đầy đủ trên code chưa từng được chạy thật; đừng tạo
-thêm một cái nữa.
+Đây là một thư viện giai đoạn đầu, **chưa phải** một thư viện hoàn chỉnh. Luồng chạy nền và geofence trên
+Android nay đã được kiểm chứng trên phần cứng thật (khi có miễn trừ), nhưng **iOS mới chỉ chạy trên
+simulator** — nên **đừng publish lên npm hay ship cho iOS cho tới khi nó được chạy trên iPhone thật**. Mảng
+này đầy rẫy những repo có README tuyên bố parity đầy đủ trên code chưa từng được chạy thật; đừng tạo thêm
+một cái nữa.
 
 ## Những gì hoạt động theo thiết kế, và những gì chưa
 
