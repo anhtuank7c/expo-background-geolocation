@@ -75,17 +75,19 @@ stationary with the GPS hardware off, a real out-and-back walk **woke the app**:
 ~17 min, all `is_moving=1`, avg accuracy 3.7 m, ~1.12 km odometer, ~10 s cadence, pid unchanged, FGS
 `isForeground=true` throughout — against **zero** fixes un-exempted. Root cause (OEM broadcast suppression)
 and fix (the exemption) are both confirmed. The GMS geofencing subsystem starting by broadcast 4 s before
-the first fix points to the **geofence-exit** channel as the trigger. **Caveat:** the exact trigger channel
-and the *user*-geofence EXIT/ENTER were not post-hoc observable — geofence events aren't persisted to SQLite,
-and the JS event sink was absent while backgrounded (invariant #5 working: native persisted all 95 fixes with
-no JS). This argues for persisting geofence events and finishing the headless path so such runs are auditable.
+the first fix points to the **geofence-exit** channel as the trigger. **User-geofence boundary crossing is
+also now VERIFIED** from the same run: the walk recorded an **EXIT at 20:03:15 and an ENTER at 20:14:26** on
+the user fence (persisted as location rows carrying `geofence_identifier`/`geofence_action` — the SDK's
+model; `TrackingController.kt:156`, `TrackingController.swift:237`). The JS event sink was absent while
+backgrounded, but persistence is native and unconditional (invariant #5), so the DB captured every geofence
+event with no JS alive. The only residual observability gap is the *internal* wake trigger itself (the
+stationary-fence exit / activity transition) and activity-change events, which are not written as audit rows.
 
 **Still unverified / known-failing — do not describe these as working:** iOS background/suspended delivery
-(iOS has only run on a simulator); geofence **boundary crossing** of a *user* fence (an at-start ENTER
-fired, but no outside→inside crossing has been observed — the exempt-wake run couldn't audit EXIT/ENTER,
-see the caveat above); HTTP sync (no server wired); and the Android boot/headless path (`HeadlessDispatcher`
-is still a stub). iOS has never run on a physical iPhone. (The Android **field wake path with a
-battery-optimization exemption** is now verified — see the A/B follow-up above; without the exemption it
+(iOS has only run on a simulator); HTTP sync (no server wired); and the Android boot/headless path
+(`HeadlessDispatcher` is still a stub). iOS has never run on a physical iPhone. (The Android **field wake
+path with a battery-optimization exemption** and **user-geofence boundary crossing** are now verified — see
+the A/B follow-up above; without the exemption it
 does not wake.)
 
 **Do not describe this library as working, tested, feature-complete or production-ready beyond the
