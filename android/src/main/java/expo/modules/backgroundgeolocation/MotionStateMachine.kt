@@ -332,6 +332,13 @@ class MotionStateMachine(
         // that is jitter, not travel, and it is how odometers drift to the moon
         // while a phone sits on a desk.
         val noiseFloor = (previous.accuracy + fix.accuracy) / 2f
+        // TODO(speed-jump): this floor only rejects jumps that are too SMALL. It has
+        // no upper bound, so a stale/cached first fix from the previous location sails
+        // through: a device-verified run (2026-12-06) over-counted 0 -> ~22 km in ~84 s
+        // right after start(), with reported speed 0. Add a speedJumpFilter — reject (or
+        // cap) a segment whose implied speed (metres / elapsedSeconds, see instantSpeed
+        // above) exceeds a sane threshold, and prefer discarding the first post-start fix
+        // until accuracy settles. Keep this identical in MotionStateMachine.swift.
         if (metres > noiseFloor) odometer += metres
     }
 

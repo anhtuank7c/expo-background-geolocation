@@ -28,6 +28,19 @@ class GeofenceEngine(private val context: Context) {
         LocationServices.getGeofencingClient(context)
     }
 
+    // TODO(oem-wake): this stationary fence is the primary wake trigger, but on
+    // battery-optimizing OEMs it does not fire. Device test (2026-12-06, Redmi Note
+    // 8 Pro / MIUI, API 30): with the app backgrounded, screen off, NOT whitelisted
+    // and autostart off, a real out-and-back walk produced ZERO geofence-exit AND
+    // ZERO activity-transition broadcasts — the app never woke. The registration,
+    // TransitionReceiver, the activity backstop and the resume path are all correct
+    // (changePace(true) resumes end to end), so the failure is the OS/OEM not
+    // delivering background PendingIntent broadcasts to an app without a
+    // battery-optimization exemption. Needed: a first-class request to disable
+    // battery optimization / allow autostart (ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+    // + OEM-specific autostart guidance in docs), and/or a low-power keep-alive
+    // location request while STATIONARY instead of relying on geofence/activity wake.
+    // Whether the wake fires WITH the exemption is not yet confirmed on this device.
     @SuppressLint("MissingPermission")
     fun setStationaryGeofence(latitude: Double, longitude: Double, radius: Float) {
         clearStationaryGeofence()

@@ -298,37 +298,48 @@ class BackgroundGeolocationModule : Module() {
         val permissions = appContext.permissions
             ?: return promise.reject("E_NO_PERMISSIONS", "Permissions module unavailable", null)
 
+        // expo-modules-core's askForPermissionsWithPermissionsManager *resolves the
+        // Promise it is handed* with the prompt result — it is not a callback API.
+        // Adapt a continuation to that: onPrompted runs once the prompt returns (we
+        // re-read the real grant state via LocationEngine rather than parse the
+        // result bundle), and any rejection is forwarded to the caller's promise.
+        fun resolveAfter(onPrompted: () -> Unit): Promise = object : Promise {
+            override fun resolve(value: Any?) = onPrompted()
+            override fun reject(code: String?, message: String?, cause: Throwable?) =
+                promise.reject(code ?: "E_PERMISSION", message, cause)
+        }
+
         if (permission == "motion") {
             if (Build.VERSION.SDK_INT < 29) return promise.resolve(STATUS_ALWAYS)
             Permissions.askForPermissionsWithPermissionsManager(
                 permissions,
-                { promise.resolve(STATUS_ALWAYS) },
+                resolveAfter { promise.resolve(STATUS_ALWAYS) },
                 Manifest.permission.ACTIVITY_RECOGNITION,
             )
             return
         }
 
+        // Foreground location first; on Android 10+ background is a separate prompt.
         Permissions.askForPermissionsWithPermissionsManager(
             permissions,
-            {
+            resolveAfter {
                 val engine = LocationEngine(context)
-                if (!engine.hasForegroundPermission) {
-                    return@askForPermissionsWithPermissionsManager promise.resolve(STATUS_DENIED)
+                when {
+                    !engine.hasForegroundPermission -> promise.resolve(STATUS_DENIED)
+                    Build.VERSION.SDK_INT < 29 || engine.hasBackgroundPermission ->
+                        promise.resolve(STATUS_ALWAYS)
+                    // Second prompt: background location.
+                    else -> Permissions.askForPermissionsWithPermissionsManager(
+                        permissions,
+                        resolveAfter {
+                            promise.resolve(
+                                if (LocationEngine(context).hasBackgroundPermission) STATUS_ALWAYS
+                                else STATUS_WHEN_IN_USE
+                            )
+                        },
+                        Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+                    )
                 }
-                if (Build.VERSION.SDK_INT < 29 || engine.hasBackgroundPermission) {
-                    return@askForPermissionsWithPermissionsManager promise.resolve(STATUS_ALWAYS)
-                }
-                // Second prompt: background location.
-                Permissions.askForPermissionsWithPermissionsManager(
-                    permissions,
-                    {
-                        promise.resolve(
-                            if (LocationEngine(context).hasBackgroundPermission) STATUS_ALWAYS
-                            else STATUS_WHEN_IN_USE
-                        )
-                    },
-                    Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-                )
             },
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,

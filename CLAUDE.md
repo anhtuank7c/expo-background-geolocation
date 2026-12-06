@@ -20,21 +20,68 @@ Surviving force-quit is explicitly **out of scope** — see `docs/platform-compl
 | Layer | Status |
 |---|---|
 | `src/`, `plugin/` TypeScript | compiles clean under `tsc --strict` |
-| `android/` Kotlin | **never compiled.** No Gradle run has happened |
-| `ios/` Swift | **never compiled.** No Xcode run has happened |
-| Device testing | none |
+| `android/` Kotlin | compiles (Gradle `assembleDebug`). First build needed one fix: `requestPermission` passed lambdas to a `Promise`-taking helper |
+| `ios/` Swift | compiles (xcodebuild, Xcode 27.2 / Swift 6.4.2); no changes were needed |
+| On device / simulator | Android (Redmi Note 8 Pro, API 30): foreground **and** background delivery while moving verified on hardware, incl. a no-whitelist / autostart-off run; stop-detection and deep-Doze FGS-survival verified. **But the stationary→moving wake path does not fire on this OEM without a battery-optimization exemption** (see below). iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
 
-Expect compile errors on the first `expo run:android` / `expo run:ios`. API-surface
-mistakes against `expo-modules-core`, `play-services-location` and CoreLocation are
-likely and are the point of the first build pass.
+The first build pass (2026-12-06) is done. What ran end to end on Android hardware and the iOS
+simulator: the `ready` event over the native→JS bridge, the config plugin's Info.plist / manifest
+permission strings, `requestPermission` (Android resolved ALWAYS via the API-30 settings redirect),
+`start` → a real/simulated location fix → odometer → the SQLite queue, the Android foreground service
+(`isForeground=true` with its notification), and `stop` tearing the service down while retaining the queue.
 
-**Never describe this library as working, tested, feature-complete or production-ready
-in README, docs, commit messages or npm metadata until the corresponding native target
-has actually built and been exercised on a device.** The open-source prior art in this
-category is full of repos whose READMEs claim parity over code that never met a
-compiler; the single biggest differentiator available to this project is not doing that.
-If asked to write marketing-style copy about capabilities, state what is verified and
-what is not.
+**Android background delivery while moving (2026-12-06):** verified on the Redmi Note 8 Pro across two
+runs, app backgrounded with the screen off, measured by direct SQLite row inspection (not the UI).
+Run 1 (Doze-whitelisted, best case): 289 fixes over 33 min at ~3 s cadence, avg accuracy 2.8 m, ~6.5 km.
+Run 2 (**realistic hostile config — no Doze whitelist, MIUI autostart off, background app-op at
+default**): 206 fixes over 36.5 min at ~8.6 s cadence while moving, avg accuracy 3.8 m, ~2.3 km. In both
+runs the process (pid unchanged) was never killed and the foreground service stayed `isForeground=true`
+throughout. Most large inter-fix gaps coincided with near-stationary stretches (distance filter
+suppressing), not dropouts — though run 2 had one ~5.6 min gap that could not be fully disambiguated
+from the filtered data (`is_moving` stayed 1); delivery resumed cleanly after.
+
+**Known limit found:** under Android's explicit **"Restricted"** background bucket
+(`RUN_ANY_IN_BACKGROUND=ignore`), the FGS is demoted (`isForeground=false`) the instant the app
+backgrounds — background delivery breaks there. That is an opt-in user setting, not the default.
+
+The odometer is accurate for real movement (~10–13 m per 3 s fix) but over-counts badly at session
+start (first fixes summed stale/cached FusedLocationProvider positions: 0 → ~22 km in ~84 s with
+speed 0); there is no `speedJumpFilter` yet — see `TODO(speed-jump)`.
+
+**Stop-detection, deep Doze and the wake path (2026-12-06, same device):** Verified — motion-based stop
+detection fires: after ~5.5 min stationary (`stopTimeout` 5 min) the machine demoted to STATIONARY
+(`→ STATIONARY`), the continuous location hardware turned **off** (no fixes written for 11 min, no
+location request in `dumpsys location`), and the stationary geofence was armed. The foreground service
+**survives forced deep Doze** (`dumpsys deviceidle force-idle`, not whitelisted): `mState=IDLE`, pid
+stable, `isForeground=true`. The resume path works end to end: `changePace(true)` → MOVING, hardware back
+on, fix recorded.
+
+**But the field wake path FAILED.** With the app stationary/armed, backgrounded, screen off, not
+whitelisted (MIUI autostart off), a real out-and-back walk delivered **zero** geofence-exit and **zero**
+activity-transition broadcasts — the app never woke, tracking never resumed. This is **not a code bug**:
+`GeofenceEngine.setStationaryGeofence` (EXIT transition), `TransitionReceiver` (declared, `FLAG_MUTABLE`,
+routes EXIT → `onStationaryExit` → `toMoving`), the independent activity backstop in
+`MotionStateMachine.onActivityChange`, and the resume machinery are all correct. Two independent OS→app
+delivery channels failing at once is the signature of **OEM background-broadcast suppression** (Xiaomi and
+peers) for an app without a battery-optimization exemption. See `TODO(oem-wake)` in `GeofenceEngine.kt`.
+The mitigation is a first-class "disable battery optimizations / allow autostart" request + docs, not a
+state-machine change; it is also more evidence for the roadmap's move to `CLLocationUpdate.liveUpdates`
+(iOS) and reconsidering a low-power keep-alive location request over geofence-only wake (Android).
+
+**Still unverified / known-failing — do not describe these as working:** the **field wake path on
+battery-optimized OEMs** (tested — it does not wake without a battery-optimization exemption; whether it
+wakes *with* the exemption is not yet confirmed on this device); iOS background/suspended delivery (iOS
+has only run on a simulator); geofence **boundary crossing** (an at-start ENTER fired, but no
+outside→inside crossing was tested, and user geofences ride the same OEM delivery path); HTTP sync (no
+server wired); and the Android boot/headless path (`HeadlessDispatcher` is still a stub). iOS has never
+run on a physical iPhone.
+
+**Do not describe this library as working, tested, feature-complete or production-ready beyond the
+device/simulator-verified foreground path above** — in README, docs, commit messages or npm metadata —
+until the relevant native path has actually been exercised. The open-source prior art in this category
+is full of repos whose READMEs claim parity over code that was never driven; the single biggest
+differentiator available to this project is not doing that. If asked to write marketing-style copy about
+capabilities, state what is verified and what is not.
 
 ## Architecture invariants
 

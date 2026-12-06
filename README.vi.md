@@ -10,18 +10,38 @@ Theo dõi vị trí nền (background location) tiết kiệm pin cho Expo, xây
 |  | Trạng thái |
 | --- | --- |
 | TypeScript (`src/`, `plugin/`) | ✅ compile sạch (`tsc`, strict) |
-| Kotlin (`android/`) | ⚠️ **chưa từng compile.** Chưa chạy Gradle/Android SDK lần nào |
-| Swift (`ios/`) | ⚠️ **chưa từng compile.** Chưa chạy Xcode lần nào |
-| Kiểm thử trên thiết bị | ❌ chưa có |
+| Kotlin (`android/`) | ✅ compile được (Gradle `assembleDebug`) |
+| Swift (`ios/`) | ✅ compile được (xcodebuild, Xcode 27.2) |
+| Chạy trên thiết bị | 🟡 Luồng foreground **và** phân phối khi chạy nền lúc di chuyển đã chạy trên thiết bị thật Android (API 30), gồm cả lần không whitelist Doze / tắt autostart; đã kiểm chứng phát hiện dừng + FGS sống qua deep Doze. ⚠️ đường **đánh thức lúc đứng yên không kích hoạt trên OEM này** nếu không miễn trừ battery-optimization. iOS mới chỉ chạy luồng foreground trên simulator |
 
-Đây là một scaffold đã viết sẵn kiến trúc và thuật toán lõi, **chưa phải** một thư viện hoàn chỉnh.
-Hãy chờ đợi lỗi compile ở lần `expo run:android` / `expo run:ios` đầu tiên — gần như chắc chắn có lỗi
-về bề mặt API trong `expo-modules-core`, `play-services-location` và CoreLocation, và việc sửa chúng
-chính là mục đích của lượt build đầu tiên.
+Lượt build đầu tiên đã xong. Trên thiết bị Android thật và trên simulator iOS, luồng foreground chạy
+thông suốt: permission → `start` → một location fix → odometer → hàng đợi SQLite, cùng với foreground
+service của Android, và dọn dẹp khi `stop`. Trên thiết bị Android, **phân phối khi chạy nền lúc di
+chuyển** cũng đã chạy, qua hai lần với app ở nền và màn hình tắt (đo bằng cách soi trực tiếp các hàng
+SQLite): một lần có whitelist Doze (289 fix trong 33 phút) và một **lần thực tế không whitelist Doze,
+tắt autostart MIUI** (206 fix trong 36 phút). Cả hai lần, tiến trình đều không bị kill và foreground
+service vẫn trụ. Cũng đã kiểm chứng: **phát hiện dừng** dựa trên chuyển động (phần cứng GPS tắt khi đứng
+yên), foreground service **sống qua forced deep Doze**, và đường **resume** chạy thông suốt khi được kích
+hoạt.
 
-**Đừng publish lên npm hay giao cho người dùng cho tới khi cả hai target native build được và bạn đã
-cầm một thiết bị thật đi vòng vòng để kiểm chứng.** Mảng này đầy rẫy những repo có README tuyên bố
-parity đầy đủ trên code chưa từng qua compiler; đừng tạo thêm một cái nữa.
+⚠️ **Thứ duy nhất thất bại: đường đánh thức thực địa.** Với app đứng yên, chạy nền, màn hình tắt trên OEM
+này (MIUI) mà không miễn trừ battery-optimization, một lần đi bộ thật **không** sinh ra geofence-exit hay
+activity-transition nào — nên tracking không bao giờ resume. Code đánh thức là đúng (đã review + `changePace`
+resume chạy được); chỉ là OS/OEM không gửi broadcast đánh thức cho app chưa được miễn trừ. Đây chính là lý
+do kinh điển khiến background location "chết ngoài thực địa" trên ROM OEM Trung Quốc, và cần một luồng tắt
+battery-optimization / autostart (chưa làm). Odometer cũng bị cộng dư ở đầu phiên do fix cache cũ (chưa có
+bộ lọc speed-jump).
+
+**Vẫn chưa kiểm chứng / đã biết lỗi** (đừng dựa vào các phần này): đường **đánh thức trên OEM tối ưu pin**
+(thất bại nếu không miễn trừ; chưa xác nhận hoạt-động-khi-có-miễn-trừ), phân phối nền/suspended trên iOS
+(iOS mới chỉ chạy trên simulator), geofence **băng qua ranh giới** (đi cùng đường phân phối OEM đó), HTTP
+sync, và luồng boot/headless của Android (`HeadlessDispatcher` vẫn là stub).
+iOS chưa chạy trên một chiếc iPhone thật.
+
+Đây là một thư viện giai đoạn đầu, **chưa phải** một thư viện hoàn chỉnh. **Đừng publish lên npm hay
+giao cho người dùng cho tới khi luồng chạy nền và geofence được kiểm chứng trên thiết bị thật** — mảng
+này đầy rẫy những repo có README tuyên bố parity đầy đủ trên code chưa từng được chạy thật; đừng tạo
+thêm một cái nữa.
 
 ## Những gì hoạt động theo thiết kế, và những gì chưa
 

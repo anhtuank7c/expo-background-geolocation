@@ -20,7 +20,8 @@
       "react-native": "./src/index.ts",
       "default": "./build/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./app.plugin.js": "./app.plugin.js"
   },
   "sideEffects": false,
   "workspaces": [
