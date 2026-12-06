@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # nothing here pushes
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck, ESLint, Prettier
+        run: npm run check
+
+      - name: Build the package and the config plugin
+        run: |
+          npm run build
+          npm run build:plugin
+
+      - name: Inspect the package contents
+        run: npm pack --dry-run
+    # Note: the native Android/iOS code is not built here. It needs the Android
+    # SDK / Xcode and has not yet been compiled; see the README build status.
+    # When the native targets build, add Gradle and xcodebuild jobs.

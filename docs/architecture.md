@@ -1,5 +1,7 @@
 # Architecture
 
+> 🌐 **English** · [Tiếng Việt](architecture.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+
 > Diagrams: `diagrams/expo-background-geolocation.drawio`, page **"Layer architecture"**.
 
 ## The one-paragraph version

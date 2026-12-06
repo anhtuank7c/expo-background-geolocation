@@ -1,5 +1,7 @@
 # Platform compliance
 
+> 🌐 **English** · [Tiếng Việt](platform-compliance.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+
 What the platforms and the stores require, and which of it is the library's job versus the
 host app's. Verified against platform documentation in December 2026; re-check before each
 release, because this is the fastest-moving part of the project.

@@ -1,5 +1,6 @@
 node_modules/
 build/
+plugin/build/
 *.tsbuildinfo
 .expo/
 android/.gradle/
@@ -7,3 +8,14 @@ android/build/
 ios/Pods/
 *.log
 __pycache__/
+
+# Husky v9 regenerates this on `npm install` (prepare: husky).
+.husky/_/
+
+# Example app
+example/.expo/
+example/android/
+example/ios/
+example/dist/
+
+.DS_Store

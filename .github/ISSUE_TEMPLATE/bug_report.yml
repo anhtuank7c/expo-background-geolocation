@@ -1,0 +1,119 @@
+name: Bug report
+description: Something in expo-background-geolocation does not work as documented
+labels: ['bug', 'needs triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. English or Vietnamese is fine.
+        Security problem? Do not file it here, see SECURITY.md.
+        Note: this library has native code and cannot run in Expo Go — a development build is required.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest code and steps that show the problem. A change to the `example/` app or a link to a repository is best.
+      placeholder: |
+        1. ready({ ... }) with this config
+        2. requestPermission(), start()
+        3. Walk 300m / stand still 6 minutes / background the app / force-quit
+        4. Expected `motionchange` / `location`, got ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: expo-background-geolocation version
+      placeholder: '0.1.0'
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `npx expo --version` and `npm ls expo expo-background-geolocation react-native`.
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - iOS
+        - Android
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS version
+      placeholder: 'iPhone 16, iOS 26 / Pixel 8, Android 16 (not a simulator for tracking issues)'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Build type
+      options:
+        - Development build
+        - Release build
+    validations:
+      required: true
+
+  - type: dropdown
+    id: appstate
+    attributes:
+      label: App state when it failed
+      multiple: true
+      options:
+        - Foreground
+        - Backgrounded
+        - Suspended (screen off)
+        - After force-quit (see the force-quit caveat in the README)
+        - After reboot (startOnBoot)
+
+  - type: dropdown
+    id: permission
+    attributes:
+      label: Location permission granted
+      options:
+        - Always / background
+        - While in use / foreground only
+        - Denied
+        - Not sure
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Run with `ready({ debug: true, logLevel: 5 })`. Paste the native log around the failure
+        (`adb logcat` on Android, the Xcode console on iOS), lined up with what the device was doing.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues and the Troubleshooting section of the integration guide.
+          required: true
+        - label: I am on a development or release build, not Expo Go.
+          required: true
+        - label: I understand force-quit survival is explicitly out of scope (see the README).

@@ -1,5 +1,7 @@
 # The motion state machine
 
+> 🌐 **English** · [Tiếng Việt](state-machine.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+
 The one idea that makes background tracking affordable.
 
 ## The problem

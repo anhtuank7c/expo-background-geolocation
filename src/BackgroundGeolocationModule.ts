@@ -70,6 +70,4 @@ declare class BackgroundGeolocationNativeModule extends NativeModule<BackgroundG
   finishHeadlessTask(taskId: number): Promise<boolean>;
 }
 
-export default requireNativeModule<BackgroundGeolocationNativeModule>(
-  'BackgroundGeolocation'
-);
+export default requireNativeModule<BackgroundGeolocationNativeModule>('BackgroundGeolocation');

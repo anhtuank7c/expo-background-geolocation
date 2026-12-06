@@ -1,0 +1,197 @@
+# Kiến trúc
+
+> 🌐 [English](architecture.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+
+> Diagrams: `diagrams/expo-background-geolocation.drawio`, trang **"Layer architecture"**.
+
+## Phiên bản một đoạn
+
+Một app chỉ nói chuyện với facade TypeScript. Facade gọi một native Expo module, vốn
+là một façade khai báo mỏng bọc quanh một singleton `TrackingController` sống xuyên suốt
+tiến trình. Controller sở hữu một `MotionStateMachine` thuần quyết định *điều gì nên xảy ra*,
+và một tập các engine thực thi điều đó qua các API nền tảng. Mỗi vị trí được ghi vào SQLite
+trước khi được phát ra JS, và được upload từ queue bởi một đường sync riêng. State bền vững
+nằm trong key-value storage và SQLite, không bao giờ nằm trong bộ nhớ, vì hệ điều hành có thể
+khởi động đoạn code này trong một tiến trình không có UI và không có JavaScript.
+
+## Bốn lớp
+
+### 1. TypeScript (`src/`)
+
+Lớp duy nhất mà một app import. Ba file:
+
+| File | Vai trò |
+|---|---|
+| `types.ts` | `Config`, `Location`, `Geofence`, event payload, enum dạng const-object |
+| `BackgroundGeolocationModule.ts` | Binding `requireNativeModule`, được định kiểu theo event map |
+| `index.ts` | Facade `BackgroundGeolocation`: validation, bọc subscription, đăng ký headless |
+
+Lớp này không giữ state nào và không ra quyết định gì ngoài việc validate input. Nó tồn tại để
+cung cấp một bề mặt tiện dụng, định kiểu nghiêm ngặt, phủ lên hai bản hiện thực native.
+
+Các enum là object `as const` thay vì `enum` của TypeScript, nên chúng sống sót qua Babel dưới
+`isolatedModules` và dùng được như giá trị runtime.
+
+### 2. Façade của native module
+
+`BackgroundGeolocationModule.kt` / `BackgroundGeolocationModule.swift`.
+
+DSL Expo Modules thuần: `Name`, `Events`, `AsyncFunction`, `OnCreate`, `OnDestroy`. Mỗi thân
+hàm chỉ một hai dòng ủy thác cho controller.
+
+Lớp này là **thứ bỏ đi được**. Nó được dựng lên và phá đi cùng với React context — khi
+fast refresh, khi JS teardown, khi Android đổi configuration. `OnCreate` gắn
+`TrackingController.eventSink`; `OnDestroy` tháo nó ra. Không có gì đáng kể khác
+diễn ra ở đây.
+
+So với cách tiếp cận TurboModule mà nó thay thế, không có codegen spec, không có
+marshalling `ReadableMap`/`WritableMap`, không có stub `addListener`/`removeListeners` và không
+có `#ifdef RCT_NEW_ARCH_ENABLED`. `Map<String, Any?>` / `[String: Any]` thuần đi qua
+bridge, và `Events(...)` + `sendEvent(...)` thay cho `RCTDeviceEventEmitter`.
+
+### 3. Orchestration
+
+`TrackingController` — một singleton (`object` trong Kotlin, `static let shared` trong Swift).
+
+Nó là singleton chính vì nó phải sống lâu hơn module. Ba điểm vào khác biệt
+có thể điều khiển nó:
+
+1. Expo module, khi JS đang chạy
+2. `TransitionReceiver` / `BootReceiver` (Android) hoặc `BackgroundGeolocationAppDelegate`
+   (iOS), khi hệ điều hành khởi động tiến trình cho một location event và không có JS nào tồn tại
+3. `SyncWorker` (Android), chạy trong WorkManager
+
+Trách nhiệm của nó: sở hữu state machine, thực thi các `Effect` mà machine phát ra,
+chuyển các quan sát nền tảng thành input cho machine, lưu state bền vững sau mỗi
+transition, và chuyển tiếp event tới JS *nếu* có một sink được gắn vào.
+
+`requireInit()` / `initializeIfNeeded()` là idempotent và được gọi ở đầu mỗi
+điểm vào, vì bất kỳ điểm vào nào trong số đó cũng có thể là điểm đầu tiên.
+
+### 4. Engine và store
+
+| Thành phần | Trách nhiệm |
+|---|---|
+| `MotionStateMachine` | Quyết định. Thuần; không có API nền tảng; clock dạng injectable |
+| `LocationEngine` | Bật/tắt phần cứng định vị và nhận diện activity |
+| `GeofenceEngine` | Đăng ký các OS region: stationary fence nội bộ và geofence của người dùng |
+| `LocationStore` | SQLite: upload queue và geofence registry |
+| `SyncWorker` / `SyncService` | Upload HTTP với ngữ nghĩa claim/release |
+| `TrackingService` (Android) | Foreground service giữ tiến trình sống |
+
+Các engine cố ý để "ngốc". Chúng bật và tắt mọi thứ khi được bảo và chuyển tiếp
+quan sát. **Không có policy nào nằm trong chúng** — đó là điều khiến state machine kiểm thử được
+độc lập và giữ cho hai nền tảng hành xử giống nhau.
+
+## Vì sao dùng state machine thuần
+
+`MotionStateMachine` tiêu thụ các quan sát và trả về một danh sách giá trị `Effect` để
+bên gọi thực thi:
+
+```
+StartLocationUpdates(distanceFilter, interval)
+StopLocationUpdates
+SetStationaryGeofence(lat, lon, radius)
+ClearStationaryGeofence
+EmitMotionChange(isMoving, fix)
+RecordLocation(fix, isMoving)
+Log(message)
+```
+
+Ba hệ quả đáng để chấp nhận lớp gián tiếp này:
+
+- **Kiểm thử được mà không cần thiết bị.** Những bug khó nhất trong hạng mục này là các bug
+  timing trong việc phát hiện dừng. Với một clock injectable chúng trở thành unit test, chứ không
+  phải một buổi chiều lái xe.
+- **So sánh được giữa các nền tảng.** Bản Kotlin và Swift có thể diff bằng mắt.
+- **Một chỗ duy nhất để đổi policy.** Việc tinh chỉnh diễn ra trong một file mỗi nền tảng, không
+  rải rác khắp các callback.
+
+Xem `state-machine.md` cho chính thuật toán.
+
+## State bền vững
+
+Không có gì quan trọng nằm trong bộ nhớ. Hệ điều hành có thể giết tiến trình giữa hai event bất kỳ.
+
+| Cái gì | Ở đâu |
+|---|---|
+| Config | SharedPreferences / UserDefaults, dưới dạng một JSON blob |
+| `enabled`, `trackingMode` | SharedPreferences / UserDefaults |
+| `motionState`, `odometer` | SharedPreferences / UserDefaults, được ghi sau mỗi transition |
+| Location queue | SQLite `locations` |
+| Geofence registry | SQLite `geofences` |
+
+Config là một JSON blob duy nhất thay vì từng key riêng lẻ, để thêm một option không cần
+migration, và để một lần ghi không trọn vẹn không thể để lại một config cập nhật dở dang.
+
+`LocationStore` dùng SQLite thô trên cả hai nền tảng — `SQLiteOpenHelper` và `sqlite3` C
+API — thay vì Room, Core Data hay một package. Lý do là wake path: store này được
+mở từ các broadcast receiver, một foreground service và một WorkManager worker, trong một
+tiến trình có thể không có React context. Không có dependency nào giữ cho chuyện đó đơn giản. Nó cũng
+loại trừ `expo-sqlite`, vốn cần một JS runtime đang sống.
+
+## Ngữ nghĩa của queue
+
+Upload queue là phần dễ mất dữ liệu nhất nếu làm ngây thơ, nên nó dùng một
+claim tường minh:
+
+1. `claimBatch(limit)` chọn các hàng đang pending và đánh dấu chúng `locked = 1` trong một transaction
+2. upload
+3. khi thành công → `delete(uuids)`
+4. khi lỗi tạm thời → `release(uuids)`, thử lại sau
+5. khi status nằm trong `httpDropStatuses` → `delete(uuids)`, vì thử lại mãi mãi sẽ chẹn
+   cả queue phía sau một bản ghi độc
+6. khi khởi động → `releaseAll()`, khôi phục bất cứ thứ gì mà một crash để lại ở trạng thái đã claim
+
+Một crash ở bất kỳ điểm nào cũng không mất gì và không nhân đôi gì.
+
+## Những khác biệt nền tảng chạm tới kiến trúc
+
+### Android: tiến trình có thể chết, và việc khởi động lại nó bị hạn chế
+
+Wake path là `geofence exit → TransitionReceiver → TrackingController.requireInit() →
+khôi phục từ prefs/SQLite → start foreground service`. Giới hạn định hình
+mọi thứ: các app nhắm Android 12+ không thể start một foreground service từ
+background, và một service kiểu `location` không thể được tạo khi đang ở background
+nếu không có `ACCESS_BACKGROUND_LOCATION`.
+
+Hệ quả: foreground service đứng vững suốt cả phiên tracking. Việc tiết kiệm pin
+đến từ việc tắt phần cứng định vị khi đứng yên, không phải từ việc dừng
+service. Một foreground service rảnh rỗi, không wakelock và không location request, tốn
+gần như không gì.
+
+> Trang diagram: **"Android process lifecycle"**.
+
+### iOS: nền tảng giờ đã làm một phần công việc của chúng ta
+
+Bản hiện thực hiện tại dùng `CLLocationManager` + `startUpdatingLocation` +
+`CLCircularRegion` — đúng cho iOS 15, không còn là best practice nữa.
+
+`CLLocationUpdate.liveUpdates` (iOS 17+) tự pause khi đứng yên và tự resume trở lại,
+và có thể relaunch một app đã bị terminate ở background khi đã có update sẵn sàng. Điều đó
+chồng lấn trực tiếp với cơ chế stationary-geofence của chúng ta, và hệ điều hành làm tốt hơn
+vì nó thấy dữ liệu cảm biến mà ta không thấy.
+
+Hình dạng dự kiến chia tầng theo deployment target:
+
+| Target | Điều khiển phần cứng | Authorization | Region |
+|---|---|---|---|
+| iOS 18+ | `CLLocationUpdate.liveUpdates` | `CLServiceSession(.always)`, khởi động ở foreground | `CLMonitor` |
+| iOS 17 | `liveUpdates` + `CLBackgroundActivitySession` | ngầm | `CLMonitor` |
+| iOS 15–16 | `CLLocationManager` (code hiện tại) | `requestAlwaysAuthorization` | `CLCircularRegion` |
+
+Trên iOS 17+ state machine hạ cấp từ bộ điều khiển phần cứng xuống thành policy engine: elastic
+`distanceFilter`, odometer, lọc theo độ chính xác, persistence, sync. Việc phát hiện dừng phần lớn
+trở thành việc của nền tảng.
+
+> Trang diagram: **"iOS tiered strategy"**.
+
+## Những gì cố ý không có trong kiến trúc
+
+- **Không launch app khi có event.** Các giới hạn background-activity-launch của Android khiến
+  việc đó không đáng tin, và OEM ROM khiến nó khó lường. Thay vào đó là headless task.
+- **Không có mẹo keep-alive.** Không lạm dụng heartbeat để ngăn suspend.
+- **Không có UI.** Thư viện phát `providerchange`; app tự quyết có hiển thị alert hay không.
+- **Không có vendor service.** Không demo server, không hosted token endpoint.
+
+Lý do cho từng mục nằm trong `parity.md`.

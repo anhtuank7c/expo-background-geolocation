@@ -1,38 +1,77 @@
 {
   "name": "expo-background-geolocation",
   "version": "0.1.0",
-  "description": "Battery-conscious background location tracking with motion-based stop detection for Expo. Built on Expo Modules. MIT.",
+  "description": "Battery-conscious background location tracking with motion-based stop detection for Expo. Built on Expo Modules (FusedLocationProvider / CoreLocation), no proprietary binary dependency. MIT.",
+  "homepage": "https://github.com/anhtuank7c/expo-background-geolocation#readme",
+  "bugs": {
+    "url": "https://github.com/anhtuank7c/expo-background-geolocation/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anhtuank7c/expo-background-geolocation.git"
+  },
   "main": "build/index.js",
   "types": "build/index.d.ts",
+  "react-native": "src/index.ts",
+  "source": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "react-native": "./src/index.ts",
+      "default": "./build/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "sideEffects": false,
+  "workspaces": [
+    "example"
+  ],
   "scripts": {
-    "build": "expo-module build",
-    "clean": "expo-module clean",
-    "lint": "expo-module lint",
-    "test": "expo-module test",
-    "prepare": "expo-module prepare",
-    "prepublishOnly": "expo-module prepublishOnly",
-    "expo-module": "expo-module",
+    "build": "tsc -p tsconfig.build.json",
     "build:plugin": "tsc --build plugin",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p plugin/tsconfig.json"
+    "clean": "node -e \"const fs=require('fs');['build','plugin/build','plugin/tsconfig.tsbuildinfo'].forEach((p)=>fs.rmSync(p,{recursive:true,force:true}))\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p plugin/tsconfig.json && tsc --noEmit -p example/tsconfig.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run format:check",
+    "example": "cd example && expo start",
+    "prepack": "npm run clean && npm run build && npm run build:plugin",
+    "prepare": "husky"
   },
   "keywords": [
     "expo",
     "expo-module",
+    "react-native",
     "background",
     "geolocation",
     "location",
     "tracking",
-    "geofencing"
+    "background-location",
+    "geofencing",
+    "geofence",
+    "fused-location-provider",
+    "corelocation",
+    "motion",
+    "odometer"
   ],
+  "author": "Tuan Nguyen",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "files": [
+    "src",
     "build",
     "android",
     "ios",
-    "app.plugin.js",
     "plugin/build",
-    "expo-module.config.json"
+    "app.plugin.js",
+    "expo-module.config.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "peerDependencies": {
     "expo": "*",
@@ -40,13 +79,27 @@
     "react-native": "*"
   },
   "devDependencies": {
-    "@expo/config-plugins": "^9.1.7",
-    "@types/react": "^19.0.0",
-    "expo": "^58.0.0",
-    "expo-module-scripts": "^5.0.0",
-    "expo-modules-core": "^2.5.0",
-    "react": "^19.0.0",
-    "react-native": "^0.88.0",
-    "typescript": "^5.6.0"
+    "@expo/config-plugins": "^58.0.0",
+    "@types/react": "~19.3.3",
+    "babel-preset-expo": "~58.0.28",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "eslint-config-prettier": "^10.1.8",
+    "expo": "~58.0.26",
+    "expo-modules-core": "~58.2.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.2",
+    "prettier": "^3.10.1",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,cjs,mjs}": [
+      "eslint --fix --max-warnings=0 --no-warn-ignored",
+      "prettier --write --ignore-unknown"
+    ],
+    "*.{json,yaml,yml,html,css}": "prettier --write --ignore-unknown"
   }
 }

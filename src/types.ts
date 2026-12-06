@@ -40,15 +40,13 @@ export const AuthorizationStatus = {
   /** iOS: WhenInUse. Android: foreground location only. */
   WhenInUse: 4,
 } as const;
-export type AuthorizationStatus =
-  (typeof AuthorizationStatus)[keyof typeof AuthorizationStatus];
+export type AuthorizationStatus = (typeof AuthorizationStatus)[keyof typeof AuthorizationStatus];
 
 export const AccuracyAuthorization = {
   Full: 0,
   Reduced: 1,
 } as const;
-export type AccuracyAuthorization =
-  (typeof AccuracyAuthorization)[keyof typeof AccuracyAuthorization];
+export type AccuracyAuthorization = (typeof AccuracyAuthorization)[keyof typeof AccuracyAuthorization];
 
 /** What the device is doing, as reported by platform activity recognition. */
 export const ActivityType = {
@@ -70,8 +68,7 @@ export const MotionActivityType = {
   OtherNavigation: 'otherNavigation',
   Airborne: 'airborne',
 } as const;
-export type MotionActivityType =
-  (typeof MotionActivityType)[keyof typeof MotionActivityType];
+export type MotionActivityType = (typeof MotionActivityType)[keyof typeof MotionActivityType];
 
 export const TrackingMode = {
   /** Full location tracking with the motion state machine. */
