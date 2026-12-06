@@ -82,9 +82,11 @@ also now VERIFIED** from the same run: the walk recorded an **EXIT at 20:03:15 a
 the user fence (persisted as location rows carrying `geofence_identifier`/`geofence_action` — the SDK's
 model; `TrackingController.kt:156`, `TrackingController.swift:237`). The JS event sink was absent while
 backgrounded, but persistence is native and unconditional (invariant #5), so the DB captured every geofence
-event with no JS alive. Those geofence rows carry an `event` column (`geofence`); that column now also tags
-`motionchange` rows — and `activitychange`, wired but not yet exercised on hardware — so a background trace
-is auditable with no JS alive, and its v1→v2 migration is device-verified (637 rows preserved). The one
+event with no JS alive. Those geofence rows carry an `event` column (`geofence`); that column also tags
+`motionchange` and `activitychange` rows — so a background trace is auditable with no JS alive. All three
+tags are device-verified on Android (the `activitychange` row via a real `ActivityTransitionResult`
+broadcast through `TransitionReceiver` → `onActivity` → persist: `event=activitychange`,
+`activity_type=walking`, `activity_confidence=100`), as is the v1→v2 migration (637 rows preserved). The one
 remaining observability gap is the *internal* wake trigger itself (the stationary-fence exit), still not
 written as an audit row.
 
