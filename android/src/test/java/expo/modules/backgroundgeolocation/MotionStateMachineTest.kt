@@ -1,0 +1,135 @@
+package expo.modules.backgroundgeolocation
+
+import expo.modules.backgroundgeolocation.MotionStateMachine.Effect
+import expo.modules.backgroundgeolocation.MotionStateMachine.State
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Unit tests for the pure decision layer. These are the cheapest place to catch
+ * the bugs that otherwise cost a car and an afternoon, and they are the first
+ * thing to add when the machine changes (see the class KDoc and CLAUDE.md).
+ *
+ * The Swift twin [MotionStateMachine] must behave identically; when a scenario
+ * here changes, mirror it there.
+ */
+class MotionStateMachineTest {
+
+    private var now: Long = 0L
+
+    private fun machine(config: Config = Config()) =
+        MotionStateMachine(config, clock = { now })
+
+    private fun fix(
+        lat: Double = 10.0,
+        lon: Double = 20.0,
+        accuracy: Float = 5f,
+        speed: Float? = 0f,
+        at: Long = now,
+    ) = MotionStateMachine.Fix(
+        timestamp = at,
+        latitude = lat,
+        longitude = lon,
+        accuracy = accuracy,
+        speed = speed,
+    )
+
+    // --- Baseline transitions -------------------------------------------------
+
+    @Test
+    fun `start enters MOVING and begins updates`() {
+        val m = machine()
+        val effects = m.start()
+        assertEquals(State.MOVING, m.state)
+        assertTrue(effects.any { it is Effect.StartLocationUpdates })
+    }
+
+    @Test
+    fun `stop timer elapsing drives MOVING to STATIONARY`() {
+        val m = machine(Config(stopTimeout = 1f)) // 1 minute
+        m.start()
+        now = 1_000
+        m.onLocation(fix(speed = 0f, at = now)) // slow: anchors lastFix, arms slowSince
+        now += 61_000 // past the 1-minute timeout
+        val effects = m.onTick()
+        assertEquals(State.STATIONARY, m.state)
+        assertTrue(effects.any { it is Effect.SetStationaryGeofence })
+        assertTrue(effects.any { it is Effect.StopLocationUpdates })
+    }
+
+    @Test
+    fun `stationary exit returns to MOVING`() {
+        val m = machine()
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        val effects = m.onStationaryExit(fix(lat = 10.01, speed = 1f))
+        assertEquals(State.MOVING, m.state)
+        assertTrue(effects.any { it is Effect.StartLocationUpdates })
+    }
+
+    @Test
+    fun `moving activity while stationary wakes the machine`() {
+        val m = machine(Config(minimumActivityConfidence = 50))
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        val effects = m.onActivityChange("walking", 90)
+        assertEquals(State.MOVING, m.state)
+        assertTrue(effects.any { it is Effect.StartLocationUpdates })
+    }
+
+    // --- onPlatformStationary (the new iOS 17+ input, never called on Android) -
+
+    @Test
+    fun `onPlatformStationary(true) parks the machine like the OS pausing updates`() {
+        val m = machine()
+        m.start()
+        m.onLocation(fix(speed = 1f)) // anchor a fix; still MOVING
+        val effects = m.onPlatformStationary(true)
+        assertEquals(State.STATIONARY, m.state)
+        assertTrue(effects.any { it is Effect.SetStationaryGeofence })
+        assertTrue(effects.any { it is Effect.StopLocationUpdates })
+    }
+
+    @Test
+    fun `onPlatformStationary(false) resumes MOVING from STATIONARY`() {
+        val m = machine()
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        assertEquals(State.STATIONARY, m.state)
+        val effects = m.onPlatformStationary(false)
+        assertEquals(State.MOVING, m.state)
+        assertTrue(effects.any { it is Effect.StartLocationUpdates })
+    }
+
+    @Test
+    fun `onPlatformStationary is a no-op while STOPPED`() {
+        val m = machine()
+        assertTrue(m.onPlatformStationary(true).isEmpty())
+        assertTrue(m.onPlatformStationary(false).isEmpty())
+        assertEquals(State.STOPPED, m.state)
+    }
+
+    @Test
+    fun `onPlatformStationary(true) is idempotent once STATIONARY`() {
+        val m = machine()
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        assertTrue(m.onPlatformStationary(true).isEmpty())
+        assertEquals(State.STATIONARY, m.state)
+    }
+
+    @Test
+    fun `onPlatformStationary(true) cannot park without a fix to anchor`() {
+        val m = machine()
+        m.start() // MOVING but no fix seen yet
+        val effects = m.onPlatformStationary(true)
+        // No anchor → stays MOVING, same guard as toStationary() everywhere else.
+        assertEquals(State.MOVING, m.state)
+        assertTrue(effects.none { it is Effect.SetStationaryGeofence })
+    }
+}

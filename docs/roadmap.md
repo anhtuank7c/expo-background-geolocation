@@ -9,8 +9,8 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started. **Update this table in 
 
 | Milestone | Status | Notes |
 |---|---|---|
-| Phase 0 — prerequisites | ✅ done | TS compiles; Android builds + runs on a real device; iOS builds + runs on a simulator; `example/` runs |
-| M1 — Tiered iOS rewrite (modern CoreLocation) | ⬜ not started | Largest item; also resolves `TODO(oem-wake)` |
+| Phase 0 — prerequisites | ✅ done | TS compiles; Android builds + runs on a real device; iOS builds + runs on a simulator; `example/` runs; JVM unit-test harness for `MotionStateMachine` now in place (`:expo-background-geolocation:testDebugUnitTest`) |
+| M1 — Tiered iOS rewrite (modern CoreLocation) | 🟡 in progress | Sliced into 4 PRs. ✅ **1a**: `onPlatformStationary()` twin input + Kotlin unit-test harness (9 tests green, both platforms compile). Left: **1b** `LocationDriver`/`RegionMonitor` protocol extraction, **2** `LiveUpdatesDriver` + `CLMonitor` (iOS 17+), **3** `CLServiceSession` + relaunch + `@MainActor` + Store/Config fixes (iOS 18+), **4** docs/diagram. Also resolves `TODO(oem-wake)`. Tiers 17/18 need a **physical iPhone** to verify |
 | M2 — Geofence paging ("infinite geofencing") | ⬜ not started | `TODO(paging)` ×2 |
 | M3 — Android headless JS | ⬜ not started | `HeadlessDispatcher` stub; `TODO(headless)` ×2 |
 | M4 — Cheap parity wins | 🟡 in progress | ✅ `isAutoStartEnabled()`. Left: ~18 config options, `requestPermission` disclosure step, `enableBackgroundLocation:false` primary-path docs, speed-jump filter (`TODO(speed-jump)` ×2) |

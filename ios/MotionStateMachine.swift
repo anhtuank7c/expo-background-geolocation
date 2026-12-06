@@ -198,6 +198,23 @@ final class MotionStateMachine {
     return toStationary("stop timer elapsed with no further movement")
   }
 
+  /// The platform told us whether the device is stationary.
+  ///
+  /// On iOS 17+, `CLLocationUpdate.liveUpdates` pauses itself when the device
+  /// stops and resumes on its own; that tier calls this input in place of the
+  /// software `stopTimeout` countdown, because the OS has motion-sensor data we
+  /// do not. The Android twin never calls this (FusedLocationProvider has no
+  /// equivalent signal); it exists on both machines only to keep them
+  /// line-for-line comparable. See the Kotlin twin.
+  ///
+  /// Idempotent: a confirmation matching the current state is a no-op.
+  func onPlatformStationary(isStationary: Bool) -> [Effect] {
+    guard state != .stopped else { return [] }
+    return isStationary
+      ? toStationary("platform reported stationary")
+      : toMoving("platform reported moving")
+  }
+
   // MARK: - Internals
 
   private func evaluateExit(_ fix: Fix) -> [Effect] {
