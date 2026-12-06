@@ -39,6 +39,20 @@ export interface BackgroundGeolocationPluginProps {
 
   /** Set false to drop RECEIVE_BOOT_COMPLETED and the boot receiver. */
   enableStartOnBoot?: boolean;
+
+  /**
+   * Android: set true to declare `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, which
+   * lets `requestIgnoreBatteryOptimizations()` show the **one-tap** system dialog
+   * instead of sending the user into the battery-optimization settings list.
+   *
+   * On Doze-aggressive OEMs (Xiaomi, Oppo, Vivo, Huawei) the exemption is what
+   * keeps the stationary wake-up path alive, so this is worth enabling — but
+   * Google Play treats the permission as sensitive and requires a Permissions
+   * Declaration justifying it (a persistent, user-initiated background feature
+   * such as continuous location qualifies). Left out by default for that reason;
+   * without it the flow still works via the settings list, just not one-tap.
+   */
+  enableBatteryOptimizationExemption?: boolean;
 }
 
 const pkg = { name: 'expo-background-geolocation', version: '0.1.0' };

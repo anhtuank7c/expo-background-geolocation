@@ -222,6 +222,12 @@ public class BackgroundGeolocationModule: Module {
 
     AsyncFunction("isIgnoringBatteryOptimizations") { true }  // Android-only concept
 
+    // Android-only concept; there is no Doze/battery-optimization exemption on
+    // iOS. Resolve true so cross-platform onboarding code can call it blindly.
+    AsyncFunction("requestIgnoreBatteryOptimizations") { true }
+
+    // `target` is ignored: iOS exposes only a single app settings page (no
+    // separate location / battery / auto-start screens to deep-link into).
     AsyncFunction("openSettings") { (_: String) -> Bool in
       guard let url = URL(string: UIApplication.openSettingsURLString) else { return false }
       DispatchQueue.main.async { UIApplication.shared.open(url) }

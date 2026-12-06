@@ -97,6 +97,11 @@ function buildPermissions(props: BackgroundGeolocationPluginProps): string[] {
   if (props.enableStartOnBoot !== false) {
     permissions.push('android.permission.RECEIVE_BOOT_COMPLETED');
   }
+  // Opt-in and Play-sensitive: enables the one-tap exemption dialog. Not in the
+  // library's base manifest, so it ships only when an app asks for it here.
+  if (props.enableBatteryOptimizationExemption === true) {
+    permissions.push('android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS');
+  }
 
   return permissions;
 }
