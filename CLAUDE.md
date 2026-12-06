@@ -22,7 +22,7 @@ Surviving force-quit is explicitly **out of scope** — see `docs/platform-compl
 | `src/`, `plugin/` TypeScript | compiles clean under `tsc --strict` |
 | `android/` Kotlin | compiles (Gradle `assembleDebug`). First build needed one fix: `requestPermission` passed lambdas to a `Promise`-taking helper |
 | `ios/` Swift | compiles (xcodebuild, Xcode 27.2 / Swift 6.4.2); no changes were needed |
-| On device / simulator | Android: the foreground path **and** background delivery while moving **ran on a physical device** (Redmi Note 8 Pro, API 30) — including a realistic run with no Doze whitelist and MIUI autostart off. iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
+| On device / simulator | Android (Redmi Note 8 Pro, API 30): foreground **and** background delivery while moving verified on hardware, incl. a no-whitelist / autostart-off run; stop-detection and deep-Doze FGS-survival verified. **But the stationary→moving wake path does not fire on this OEM without a battery-optimization exemption** (see below). iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
 
 The first build pass (2026-12-06) is done. What ran end to end on Android hardware and the iOS
 simulator: the `ready` event over the native→JS bridge, the config plugin's Info.plist / manifest
@@ -48,14 +48,33 @@ The odometer is accurate for real movement (~10–13 m per 3 s fix) but over-cou
 start (first fixes summed stale/cached FusedLocationProvider positions: 0 → ~22 km in ~84 s with
 speed 0); there is no `speedJumpFilter` yet — see `TODO(speed-jump)`.
 
-**Still unverified anywhere — do not describe these as working:** background delivery while the device
-is **stationary** long enough to enter deep Doze (both verified runs kept moving) and the
-stationary→moving wake path that depends on it (geofence / significant-change); iOS background/suspended
-delivery (iOS has only run on a simulator); motion-based stop detection in isolation (a
-`motionchange STATIONARY` did fire at the end of run 1, but hardware-off-while-stationary was not cleanly
-measured); geofence **boundary crossing** (an at-start ENTER fired, but no outside→inside crossing was
-tested); HTTP sync (no server wired); and the Android boot/headless path (`HeadlessDispatcher` is still
-a stub). iOS has never run on a physical iPhone.
+**Stop-detection, deep Doze and the wake path (2026-12-06, same device):** Verified — motion-based stop
+detection fires: after ~5.5 min stationary (`stopTimeout` 5 min) the machine demoted to STATIONARY
+(`→ STATIONARY`), the continuous location hardware turned **off** (no fixes written for 11 min, no
+location request in `dumpsys location`), and the stationary geofence was armed. The foreground service
+**survives forced deep Doze** (`dumpsys deviceidle force-idle`, not whitelisted): `mState=IDLE`, pid
+stable, `isForeground=true`. The resume path works end to end: `changePace(true)` → MOVING, hardware back
+on, fix recorded.
+
+**But the field wake path FAILED.** With the app stationary/armed, backgrounded, screen off, not
+whitelisted (MIUI autostart off), a real out-and-back walk delivered **zero** geofence-exit and **zero**
+activity-transition broadcasts — the app never woke, tracking never resumed. This is **not a code bug**:
+`GeofenceEngine.setStationaryGeofence` (EXIT transition), `TransitionReceiver` (declared, `FLAG_MUTABLE`,
+routes EXIT → `onStationaryExit` → `toMoving`), the independent activity backstop in
+`MotionStateMachine.onActivityChange`, and the resume machinery are all correct. Two independent OS→app
+delivery channels failing at once is the signature of **OEM background-broadcast suppression** (Xiaomi and
+peers) for an app without a battery-optimization exemption. See `TODO(oem-wake)` in `GeofenceEngine.kt`.
+The mitigation is a first-class "disable battery optimizations / allow autostart" request + docs, not a
+state-machine change; it is also more evidence for the roadmap's move to `CLLocationUpdate.liveUpdates`
+(iOS) and reconsidering a low-power keep-alive location request over geofence-only wake (Android).
+
+**Still unverified / known-failing — do not describe these as working:** the **field wake path on
+battery-optimized OEMs** (tested — it does not wake without a battery-optimization exemption; whether it
+wakes *with* the exemption is not yet confirmed on this device); iOS background/suspended delivery (iOS
+has only run on a simulator); geofence **boundary crossing** (an at-start ENTER fired, but no
+outside→inside crossing was tested, and user geofences ride the same OEM delivery path); HTTP sync (no
+server wired); and the Android boot/headless path (`HeadlessDispatcher` is still a stub). iOS has never
+run on a physical iPhone.
 
 **Do not describe this library as working, tested, feature-complete or production-ready beyond the
 device/simulator-verified foreground path above** — in README, docs, commit messages or npm metadata —

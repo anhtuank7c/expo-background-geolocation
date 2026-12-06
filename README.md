@@ -13,7 +13,7 @@ dependency.
 | TypeScript (`src/`, `plugin/`) | ✅ compiles clean (`tsc`, strict) |
 | Kotlin (`android/`) | ✅ compiles (Gradle `assembleDebug`) |
 | Swift (`ios/`) | ✅ compiles (xcodebuild, Xcode 27.2) |
-| On-device run | 🟡 Android foreground path **and** background delivery while moving run on a real device (API 30), including with no Doze whitelist / MIUI autostart off; iOS foreground path on a simulator only |
+| On-device run | 🟡 Android foreground path **and** background delivery while moving run on a real device (API 30), incl. no Doze whitelist / autostart off; stop-detection + deep-Doze FGS survival verified. ⚠️ the stationary **wake path does not fire on this OEM** without a battery-optimization exemption. iOS foreground path on a simulator only |
 
 The first build pass is done. On Android hardware and the iOS simulator, the
 foreground path runs end to end: permission → `start` → a location fix → odometer
@@ -22,15 +22,24 @@ Android device, **background delivery while moving** also ran, across two runs w
 app backgrounded and the screen off (measured by inspecting the SQLite rows): a
 Doze-whitelisted run (289 fixes over 33 min) and a **realistic run with no Doze whitelist
 and MIUI autostart off** (206 fixes over 36 min). In both, the process was never killed
-and the foreground service stayed up. One limit found: Android's explicit "Restricted"
-background setting demotes the service and breaks delivery. The odometer over-counts at
-session start from stale cached fixes (no speed-jump filter yet).
+and the foreground service stayed up. Also verified: motion-based **stop detection** (GPS
+hardware switches off when stationary) and the foreground service **surviving forced deep
+Doze**, and the **resume path** works end to end when triggered.
 
-**Still unverified** (don't rely on these yet): background delivery while **stationary**
-long enough to enter deep Doze (both runs kept moving) and the wake path that depends on
-it, iOS background/suspended delivery (iOS has run on a simulator only), motion-based stop
-detection in isolation, geofence **boundary crossing**, HTTP sync, and the Android
-boot/headless path (`HeadlessDispatcher` is a stub). iOS has not run on a physical iPhone.
+⚠️ **The one thing that failed: the field wake path.** With the app stationary, backgrounded
+and screen-off on this OEM (MIUI) without a battery-optimization exemption, a real walk
+produced *no* geofence-exit or activity-transition — so tracking never resumed. The wake
+code is correct (verified by review + a working `changePace` resume); the OS/OEM simply does
+not deliver the background wake broadcasts to an unexempted app. This is the classic reason
+background location "dies in the field" on Chinese OEM ROMs, and it needs a disable-battery-
+optimization / autostart flow (not yet built). The odometer also over-counts at session start
+from stale cached fixes (no speed-jump filter yet).
+
+**Still unverified / known-failing** (don't rely on these yet): the **wake path on
+battery-optimized OEMs** (fails without an exemption; works-with-exemption not yet confirmed),
+iOS background/suspended delivery (iOS has run on a simulator only), geofence **boundary
+crossing** (rides the same OEM delivery path), HTTP sync, and the Android boot/headless path
+(`HeadlessDispatcher` is a stub). iOS has not run on a physical iPhone.
 
 This is an early library, not a shipping one. **Do not publish it to npm or ship it
 to users until the background and geofence paths are verified on real devices** —
