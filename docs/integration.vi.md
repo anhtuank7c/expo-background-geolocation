@@ -214,3 +214,27 @@ await BackgroundGeolocation.openSettings('autostart');
 một Permissions Declaration giải trình; một tính năng nền bền, do người dùng khởi tạo như theo dõi vị trí
 liên tục là use case được chấp nhận. Nếu không muốn khai báo đó, hãy để `enableBatteryOptimizationExemption`
 tắt — luồng vẫn chạy qua danh sách cài đặt, chỉ là không có hộp thoại một chạm.
+
+### Hướng dẫn theo từng OEM: dontkillmyapp.com
+
+Các bước cụ thể khác nhau theo hãng *và* theo phiên bản ROM, nhiều tới mức không thể tài liệu hóa — hay
+deep-link đáng tin — từ một thư viện. [**dontkillmyapp.com**](https://dontkillmyapp.com/) là catalog do cộng
+đồng duy trì (libre; [urbandroid-team/dont-kill-my-app](https://github.com/urbandroid-team/dont-kill-my-app))
+đúng về chuyện này: hướng dẫn khắc phục từng bước theo từng hãng, kèm điểm mức độ 0–5 — Xiaomi và Huawei bị
+chấm **5** (tệ nhất), Samsung và OnePlus ngay sau. Mỗi hãng có một trang cố định tại
+`https://dontkillmyapp.com/<vendor>` (vd `/xiaomi`, `/samsung`, `/huawei`, `/oppo`, `/vivo`, `/realme`).
+
+Khi `openSettings('autostart')` không deep-link được một máy — tên component OEM không có tài liệu và đổi
+theo phiên bản ROM — một fallback hướng dẫn tốt là mở trang đó cho đúng hãng của người dùng:
+
+```ts
+import * as Device from 'expo-device';
+import { Linking } from 'react-native';
+
+const vendor = (Device.manufacturer ?? '').toLowerCase();
+await Linking.openURL(`https://dontkillmyapp.com/${vendor}`); // trang chung cho hãng không rõ
+```
+
+Site cũng có một app benchmark (`com.urbandroid.dontkillmyapp`) để người dùng chạy và xem máy mình diệt tác
+vụ nền mạnh tới đâu. Hãy coi đây là nguồn chuẩn, luôn cập nhật cho các bước đặc thù theo máy mà luồng này
+không thể tự bao phủ.
