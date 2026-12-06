@@ -2,6 +2,29 @@
 
 > 🌐 **English** · [Tiếng Việt](roadmap.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
 
+## Status at a glance
+
+Legend: ✅ done · 🟡 in progress · ⬜ not started. **Update this table in the same PR as the work**
+(see [Working conventions](#working-conventions)); the per-milestone sections below hold the detail.
+
+| Milestone | Status | Notes |
+|---|---|---|
+| Phase 0 — prerequisites | ✅ done | TS compiles; Android builds + runs on a real device; iOS builds + runs on a simulator; `example/` runs |
+| M1 — Tiered iOS rewrite (modern CoreLocation) | ⬜ not started | Largest item; also resolves `TODO(oem-wake)` |
+| M2 — Geofence paging ("infinite geofencing") | ⬜ not started | `TODO(paging)` ×2 |
+| M3 — Android headless JS | ⬜ not started | `HeadlessDispatcher` stub; `TODO(headless)` ×2 |
+| M4 — Cheap parity wins | 🟡 in progress | ✅ `isAutoStartEnabled()`. Left: ~18 config options, `requestPermission` disclosure step, `enableBackgroundLocation:false` primary-path docs, speed-jump filter (`TODO(speed-jump)` ×2) |
+| M5 — Live tracking display | ⬜ designed only | 3-tier design captured; nothing built |
+| M6 — Deferred | ⬜ not planned | `watchPosition`, GMS-free fallback, iOS background `URLSession`, logger |
+
+**Verification gaps** (not milestones — honesty-tracked, see [CLAUDE.md status](../CLAUDE.md)):
+
+- ⬜ iOS background/suspended delivery on a **physical iPhone** (iOS has only run on a simulator)
+- ⬜ iOS `CMMotionActivityManager → onActivity` **delivery** (needs a device; persistence twin is sim-verified)
+- ⬜ **HTTP sync** end to end (no server wired)
+
+> Not on the numbered roadmap but **done + verified**: the `event` audit rows (`motionchange`/`geofence`/`activitychange`) and the battery-optimization / OEM auto-start reliability flow. See the CLAUDE.md status table.
+
 ## Context
 
 The repo has been pushed to `anhtuank7c/expo-background-geolocation` (private). The 7 pages of
@@ -238,6 +261,7 @@ Not planned in detail yet.
 ## Working conventions
 
 - Each phase or milestone is one branch and one PR into `main`. Small commits. The twins always change in the same commit.
+- Update the [Status at a glance](#status-at-a-glance) table in the same PR as the work it reflects.
 - No line in the README or docs says "works" or "tested" until that platform has built and run on a real device.
   Each milestone updates the "Current status" table in CLAUDE.md to exactly what has been verified.
 - iOS: Claude cannot compile it, so every Swift pass ends with a list of commands for the owner to run on the Mac,
