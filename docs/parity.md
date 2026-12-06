@@ -138,8 +138,16 @@ approximate. Do not advertise minute-accurate schedules on iOS.
 | `backgroundPermissionRationale` | 🟡 | **Required for Play compliance** — see `platform-compliance.md` |
 | `locationAuthorizationAlert` | 🔴 | See **Anti-goals** |
 | `disableLocationAuthorizationAlert` | 🔴 | ″ |
-| `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Nested object; the flat aliases are deprecated upstream |
+| `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Nested object; the flat aliases are deprecated upstream. `text` gaining live template tokens (`{odometer}`/`{distance}`/`{speed}`/`{elapsed}`, Android) is roadmap Milestone 5, batched with `locationTemplate` |
 | `notificationLargeIcon` | 🟢 | |
+
+> **Live Activity / Dynamic Island (iOS) and the Android 16 "Live Updates" chip are not gaps — they are a
+> documented extension point.** The commercial SDK leaves them app-side too. The library stays UI-less
+> (see **Anti-goals**): it ships the mandatory Android notification (with the live template above) and
+> exposes what an app needs to build the rest itself — the `onLocation`/`onMotionChange` events for the
+> foreground, plus a **background-safe native signal** (iOS `NotificationCenter` / Android broadcast, fired
+> on the persistence step so it survives the JS-less wake path) for a widget that must update while
+> suspended. See roadmap **Milestone 5**, Tiers 1–2.
 
 ## Debug and logging
 

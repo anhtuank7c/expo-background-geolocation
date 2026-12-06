@@ -186,7 +186,43 @@ carries the compliance work:
 - `requestPermission()` gets a disclosure step (`backgroundPermissionRationale`).
 - The docs treat `enableBackgroundLocation: false` as the primary path.
 
-## Milestone 5 — Deferred
+## Milestone 5 — Live tracking display: notification template + UI extension points
+
+Rich "live tracking" UI — a distance/duration ticker in the Android notification, an iOS Live Activity,
+the Dynamic Island / Android 16 "Live Updates" chip — is **polish, not core**, and most of it is *app*
+UI. The project stays UI-less (anti-goal: "a library should not build UI", same rule that refuses
+`locationAuthorizationAlert`). So this milestone ships **mechanism, not policy**: the library owns only
+the mandatory Android notification, and exposes the data + signals an app needs to build the rest itself.
+
+Three tiers, each opt-in; the library never imports ActivityKit or ships a widget:
+
+- **Tier 0 — Baseline (library-owned).** The mandatory Android FGS notification gains a **template** with
+  tokens (`{odometer}`, `{distance}`, `{speed}`, `{elapsed}`) so even the default shows live text. The
+  plumbing is ~80% there: `TrackingService.buildNotification` already reads `config.notificationText`, and
+  `updateNotification(context, isMoving)` already re-issues on motion change — what's missing is rendering
+  the template against the live odometer, **throttled** (not every ~3 s fix: notification spam + battery).
+  Batch with `locationTemplate` (roadmap #4, same machinery). iOS Tier 0 = nothing beyond the OS pill.
+- **Tier 1 — App-driven, foreground/alive (already supported).** The app subscribes to the existing
+  `onLocation` / `onMotionChange` events and drives its **own** Live Activity (iOS) / promoted notification
+  (Android). Nothing to build — just keep emitting good events.
+- **Tier 2 — App-driven, background/suspended (the piece that needs design).** A Live Activity / Live
+  Update must update **when JS is dead**, but our events route through JS, which stops the instant the app
+  suspends. The UI-free fix: emit a **native-side signal on the persistence step** (not the JS emit), so it
+  also fires on the headless/wake path — invariants #4 (wake runs without JS) and #5 (persist before emit).
+  - **iOS:** post a `NotificationCenter` notification (e.g. `.backgroundGeolocationDidUpdateLocation`) the
+    app's ActivityKit code observes.
+  - **Android:** fire a local broadcast, or let the app register a `NotificationContentProvider`-style
+    interface the service calls when it rebuilds the notification; optional `requestPromotedOngoing` on
+    API 36+ for the Live Updates status-bar chip (progressive enhancement, OEM-dependent).
+
+Without Tier 2, "expose events and let them build it" is a trap that only works while the app is awake —
+that native signal is the one thing we genuinely owe the app.
+
+New/affected config: extend `NotificationConfig` (`template`, `promoteOngoing?`), touching `types.ts`,
+`Config.kt`, `Config.swift`, `docs/parity.md`. **Verification** must include a *backgrounded* run: confirm
+the Android notification text advances and the Tier 2 signal fires on the wake path with JS absent.
+
+## Milestone 6 — Deferred
 
 `watchPosition`, a GMS-free `LocationManager` fallback, iOS background `URLSession`, the logger.
 Not planned in detail yet.
