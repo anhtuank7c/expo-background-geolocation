@@ -354,6 +354,11 @@ class BackgroundGeolocationModule : Module() {
      * to the app-details page when none do. This is the other half of the wake-up
      * fix on Xiaomi and peers: battery-optimization exemption alone does not undo
      * their separate "auto-start" block.
+     *
+     * Component names here are undocumented and drift between ROM versions. When a
+     * device isn't covered (or the component moved), point the user instead at the
+     * per-vendor guide at https://dontkillmyapp.com/<manufacturer> — the
+     * community-maintained catalog of these OEM steps. See docs/integration.md §7.
      */
     private fun autostartIntents(): List<Intent> {
         fun cmp(pkg: String, cls: String) = Intent().setClassName(pkg, cls)

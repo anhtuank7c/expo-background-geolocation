@@ -217,3 +217,27 @@ a Permissions Declaration justifying it; a persistent, user-initiated background
 continuous location tracking is an accepted use case. If you would rather not make that declaration,
 leave `enableBatteryOptimizationExemption` off — the flow still works through the settings list, just
 without the one-tap dialog.
+
+### Per-OEM instructions: dontkillmyapp.com
+
+The exact steps differ by vendor *and* ROM version, and there are far too many to document — or reliably
+deep-link — from a library. [**dontkillmyapp.com**](https://dontkillmyapp.com/) is the community-maintained
+(libre; [urbandroid-team/dont-kill-my-app](https://github.com/urbandroid-team/dont-kill-my-app)) catalog of
+exactly this: per-vendor, step-by-step fix guides, plus a 0–5 severity score — Xiaomi and Huawei are rated
+**5** (the worst), Samsung and OnePlus close behind. Each vendor has a stable page at
+`https://dontkillmyapp.com/<vendor>` (e.g. `/xiaomi`, `/samsung`, `/huawei`, `/oppo`, `/vivo`, `/realme`).
+
+When `openSettings('autostart')` can't deep-link a device — its OEM component names are undocumented and
+change between ROM versions — a good guided-help fallback is to open that page for the user's manufacturer:
+
+```ts
+import * as Device from 'expo-device';
+import { Linking } from 'react-native';
+
+const vendor = (Device.manufacturer ?? '').toLowerCase();
+await Linking.openURL(`https://dontkillmyapp.com/${vendor}`); // generic page for unknown vendors
+```
+
+The site also publishes a benchmark app (`com.urbandroid.dontkillmyapp`) users can run to see how
+aggressively their specific device kills background work. Treat it as the authoritative, always-current
+source for the device-specific steps this flow can't cover itself.
