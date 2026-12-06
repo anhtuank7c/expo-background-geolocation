@@ -218,6 +218,7 @@ gắn với các tính năng ở nhóm 🟡/🔴) và các method còn thiếu s
 | `getSensors` | 🟢 |
 | `requestSettings` / `showSettings` | được phủ một phần bởi `openSettings(target)` — `target` có thêm `'autostart'` cho trình quản lý auto-start của OEM |
 | `requestIgnoreBatteryOptimizations` | ✅ — hộp thoại miễn trừ Doze một chạm (plugin `enableBatteryOptimizationExemption`) hoặc fallback mở danh sách cài đặt; chính là bản vá đánh thức thực địa trên các OEM tối ưu pin |
+| `isAutoStartEnabled` | ➕ vượt ngoài bộ API thương mại — đọc công tắc auto-start của OEM dưới dạng tri-state `enabled`/`disabled`/`unknown` (chỉ MIUI, qua app-op reflection); giúp onboarding xác nhận nửa còn lại của bản vá Doze thay vì đẩy người dùng vào mù |
 | `insertLocation` | ✅ (tối thiểu — sẽ mở rộng độ phủ field) |
 | `finishHeadlessTask` | đã nối dây; no-op cho tới khi dispatcher hoàn thành |
 

@@ -2,12 +2,14 @@ package expo.modules.backgroundgeolocation
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import expo.modules.interfaces.permissions.Permissions
 import expo.modules.kotlin.Promise
@@ -260,6 +262,8 @@ class BackgroundGeolocationModule : Module() {
 
         AsyncFunction("isIgnoringBatteryOptimizations") { isIgnoringBatteryOptimizations() }
 
+        AsyncFunction("isAutoStartEnabled") { autoStartState() }
+
         AsyncFunction("requestIgnoreBatteryOptimizations") {
             requestIgnoreBatteryOptimizations()
         }
@@ -295,6 +299,53 @@ class BackgroundGeolocationModule : Module() {
     private fun isIgnoringBatteryOptimizations(): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         return pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+    }
+
+    /**
+     * Read the OEM "auto-start" switch state as "enabled" / "disabled" / "unknown".
+     *
+     * This is the half of the wake-up fix that battery-optimization exemption does
+     * not cover, and unlike the exemption there is no public API to read it. Only
+     * MIUI exposes it, through a vendor-custom app-op (code 10008) that the hidden
+     * int-overload of AppOpsManager.checkOpNoThrow will resolve to a mode:
+     * MODE_ALLOWED when auto-start is on, MODE_IGNORED when off.
+     *
+     * Everything about that is fragile — the op code is undocumented, the method is
+     * hidden, and both can change between ROM versions — so the whole thing is a
+     * best-effort probe: gate on MIUI, reflect, and on *any* failure or an
+     * unexpected mode return "unknown" rather than a guess. A caller must never
+     * read "unknown" as "off"; it means the state is genuinely unreadable here.
+     * See TODO(oem-wake) and docs/integration.md §7 (dontkillmyapp.com).
+     */
+    private fun autoStartState(): String {
+        // ro.miui.ui.version.name is the definitive MIUI marker; the manufacturer
+        // check is a cheap pre-filter for the common Xiaomi family brands.
+        if (Build.MANUFACTURER.lowercase() !in setOf("xiaomi", "redmi", "poco")) {
+            return "unknown"
+        }
+        return try {
+            val ops = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val checkOp = AppOpsManager::class.java.getMethod(
+                "checkOpNoThrow",
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                String::class.java,
+            )
+            val mode = checkOp.invoke(
+                ops,
+                MIUI_OP_AUTO_START,
+                Process.myUid(),
+                context.packageName,
+            ) as Int
+            when (mode) {
+                AppOpsManager.MODE_ALLOWED -> "enabled"
+                AppOpsManager.MODE_IGNORED -> "disabled"
+                // MODE_DEFAULT / MODE_ERRORED or anything else: don't pretend to know.
+                else -> "unknown"
+            }
+        } catch (t: Throwable) {
+            "unknown"
+        }
     }
 
     /**
@@ -486,5 +537,8 @@ class BackgroundGeolocationModule : Module() {
         const val STATUS_DENIED = 2
         const val STATUS_ALWAYS = 3
         const val STATUS_WHEN_IN_USE = 4
+
+        /** MIUI's vendor-custom app-op for the per-app "auto-start" switch. */
+        const val MIUI_OP_AUTO_START = 10008
     }
 }

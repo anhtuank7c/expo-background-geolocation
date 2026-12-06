@@ -13,6 +13,7 @@ import type {
   WatchPositionRequest,
   ActivityChangeEvent,
   AuthorizationStatus,
+  AutoStartState,
   ConnectivityChangeEvent,
   EnabledChangeEvent,
   GeofenceEvent,
@@ -256,6 +257,27 @@ export class BackgroundGeolocation {
   /** Android only. Resolves `true` on iOS. */
   static isIgnoringBatteryOptimizations(): Promise<boolean> {
     return Native.isIgnoringBatteryOptimizations();
+  }
+
+  /**
+   * Whether the OEM "auto-start" / background-launch switch is enabled for this
+   * app — the other half of the Doze wake-up fix on Xiaomi and peers, which
+   * {@link isIgnoringBatteryOptimizations} does not cover.
+   *
+   * Unlike the battery-optimization exemption, most OEMs expose **no** API to
+   * read this, so the result is a tri-state:
+   * - `'enabled'` / `'disabled'` — readable and in that state (currently MIUI /
+   *   Xiaomi only, via a reflected app-op).
+   * - `'unknown'` — no readable switch on this device (non-MIUI, or a ROM that
+   *   moved the hidden API). **Do not** treat `'unknown'` as "off"; you cannot
+   *   tell, so fall back to guiding the user (see `openSettings('autostart')`
+   *   and the per-vendor pages at `dontkillmyapp.com/<vendor>`).
+   *
+   * Lets onboarding nudge the user until auto-start is on, rather than sending
+   * them to the settings screen blind. Android only; resolves `'unknown'` on iOS.
+   */
+  static isAutoStartEnabled(): Promise<AutoStartState> {
+    return Native.isAutoStartEnabled();
   }
 
   /**

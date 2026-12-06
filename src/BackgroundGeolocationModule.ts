@@ -11,6 +11,7 @@ import type {
   WatchPositionRequest,
   BackgroundGeolocationEvents,
   AuthorizationStatus,
+  AutoStartState,
   Permission,
 } from './types';
 
@@ -64,6 +65,7 @@ declare class BackgroundGeolocationNativeModule extends NativeModule<BackgroundG
   getProviderState(): Promise<ProviderState>;
   isPowerSaveMode(): Promise<boolean>;
   isIgnoringBatteryOptimizations(): Promise<boolean>;
+  isAutoStartEnabled(): Promise<AutoStartState>;
   requestIgnoreBatteryOptimizations(): Promise<boolean>;
   openSettings(target: 'application' | 'location' | 'batteryOptimization' | 'autostart'): Promise<boolean>;
 
