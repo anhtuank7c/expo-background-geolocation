@@ -3,6 +3,11 @@
     "target": "ES2020",
     "module": "CommonJS",
     "moduleResolution": "node",
+    // TypeScript 6 deprecates the legacy "node10" resolution that "node" maps
+    // to. The config plugin is a CommonJS Node tool consumed via require(), so
+    // this resolution is still correct; silence the deprecation until a later
+    // move to "nodenext".
+    "ignoreDeprecations": "6.0",
     "lib": ["ES2020"],
     "strict": true,
     "declaration": true,

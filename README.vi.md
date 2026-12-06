@@ -1,0 +1,215 @@
+# expo-background-geolocation
+
+> 🌐 [English](README.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+
+Theo dõi vị trí nền (background location) tiết kiệm pin cho Expo, xây trên **Expo Modules**
+(Kotlin + Swift, không dùng TurboModule codegen). Giấy phép MIT, không phụ thuộc binary độc quyền nào.
+
+## ⚠️ Trạng thái build — đọc phần này trước
+
+|  | Trạng thái |
+| --- | --- |
+| TypeScript (`src/`, `plugin/`) | ✅ compile sạch (`tsc`, strict) |
+| Kotlin (`android/`) | ⚠️ **chưa từng compile.** Chưa chạy Gradle/Android SDK lần nào |
+| Swift (`ios/`) | ⚠️ **chưa từng compile.** Chưa chạy Xcode lần nào |
+| Kiểm thử trên thiết bị | ❌ chưa có |
+
+Đây là một scaffold đã viết sẵn kiến trúc và thuật toán lõi, **chưa phải** một thư viện hoàn chỉnh.
+Hãy chờ đợi lỗi compile ở lần `expo run:android` / `expo run:ios` đầu tiên — gần như chắc chắn có lỗi
+về bề mặt API trong `expo-modules-core`, `play-services-location` và CoreLocation, và việc sửa chúng
+chính là mục đích của lượt build đầu tiên.
+
+**Đừng publish lên npm hay giao cho người dùng cho tới khi cả hai target native build được và bạn đã
+cầm một thiết bị thật đi vòng vòng để kiểm chứng.** Mảng này đầy rẫy những repo có README tuyên bố
+parity đầy đủ trên code chưa từng qua compiler; đừng tạo thêm một cái nữa.
+
+## Những gì hoạt động theo thiết kế, và những gì chưa
+
+Đã hiện thực:
+
+- State machine hai trạng thái với stop detection và distance filter co giãn
+  ([docs/state-machine.md](docs/state-machine.md)) — cơ chế tiết kiệm pin cốt lõi
+- Foreground service trên Android (`foregroundServiceType="location"`), notification thường trực kèm
+  action dừng
+- iOS cập nhật liên tục + stationary region bằng `CLCircularRegion` + backstop significant-change,
+  xử lý relaunch nền qua một `ExpoAppDelegateSubscriber`
+- Activity recognition trên cả hai nền tảng (activity transitions của Play Services /
+  `CMMotionActivityManager`)
+- Queue upload bằng SQLite với ngữ nghĩa claim/release nên crash giữa chừng lúc upload không mất dữ
+  liệu, kèm việc dọn theo tuổi và theo số lượng
+- Sync HTTP — `WorkManager` trên Android, `URLSession` + background-task assertion trên iOS
+- API geofencing được lưu bền qua các lần reboot
+- Odometer có loại bỏ nhiễu (jitter)
+- Luồng xin quyền background-location hai bước cho Android 10+
+- Expo config plugin cho cả hai nền tảng, có các tuỳ chọn tắt
+
+Cố tình **chưa** làm (mỗi chỗ đều có `TODO` tại vị trí tương ứng):
+
+- **Android headless JS** (`HeadlessDispatcher.kt`) — sự kiện vẫn được lưu và sẽ sync, nhưng callback
+  `registerHeadlessTask` chưa chạy. Điểm tích hợp là `AppLoaderProvider` của expo-modules-core; xem
+  file đó để biết hai rủi ro phụ thuộc phiên bản cần xử lý trước.
+- **Geofence paging** — Android giám sát 100 region, iOS chỉ 20. Vượt giới hạn đó các geofence thừa
+  âm thầm bất hoạt (iOS ghi một cảnh báo). Cần giám sát N gần nhất, tính lại ở mỗi `motionchange`.
+- **`watchPosition`** — trả về stub; bên gọi nhận luồng `location` bình thường.
+- **Android không có GMS** — chưa có fallback `LocationManager` cho thiết bị thiếu Play Services.
+- **iOS background `URLSession`** — upload hiện vẫn cần app còn thức.
+- **Sống sót sau force-quit** — xem bên dưới.
+
+## Vấn đề force-quit trên iOS
+
+Apple chỉ ghi nhận việc relaunch một app đã bị terminate cho các dịch vụ significant-change, visits và
+region-monitoring, và chỉ khi có quyền `Always`. Tính đến iOS 26 có những báo cáo đáng tin từ lập
+trình viên rằng **việc relaunch này không còn xảy ra nữa**, cho cả significant-change lẫn region
+monitoring.
+
+Hãy kiểm chứng điều này trên một thiết bị iOS 26 thật trước khi xây bất cứ thứ gì dựa trên nó. Nếu nó
+đúng, con đường duy nhất còn lại để nhận vị trí sau force-quit là
+`CLLocationPushServiceExtension` — một process extension riêng được đánh thức bằng một location push
+qua APNs — vốn cần entitlement `com.apple.developer.location.push`, một App Group dùng chung, quyền
+`Always`, *và* hạ tầng server để gửi push. Đó là mô hình kéo (pull): không có server thì không có vị trí.
+
+Thư viện này nhắm tới "hoạt động khi ở nền hoặc bị suspended", không phải "sống sót sau force-quit".
+Đó là một quyết định phạm vi có chủ đích.
+
+## Cài đặt
+
+```sh
+npx expo install expo-background-geolocation
+```
+
+Thêm plugin vào `app.json`:
+
+```json
+{
+  "expo": {
+    "plugins": [
+      ["expo-background-geolocation", {
+        "locationAlwaysAndWhenInUsePermission": "We record your route in the background so your trips are complete even when the app is closed.",
+        "motionPermission": "Motion data lets us detect when you stop moving, which saves a lot of battery."
+      }]
+    ]
+  }
+}
+```
+
+Cần một development build — không thể chạy trong Expo Go.
+
+## Cách dùng
+
+```ts
+import BackgroundGeolocation from 'expo-background-geolocation';
+
+// Ở module scope, một lần.
+const sub = BackgroundGeolocation.onLocation(
+  (location) => console.log('[location]', location.coords),
+  (error) => console.warn('[location error]', error)
+);
+
+BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
+  console.log(isMoving ? 'started moving' : 'went stationary', location.coords);
+});
+
+await BackgroundGeolocation.ready({
+  desiredAccuracy: -1,
+  distanceFilter: 10,
+  stopTimeout: 5,
+  stationaryRadius: 150,
+  url: 'https://api.example.com/locations',
+  autoSync: true,
+  stopOnTerminate: false,
+  startOnBoot: true,
+  notification: { title: 'Trip in progress', text: 'Recording your route' },
+});
+
+const status = await BackgroundGeolocation.requestPermission();
+await BackgroundGeolocation.start();
+```
+
+## Tài liệu
+
+| Tài liệu | Nội dung |
+| --- | --- |
+| [`docs/README.md`](docs/README.md) | Mục lục tài liệu (tiếng Anh và tiếng Việt), kèm danh sách sơ đồ |
+| [`docs/integration.md`](docs/integration.md) | Cài đặt, cấu hình plugin và các tuỳ chọn tắt, luồng xin quyền, chạy example, xử lý sự cố |
+| [`docs/roadmap.md`](docs/roadmap.md) | Kế hoạch hiện thực và thứ tự các milestone |
+| [`CLAUDE.md`](CLAUDE.md) | Thoả thuận làm việc cho Claude Code: invariants, roadmap, anti-goals |
+| [`docs/architecture.md`](docs/architecture.md) | Sáu lớp, vì sao controller là singleton, trạng thái bền, ngữ nghĩa của queue |
+| [`docs/modules.md`](docs/modules.md) | Mọi module và hàm, đánh dấu phần nào chưa hiện thực |
+| [`docs/flows.md`](docs/flows.md) | Cold start, start/stop, chuyển stationary, đánh thức, sync, geofence, quyền |
+| [`docs/state-machine.md`](docs/state-machine.md) | Thuật toán, đường cong elasticity, và phân tầng cho iOS 17+ |
+| [`docs/parity.md`](docs/parity.md) | Toàn bộ 81 config option của SDK thương mại kèm nhận định, cùng các anti-goal |
+| [`docs/platform-compliance.md`](docs/platform-compliance.md) | Yêu cầu của Play Console và App Review, dòng thời gian phiên bản, checklist phát hành |
+| [`diagrams/`](diagrams/) | Mã nguồn draw.io nhiều trang cho mọi sơ đồ |
+
+## Kiến trúc
+
+```
+src/                      TypeScript API — lớp duy nhất mà app chạm vào
+  types.ts                Config, Location, Geofence, events
+  index.ts                facade BackgroundGeolocation
+  BackgroundGeolocationModule.ts    binding requireNativeModule
+
+android/.../
+  BackgroundGeolocationModule.kt    Façade kiểu Expo DSL. Không logic.
+  TrackingController.kt             Bộ điều phối toàn tiến trình (singleton)
+  MotionStateMachine.kt             ★ thuật toán lõi. Thuần, test được trên JVM
+  TrackingService.kt                Foreground service + notification
+  LocationEngine.kt                 FusedLocationProvider + activity transitions
+  GeofenceEngine.kt                 GeofencingClient
+  LocationStore.kt                  SQLite queue + sổ đăng ký geofence
+  SyncWorker.kt                     Upload HTTP qua WorkManager
+  TransitionReceiver.kt             Broadcast geofence/activity (đường đánh thức)
+  BootReceiver.kt                   startOnBoot
+
+ios/
+  BackgroundGeolocationModule.swift Façade kiểu Expo DSL. Không logic.
+  TrackingController.swift          Bộ điều phối toàn tiến trình (singleton)
+  MotionStateMachine.swift          ★ bản sinh đôi của bản Kotlin — sửa cùng nhau
+  LocationEngine.swift              CLLocationManager + CMMotionActivityManager
+  GeofenceEngine.swift              Giám sát region
+  LocationStore.swift               SQLite queue + sổ đăng ký geofence
+  SyncService.swift                 Upload qua URLSession
+  BackgroundGeolocationAppDelegate.swift   điểm vào khi relaunch ở nền
+
+plugin/                   Expo config plugin (manifest, Info.plist)
+```
+
+Hai invariant đáng gìn giữ:
+
+1. **Không đặt logic tracking trong các file module.** Expo module được tạo và huỷ cùng với React
+   context; tracking thì không được như vậy. Mọi thứ nằm trong singleton `TrackingController`, với
+   trạng thái bền trong SharedPreferences/UserDefaults và SQLite.
+2. **Hai state machine là sinh đôi.** Chúng được viết để so sánh được từng dòng một cách có chủ đích.
+   Khi chúng lệch nhau, hai nền tảng hành xử khác nhau và thư viện không còn đáng tin.
+
+## Checklist build đầu tiên
+
+1. `cd example && npx expo run:android` — sửa lỗi compile Kotlin
+2. `npx expo run:ios` — sửa lỗi compile Swift
+3. Cấp quyền, `start()`, đi bộ 200m, xác nhận có sự kiện `location`
+4. Ngồi yên 6 phút, xác nhận `motionchange isMoving:false` và GPS dừng
+5. Đi ra khỏi stationary radius, xác nhận nó đánh thức trở lại
+6. Đưa app xuống nền, lặp lại 3–5
+7. Android: `adb shell am kill <pkg>`, đi bộ, xác nhận geofence đánh thức lại tiến trình
+8. iOS 26: force-quit, đi bộ 1km, xem có gì đến không (xem phần trên)
+9. Rồi, và chỉ khi đó, mới lo chuyện tinh chỉnh
+
+## Viết test
+
+`MotionStateMachine` trên cả hai nền tảng nhận một clock tiêm vào (injectable clock) và không chạm API
+nền tảng nào, nên toàn bộ lớp quyết định test được bằng unit test mà không cần thiết bị:
+
+```kotlin
+val machine = MotionStateMachine(Config(stopTimeout = 1f), clock = { fakeNow })
+machine.start()
+machine.onLocation(fix(speed = 0f, at = fakeNow))
+fakeNow += 61_000
+assertTrue(machine.onTick().any { it is Effect.SetStationaryGeofence })
+```
+
+Hãy bắt đầu từ đó. Đây là nơi rẻ nhất để bắt những bug mà nếu không thì cần một chiếc xe và cả một
+buổi chiều.
+
+## Giấy phép
+
+MIT

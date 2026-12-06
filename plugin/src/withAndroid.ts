@@ -1,8 +1,4 @@
-import {
-  AndroidConfig,
-  ConfigPlugin,
-  withAndroidManifest,
-} from '@expo/config-plugins';
+import { AndroidConfig, ConfigPlugin, withAndroidManifest } from '@expo/config-plugins';
 
 import type { BackgroundGeolocationPluginProps } from './index';
 
@@ -47,10 +43,10 @@ const withAndroid: ConfigPlugin<BackgroundGeolocationPluginProps> = (config, pro
       for (const name of removals) {
         // Drop any additive declaration first so the two do not conflict.
         manifest.manifest['uses-permission'] = manifest.manifest['uses-permission'].filter(
-          (entry) => entry.$?.['android:name'] !== name
+          (entry) => entry.$?.['android:name'] !== name,
         );
         manifest.manifest['uses-permission'].push({
-          $: { 'android:name': name, 'tools:node': 'remove' } as any,
+          $: { 'android:name': name, 'tools:node': 'remove' },
         });
       }
     }

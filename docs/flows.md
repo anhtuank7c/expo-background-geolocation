@@ -1,5 +1,7 @@
 # Operational flows
 
+> 🌐 **English** · [Tiếng Việt](flows.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+
 Narrative companions to `diagrams/expo-background-geolocation.drawio`. Each section names
 the diagram page that shows it.
 

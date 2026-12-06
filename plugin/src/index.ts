@@ -43,10 +43,7 @@ export interface BackgroundGeolocationPluginProps {
 
 const pkg = { name: 'expo-background-geolocation', version: '0.1.0' };
 
-const withBackgroundGeolocation: ConfigPlugin<BackgroundGeolocationPluginProps | void> = (
-  config,
-  props
-) => {
+const withBackgroundGeolocation: ConfigPlugin<BackgroundGeolocationPluginProps | void> = (config, props) => {
   const options: BackgroundGeolocationPluginProps = props || {};
   return withPlugins(config, [
     [withAndroid, options],

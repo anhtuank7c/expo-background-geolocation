@@ -1,5 +1,7 @@
 # expo-background-geolocation
 
+> 🌐 **English** · [Tiếng Việt](README.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+
 Battery-conscious background location tracking for Expo, built on **Expo Modules**
 (Kotlin + Swift, no TurboModule codegen). MIT licensed, no proprietary binary
 dependency.
@@ -135,6 +137,9 @@ await BackgroundGeolocation.start();
 
 | Document | Covers |
 |---|---|
+| [`docs/README.md`](docs/README.md) | Documentation index (English and Vietnamese), with the diagram list |
+| [`docs/integration.md`](docs/integration.md) | Install, plugin config and opt-outs, permission flow, running the example, troubleshooting |
+| [`docs/roadmap.md`](docs/roadmap.md) | Implementation plan and milestone order |
 | [`CLAUDE.md`](CLAUDE.md) | Working agreement for Claude Code: invariants, roadmap, anti-goals |
 | [`docs/architecture.md`](docs/architecture.md) | The six layers, why the controller is a singleton, durable state, queue semantics |
 | [`docs/modules.md`](docs/modules.md) | Every module and function, with what is unimplemented marked |

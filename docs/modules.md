@@ -1,5 +1,7 @@
 # Module and function reference
 
+> 🌐 **English** · [Tiếng Việt](modules.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+
 Every module, what it owns, and what it exposes. Items marked **unimplemented** are stubs
 with a `TODO(topic):` marker at the call site.
 

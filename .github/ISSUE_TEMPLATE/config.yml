@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/anhtuank7c/expo-background-geolocation/discussions
+    about: Ask how to do something, or discuss an idea before filing a feature request.
+  - name: Integration guide and troubleshooting
+    url: https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/integration.md#6-troubleshooting
+    about: Common setup problems and their fixes.
+  - name: Platform compliance (Play Console / App Review)
+    url: https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/platform-compliance.md
+    about: Permission, disclosure and background-mode requirements before you ship.
+  - name: Security vulnerability
+    url: https://github.com/anhtuank7c/expo-background-geolocation/security/advisories/new
+    about: Report security problems privately, not as a public issue.

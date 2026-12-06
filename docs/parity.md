@@ -1,5 +1,7 @@
 # Feature parity
 
+> 🌐 **English** · [Tiếng Việt](parity.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+
 Every config option advertised by the commercial SDK this project replaces, with a verdict.
 Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing copy.
 

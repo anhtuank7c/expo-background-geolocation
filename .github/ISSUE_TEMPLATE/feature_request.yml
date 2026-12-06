@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest a new config option, event, method or behavior
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: the [parity doc](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/parity.md)
+        lists the commercial-SDK options with a verdict (planned, deferred, or deliberately not built),
+        and the [roadmap](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/roadmap.md)
+        has the priority order. Your idea may already be there.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to build, and what stops you today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How you would like it to work. An API sketch (config key, event payload, method signature) helps.
+      render: ts
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and workarounds
+      description: Anything you tried, for example a different config, a geofence, or handling it in your own code.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platforms it applies to
+      multiple: true
+      options:
+        - iOS
+        - Android
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to open a pull request for this.

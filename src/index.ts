@@ -129,7 +129,7 @@ export class BackgroundGeolocation {
    */
   static async watchPosition(
     callback: (location: Location) => void,
-    options: WatchPositionRequest = {}
+    options: WatchPositionRequest = {},
   ): Promise<Subscription> {
     const sub = Native.addListener('location', callback);
     try {
@@ -259,7 +259,7 @@ export class BackgroundGeolocation {
   }
 
   static openSettings(
-    target: 'application' | 'location' | 'batteryOptimization' = 'application'
+    target: 'application' | 'location' | 'batteryOptimization' = 'application',
   ): Promise<boolean> {
     return Native.openSettings(target);
   }
@@ -270,7 +270,7 @@ export class BackgroundGeolocation {
 
   static onLocation(
     success: (location: Location) => void,
-    failure?: (error: LocationErrorEvent) => void
+    failure?: (error: LocationErrorEvent) => void,
   ): Subscription {
     const subs = [Native.addListener('location', success)];
     if (failure) subs.push(Native.addListener('locationerror', failure));
@@ -353,7 +353,7 @@ function normalizeConfig(config: Config): Config {
   if (out.stationaryRadius != null && out.stationaryRadius < 25) {
     console.warn(
       '[BackgroundGeolocation] stationaryRadius below 25m is not honoured by ' +
-        'either platform and will produce false exits from GPS jitter.'
+        'either platform and will produce false exits from GPS jitter.',
     );
   }
   if (out.url && !/^https?:\/\//.test(out.url)) {
@@ -367,7 +367,7 @@ function warnOnSmallRadius(geofences: Geofence[]): void {
     if (g.radius < 100) {
       console.warn(
         `[BackgroundGeolocation] geofence "${g.identifier}" has radius ${g.radius}m. ` +
-          'Both platforms degrade badly below 100m; 150m+ is recommended.'
+          'Both platforms degrade badly below 100m; 150m+ is recommended.',
       );
     }
   }

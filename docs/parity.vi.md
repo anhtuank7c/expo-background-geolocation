@@ -1,0 +1,215 @@
+# Mức độ tương đương tính năng
+
+> 🌐 [English](parity.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+
+Mọi config option mà SDK thương mại được dự án này thay thế quảng bá, kèm một kết luận.
+Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải từ tài liệu tiếp thị.
+
+| Chú giải | Ý nghĩa |
+|---|---|
+| ✅ | đã hiện thực trong repo này |
+| 🟢 | API mở có sẵn, chỉ vài dòng — gom lại làm chung |
+| 🟡 | API mở có sẵn, nhưng là việc thật sự |
+| 🔴 | cố ý **không** hiện thực — lý do ở dưới |
+| ⚪ | gắn với nhà cung cấp, không áp dụng |
+
+**Tổng: ✅ 21 · 🟢 18 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+
+Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
+cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
+
+---
+
+## Geolocation
+
+| Option | Trạng thái | Ghi chú |
+|---|---|---|
+| `desiredAccuracy` | ✅ | Map sang `Priority` / `kCLLocationAccuracy*` |
+| `distanceFilter` | ✅ | |
+| `stationaryRadius` | ✅ | Cảnh báo nếu dưới 25m; bị clamp về `maximumRegionMonitoringDistance` trên iOS |
+| `locationTimeout` | 🟢 | Đã là tham số của `requestSingleFix`; expose ra config |
+| `disableElasticity` | ✅ | `elasticityMultiplier: 0` |
+| `elasticityMultiplier` | ✅ | Xem `state-machine.md` để biết đường cong |
+| `desiredOdometerAccuracy` | 🟢 | Hiện ngưỡng nhiễu đang là trung bình của hai độ chính xác; cho phép cấu hình |
+| `locationUpdateInterval` | 🟢 | Android; hiện suy ra từ `desiredAccuracy` |
+| `fastestLocationUpdateInterval` | 🟢 | Android; hiện hardcode thành `interval / 2` |
+| `deferTime` | 🟡 | Android, giao hàng theo lô qua FusedLocationProvider |
+| `allowIdenticalLocations` | 🟢 | Android; so sánh với fix trước đó |
+| `speedJumpFilter` | 🟢 | Android; kiểm tra tốc độ biểu kiến bên cạnh `inferredSpeed` |
+| `enableTimestampMeta` | 🟢 | Thêm field vào bản ghi |
+| `useSignificantChangesOnly` | 🟢 | iOS; đường SLC đã có, nâng nó thành một chế độ chính |
+| `pausesLocationUpdatesAutomatically` | ✅ | Mặc định false — state machine làm việc này tốt hơn |
+| `showsBackgroundLocationIndicator` | 🟢 | iOS; chỉ một property của CLLocationManager |
+| `activityType` | ✅ | Gợi ý `CLActivityType` của iOS |
+
+## Motion / phát hiện dừng
+
+| Option | Trạng thái | Ghi chú |
+|---|---|---|
+| `isMoving` | 🟢 | Bắt đầu thẳng ở trạng thái moving; hiện `changePace` phủ việc này theo kiểu mệnh lệnh |
+| `stopTimeout` | ✅ | |
+| `stopDetectionDelay` | ✅ | |
+| `disableStopDetection` | ✅ | |
+| `stopOnStationary` | 🟢 | Một nhánh trong `toStationary()` |
+| `stopAfterElapsedMinutes` | 🟢 | Timer trong controller |
+| `motionTriggerDelay` | 🟢 | Debounce trước `toMoving` |
+| `triggerActivities` | 🟢 | Lọc trong `onActivityChange` |
+| `activityRecognitionInterval` | ✅ | |
+| `minimumActivityRecognitionConfidence` | ✅ | `minimumActivityConfidence` |
+| `disableMotionActivityUpdates` | ✅ | |
+| `preventSuspend` | 🔴 | Xem **Anti-goals** |
+
+## Geofencing
+
+| Option | Trạng thái | Ghi chú |
+|---|---|---|
+| `geofenceProximityRadius` | 🟡 | **Ưu tiên.** Cơ chế "infinite geofencing" — xem bên dưới |
+| `geofenceInitialTriggerEntry` | 🟢 | `GeofencingRequest.setInitialTrigger` / `CLCircularRegion.notifyOnEntry` |
+| `geofenceModeHighAccuracy` | 🟡 | Cập nhật vị trí tần suất thấp khi đang ở chế độ chỉ geofence |
+
+### `geofenceProximityRadius` — infinite geofencing
+
+Điểm khác biệt lớn nhất. SDK thương mại cho phép app đăng ký hàng nghìn geofence trong khi nền tảng
+giới hạn số region giám sát đồng thời ở **20 (iOS)** và **100 (Android)**; bán kính proximity mặc định
+và tối thiểu của nó là 1000 m.
+
+Thiết kế, đã được đánh dấu `TODO(paging)` trong cả hai `GeofenceEngine`:
+
+1. mọi geofence sống trong SQLite, không giới hạn
+2. giám sát N cái gần vị trí hiện tại nhất (N = cap − 1, chừa lại slot cho stationary)
+3. đăng ký một proximity fence lớn bao trọn tập đó
+4. khi ra khỏi proximity fence, tính lại, đăng ký lại, phát `geofenceschange` kèm phần tách
+   `on`/`off`
+
+Hoàn toàn khả thi trên API mở. Nên được xây trước bất kỳ batch 🟢 nào.
+
+## HTTP và lưu trữ
+
+| Option | Trạng thái | Ghi chú |
+|---|---|---|
+| `url`, `method`, `headers`, `params` | ✅ | |
+| `httpRootProperty` | ✅ | |
+| `extras` | 🟢 | Đã có extras theo từng bản ghi; chưa có merge ở mức config |
+| `autoSync`, `autoSyncThreshold` | ✅ | |
+| `batchSync`, `maxBatchSize` | ✅ | |
+| `httpTimeout` | 🟢 | Đã được đặt, nhưng chưa cho cấu hình |
+| `maxDaysToPersist`, `maxRecordsToPersist` | ✅ | `prune()` |
+| `persistMode` | 🟢 | Flag trong `store.insert`; sự kiện vẫn luôn được phát |
+| `disableAutoSyncOnCellular` | 🟢 | `NetworkCapabilities` / `NWPathMonitor` |
+| `disableProviderChangeRecord` | 🟢 | Dù sao thì hiện ta cũng chưa ghi lại các thay đổi provider |
+| `locationsOrderDirection` | ✅ | `SQLQuery.order` |
+| `locationTemplate` | 🟡 | Thay thế `{tag}` trước khi serialize |
+| `geofenceTemplate` | 🟡 | Cùng engine với trên |
+| `authorization` | 🟡 | JWT + interceptor auto-refresh bao quanh tầng HTTP |
+| `transistorAuthorizationToken` | ⚪ | Server demo của nhà cung cấp |
+
+## Ứng dụng / vòng đời
+
+| Option | Trạng thái | Ghi chú |
+|---|---|---|
+| `stopOnTerminate` | ✅ | `onTaskRemoved` |
+| `startOnBoot` | ✅ | `BootReceiver` |
+| `enableHeadless` | 🟡 | Config đã nối dây; dispatcher mới là stub. Xem roadmap trong CLAUDE.md |
+| `foregroundService` | ⚪ | Không phải tùy chọn ở đây — service *chính là* thiết kế Android |
+| `heartbeatInterval` | 🟡 | Android: AlarmManager. iOS: chỉ trong giới hạn BGAppRefreshTask cho phép |
+| `schedule` | 🟡 | Android: AlarmManager/JobScheduler. iOS: chỉ best-effort |
+| `scheduleUseAlarmManager` | 🟡 | Đi kèm `schedule` |
+| `reset` | ✅ | |
+| `forceReloadOnLocationChange` | 🔴 | Xem **Anti-goals** |
+| `forceReloadOnMotionChange` | 🔴 | ″ |
+| `forceReloadOnGeofence` | 🔴 | ″ |
+| `forceReloadOnBoot` | 🔴 | ″ |
+| `forceReloadOnHeartbeat` | 🔴 | ″ |
+| `forceReloadOnSchedule` | 🔴 | ″ |
+
+### Về `schedule`
+
+Đáng để hiện thực, nhưng hãy ghi lại sự bất đối xứng một cách trung thực. Android có lập lịch thật —
+`AlarmManager` chính xác, `JobScheduler` thì không, và đó chính là điều mà `scheduleUseAlarmManager`
+lựa chọn giữa hai bên. iOS không có thứ tương đương: SDK thương mại điều khiển scheduler của nó dựa trên
+pause/resume của app, các vị trí đã ghi gồm cả SLC, và background fetch, nên về bản chất nó chỉ gần đúng.
+Đừng quảng bá lịch chính xác tới từng phút trên iOS.
+
+## Quyền và UI
+
+| Option | Trạng thái | Ghi chú |
+|---|---|---|
+| `locationAuthorizationRequest` | ✅ | |
+| `backgroundPermissionRationale` | 🟡 | **Bắt buộc để tuân thủ Play** — xem `platform-compliance.md` |
+| `locationAuthorizationAlert` | 🔴 | Xem **Anti-goals** |
+| `disableLocationAuthorizationAlert` | 🔴 | ″ |
+| `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Object lồng nhau; các alias phẳng đã deprecated ở thượng nguồn |
+| `notificationLargeIcon` | 🟢 | |
+
+## Debug và logging
+
+| Option | Trạng thái | Ghi chú |
+|---|---|---|
+| `debug` | ✅ | Chỉ ở config; không có hiệu ứng âm thanh, và cũng không dự định làm |
+| `logLevel` | ✅ | |
+| `logMaxDays` | 🟡 | Đi kèm logger |
+| Logger tích hợp (`getLog`, `uploadLog`, `destroyLog`) | 🟡 | Thêm một bảng SQLite cùng vài helper. Giá trị debug cao |
+| `emailLog` | 🔴 | Kéo `MFMailComposeViewController`/UIKit vào tầng tracking |
+
+---
+
+## Anti-goals
+
+Không phải sơ suất. Mỗi thứ là một quyết định có chủ ý, và README nên nói rõ chứ không
+để lại một khoảng trống im lặng.
+
+### `preventSuspend` (iOS)
+
+Giữ cho app không bị suspend bằng cách lạm dụng một heartbeat lặp lại. Nó đi ngược ý đồ của
+nền tảng, tốn pin liên tục, và đúng là kiểu mẫu mà App Review săm soi. Một thư viện có mục tiêu
+đặt ra là hành xử đúng với nền tảng thì không nên ship thứ này.
+
+### `forceReloadOn*` (Android, 6 option)
+
+Relaunch UI của app khi một sự kiện kích hoạt. Các hạn chế background-activity-launch của Android
+hiện đại chặn hầu hết việc này, và hành vi trên các ROM OEM Trung Quốc khó lường tới mức không thể
+ghi lại một cách trung thực. Headless task phục vụ đúng nhu cầu thật — phản ứng với một sự kiện mà
+không cần UI — và làm việc đó trong khuôn khổ luật chơi.
+
+### `locationAuthorizationAlert` / `disableLocationAuthorizationAlert` (iOS)
+
+SDK dựng một alert khi dịch vụ định vị bị tắt. Một thư viện tracking không nên dựng UI: nó không thể
+khớp với thiết kế, bản địa hóa hay trạng thái điều hướng của host app. Hãy phát `providerchange` và
+để app tự quyết. Đây là một API nhỏ hơn và tốt hơn.
+
+### `emailLog`
+
+Lôi một view controller của UIKit vào một tầng vốn chạy headless. `uploadLog` lên một URL phủ được
+nhu cầu chẩn đoán mà không kéo theo phụ thuộc đó.
+
+### `transistorAuthorizationToken` và server demo
+
+Gắn với hạ tầng được nhà cung cấp lưu trữ.
+
+### `foregroundService` như một công tắc
+
+Trên Android, foreground service không phải tùy chọn trong thiết kế này — nó là cơ chế giữ cho process
+sống và giữ cho hạn chế background-start của nền tảng không bị áp dụng. Biến nó thành có thể bật/tắt sẽ
+ship ra một cấu hình âm thầm ngừng hoạt động.
+
+---
+
+## Tương đương về method và event
+
+SDK thương mại expose 51 native method và 16 event có thể subscribe. Repo này hiện thực toàn bộ tập
+event (11 cái của họ cộng thêm `locationerror`; `boot`, `terminate`, `schedule`, `notificationaction`
+gắn với các tính năng ở nhóm 🟡/🔴) và các method còn thiếu sau:
+
+| Method | Trạng thái |
+|---|---|
+| `watchPosition` / `stopWatchPosition` | stub — trả về luồng `location` thông thường |
+| `startSchedule` / `stopSchedule` | đi kèm `schedule` 🟡 |
+| `getLog` / `emailLog` / `uploadLog` / `destroyLog` | đi kèm logger 🟡 |
+| `playSound` | 🔴 — hiệu ứng âm thanh debug |
+| `registerPlugin` | ⚪ — telemetry giấy phép của nhà cung cấp |
+| `getSensors` | 🟢 |
+| `requestSettings` / `showSettings` | được phủ một phần bởi `openSettings(target)` |
+| `insertLocation` | ✅ (tối thiểu — sẽ mở rộng độ phủ field) |
+| `finishHeadlessTask` | đã nối dây; no-op cho tới khi dispatcher hoàn thành |
+
+Mọi thứ còn lại trong bề mặt của họ đều đã được hiện thực hoặc có thứ tương đương trực tiếp.
