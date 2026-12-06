@@ -22,7 +22,7 @@ Surviving force-quit is explicitly **out of scope** — see `docs/platform-compl
 | `src/`, `plugin/` TypeScript | compiles clean under `tsc --strict` |
 | `android/` Kotlin | compiles (Gradle `assembleDebug`). First build needed one fix: `requestPermission` passed lambdas to a `Promise`-taking helper |
 | `ios/` Swift | compiles (xcodebuild, Xcode 27.2 / Swift 6.4.2); no changes were needed |
-| On device / simulator | Android (Redmi Note 8 Pro, API 30): foreground **and** background delivery while moving verified on hardware, incl. a no-whitelist / autostart-off run; stop-detection and deep-Doze FGS-survival verified. **But the stationary→moving wake path does not fire on this OEM without a battery-optimization exemption** (see below). iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
+| On device / simulator | Android (Redmi Note 8 Pro, API 30): foreground **and** background delivery while moving verified on hardware, incl. a no-whitelist / autostart-off run; stop-detection and deep-Doze FGS-survival verified. The stationary→moving wake path does **not** fire on this OEM without a battery-optimization exemption, but **does** fire once exempted (A/B verified — see below). iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
 
 The first build pass (2026-12-06) is done. What ran end to end on Android hardware and the iOS
 simulator: the `ready` event over the native→JS bridge, the config plugin's Info.plist / manifest
@@ -68,13 +68,25 @@ The mitigation is a first-class "disable battery optimizations / allow autostart
 state-machine change; it is also more evidence for the roadmap's move to `CLLocationUpdate.liveUpdates`
 (iOS) and reconsidering a low-power keep-alive location request over geofence-only wake (Android).
 
-**Still unverified / known-failing — do not describe these as working:** the **field wake path on
-battery-optimized OEMs** (tested — it does not wake without a battery-optimization exemption; whether it
-wakes *with* the exemption is not yet confirmed on this device); iOS background/suspended delivery (iOS
-has only run on a simulator); geofence **boundary crossing** (an at-start ENTER fired, but no
-outside→inside crossing was tested, and user geofences ride the same OEM delivery path); HTTP sync (no
-server wired); and the Android boot/headless path (`HeadlessDispatcher` is still a stub). iOS has never
-run on a physical iPhone.
+**A/B follow-up — the exemption fixes it: VERIFIED (2026-12-06, same device).** The identical setup
+(stationary, backgrounded, screen off, MIUI autostart off), but WITH the battery-optimization exemption
+applied (the Doze whitelist — what `requestIgnoreBatteryOptimizations()` grants), was re-run. After ~2 h
+stationary with the GPS hardware off, a real out-and-back walk **woke the app**: 95 background fixes over
+~17 min, all `is_moving=1`, avg accuracy 3.7 m, ~1.12 km odometer, ~10 s cadence, pid unchanged, FGS
+`isForeground=true` throughout — against **zero** fixes un-exempted. Root cause (OEM broadcast suppression)
+and fix (the exemption) are both confirmed. The GMS geofencing subsystem starting by broadcast 4 s before
+the first fix points to the **geofence-exit** channel as the trigger. **Caveat:** the exact trigger channel
+and the *user*-geofence EXIT/ENTER were not post-hoc observable — geofence events aren't persisted to SQLite,
+and the JS event sink was absent while backgrounded (invariant #5 working: native persisted all 95 fixes with
+no JS). This argues for persisting geofence events and finishing the headless path so such runs are auditable.
+
+**Still unverified / known-failing — do not describe these as working:** iOS background/suspended delivery
+(iOS has only run on a simulator); geofence **boundary crossing** of a *user* fence (an at-start ENTER
+fired, but no outside→inside crossing has been observed — the exempt-wake run couldn't audit EXIT/ENTER,
+see the caveat above); HTTP sync (no server wired); and the Android boot/headless path (`HeadlessDispatcher`
+is still a stub). iOS has never run on a physical iPhone. (The Android **field wake path with a
+battery-optimization exemption** is now verified — see the A/B follow-up above; without the exemption it
+does not wake.)
 
 **Do not describe this library as working, tested, feature-complete or production-ready beyond the
 device/simulator-verified foreground path above** — in README, docs, commit messages or npm metadata —
