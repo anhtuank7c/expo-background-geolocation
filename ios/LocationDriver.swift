@@ -19,14 +19,22 @@ import Foundation
    1a) in place of the software stop-timer, and make the significant-change
    backstop a no-op.
 
- Fix *delivery* is intentionally not on this protocol yet: the Legacy driver
- delivers through the shared `CLLocationManagerDelegate` (see
- `LocationEngine.Listener`), while the modern driver will deliver from its own
- `for await` loop. A driver delegate is introduced in slice 2 alongside the
- first implementation that needs it, rather than guessed at here.
+ Fix delivery differs by tier: the Legacy driver delivers through the shared
+ `CLLocationManagerDelegate` (see `LocationEngine.Listener`), while
+ `LiveUpdatesDriver` pushes from its own `for await` loop through
+ `LocationDriverDelegate`. The delegate is not on this protocol — only the
+ modern driver has one, and the controller sets it on the concrete type at
+ creation — so the Legacy path keeps its verified delivery untouched.
+
+ One-shot fixes (`getCurrentPosition`, the user-geofence handler) are a host
+ concern, not a driver one: they always go through the shared
+ `CLLocationManager`'s `requestLocation`, on every tier, so they are not on this
+ protocol.
  */
 protocol LocationDriver: AnyObject {
-  /// Begin continuous updates with this effective distance filter.
+  /// Begin continuous updates with this effective distance filter. Idempotent:
+  /// on the live-updates tier a second call while running only updates the
+  /// software filter, it does not restart the session.
   func startUpdates(config: Config, distanceFilter: Double)
   func stopUpdates()
 
@@ -35,12 +43,24 @@ protocol LocationDriver: AnyObject {
   /// these no-ops.
   func startSignificantChangeMonitoring()
   func stopSignificantChangeMonitoring()
+}
 
-  /// One-shot fix, used by `getCurrentPosition` and the user-geofence handler.
-  func requestSingleFix(timeout: TimeInterval, completion: @escaping (CLLocation?) -> Void)
+/**
+ How a driver pushes observations back to the controller.
+
+ Only `LiveUpdatesDriver` uses this (the Legacy `LocationEngine` delivers through
+ its `CLLocationManagerDelegate` → `Listener`). Calls may arrive off the main
+ thread; the conformer hops to the main actor before touching controller state.
+ */
+protocol LocationDriverDelegate: AnyObject {
+  func locationDriver(_ driver: LocationDriver, didUpdate location: CLLocation)
+  func locationDriver(_ driver: LocationDriver, didFailWithCode code: Int, message: String)
+  /// The platform reported the device stationary (updates paused) or moving
+  /// again (resumed). Maps to `MotionStateMachine.onPlatformStationary`.
+  func locationDriver(_ driver: LocationDriver, didObservePlatformStationary isStationary: Bool)
 }
 
 /// `LocationEngine` is the Legacy conformer. It already exposes exactly this
 /// surface over its shared `CLLocationManager`; the controller reaches those
-/// methods through `LocationDriver` so slice 2 can substitute a driver.
+/// methods through `LocationDriver` so the modern tier can substitute a driver.
 extension LocationEngine: LocationDriver {}

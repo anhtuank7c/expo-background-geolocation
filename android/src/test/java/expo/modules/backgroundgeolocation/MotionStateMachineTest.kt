@@ -123,6 +123,31 @@ class MotionStateMachineTest {
         assertEquals(State.STATIONARY, m.state)
     }
 
+    // --- platform-managed tier (iOS 17+; never enabled on Android) -----------
+
+    @Test
+    fun `platform-managed tier disables the software stop timer`() {
+        val m = machine(Config(stopTimeout = 1f))
+        m.setPlatformManagesMotion(true)
+        m.start()
+        now = 1_000
+        m.onLocation(fix(speed = 0f, at = now)) // slow, but no software stop detection now
+        now += 61_000
+        assertTrue(m.onTick().isEmpty())
+        // Only onPlatformStationary may park on this tier; the timer must not.
+        assertEquals(State.MOVING, m.state)
+    }
+
+    @Test
+    fun `platform-managed tier still parks via onPlatformStationary`() {
+        val m = machine()
+        m.setPlatformManagesMotion(true)
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        assertEquals(State.STATIONARY, m.state)
+    }
+
     @Test
     fun `onPlatformStationary(true) cannot park without a fix to anchor`() {
         val m = machine()

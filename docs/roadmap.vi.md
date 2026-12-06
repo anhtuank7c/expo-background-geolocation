@@ -10,7 +10,7 @@ Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nh�
 | Milestone | Trạng thái | Ghi chú |
 |---|---|---|
 | Phase 0 — chuẩn bị | ✅ xong | TS compile; Android build + chạy trên máy thật; iOS build + chạy trên simulator; `example/` chạy; đã có harness unit-test JVM cho `MotionStateMachine` (`:expo-background-geolocation:testDebugUnitTest`) |
-| M1 — Viết lại iOS theo tier (CoreLocation hiện đại) | 🟡 đang làm | Chia thành 4 PR. ✅ **1a**: input twin `onPlatformStationary()` + harness unit-test Kotlin (9 test pass). ✅ **1b**: seam `LocationDriver`/`RegionMonitor` — controller áp dụng effect qua protocol; `LocationEngine`/`GeofenceEngine` là bản Legacy (hành vi không đổi, compile trên sim). Còn lại: **2** `LiveUpdatesDriver` + `CLMonitor` (iOS 17+), **3** `CLServiceSession` + relaunch + `@MainActor` + sửa Store/Config (iOS 18+), **4** docs/diagram. Cũng xử lý `TODO(oem-wake)`. Tier 17/18 cần **iPhone thật** để xác minh |
+| M1 — Viết lại iOS theo tier (CoreLocation hiện đại) | 🟡 đang làm | Chia thành 4 PR. ✅ **1a**: input twin `onPlatformStationary()` + harness unit-test Kotlin (9 test pass). ✅ **1b**: seam `LocationDriver`/`RegionMonitor` — controller áp dụng effect qua protocol; `LocationEngine`/`GeofenceEngine` là bản Legacy. 🟡 **2a** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + tier iOS-17 — machine hạ xuống policy qua `platformManagesMotion` (cờ twin), nối `onPlatformStationary` với pause/resume của nền tảng, `apply()` bỏ qua effect phần cứng ở tier managed. Còn lại: **2b** region monitor dùng `CLMonitor`, **3** `CLServiceSession` + relaunch (`TODO(live-relaunch)`) + `@MainActor` + sửa Store/Config (iOS 18+), **4** docs/diagram. Cũng xử lý `TODO(oem-wake)`. Tier 17/18 cần **iPhone thật** để xác minh (`TODO(live-verify)`) |
 | M2 — Geofence paging ("infinite geofencing") | ⬜ chưa bắt đầu | `TODO(paging)` ×2 |
 | M3 — Android headless JS | ⬜ chưa bắt đầu | `HeadlessDispatcher` còn stub; `TODO(headless)` ×2 |
 | M4 — Cheap parity wins | 🟡 đang làm | ✅ `isAutoStartEnabled()`. Còn lại: ~18 option config, bước disclosure cho `requestPermission`, docs `enableBackgroundLocation:false` là đường chính, bộ lọc speed-jump (`TODO(speed-jump)` ×2) |
@@ -20,6 +20,7 @@ Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nh�
 **Khoảng trống kiểm chứng** (không phải milestone — theo dõi tính trung thực, xem [CLAUDE.md](../CLAUDE.md)):
 
 - ⬜ Phân phối nền/suspended trên iOS trên **iPhone thật** (iOS mới chỉ chạy simulator)
+- ⬜ Đường `liveUpdates` iOS 17+ (slice 2a) — đã viết, compile trên sim, **chưa chạy trên thiết bị**; self-pause/resume và background session không thể thử trên simulator (`TODO(live-verify)`, `TODO(live-relaunch)`)
 - ⬜ Đường `CMMotionActivityManager → onActivity` trên iOS (cần thiết bị; nửa persistence đã kiểm chứng trên sim)
 - ⬜ **HTTP sync** đầu-cuối (chưa nối server)
 

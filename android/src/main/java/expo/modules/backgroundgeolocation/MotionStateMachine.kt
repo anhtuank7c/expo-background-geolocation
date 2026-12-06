@@ -99,6 +99,16 @@ class MotionStateMachine(
 
     private var lastActivity: String = "unknown"
 
+    /**
+     * iOS 17+ only: when the platform owns pause/resume (`liveUpdates`), the
+     * machine demotes to policy — it stops running the software stop-timer and
+     * lets [onPlatformStationary] be the sole moving↔stationary trigger, because
+     * the OS has sensor data we do not. **Android never sets this**
+     * (FusedLocationProvider has no equivalent signal); it exists only so the
+     * two machines stay line-for-line twins. See [setPlatformManagesMotion].
+     */
+    private var platformManagesMotion = false
+
     fun updateConfig(config: Config) {
         this.config = config
     }
@@ -177,6 +187,11 @@ class MotionStateMachine(
 
         if (config.disableStopDetection) return effects
 
+        // On the platform-managed tier the OS decides when we have stopped
+        // (onPlatformStationary); running the software stop-timer too would race
+        // it. Still record + odometer above. Never taken on Android.
+        if (platformManagesMotion) return effects
+
         // Stop detection. Prefer reported speed; fall back to displacement over
         // elapsed time when the platform gives us none (common indoors).
         val speed = fix.speed ?: inferredSpeed(fix)
@@ -231,7 +246,9 @@ class MotionStateMachine(
      * what happens when a device goes still indoors and GPS stops reporting.
      */
     fun onTick(): List<Effect> {
-        if (state != State.MOVING || config.disableStopDetection) return emptyList()
+        if (state != State.MOVING || config.disableStopDetection || platformManagesMotion) {
+            return emptyList()
+        }
         val since = slowSince ?: return emptyList()
         val timeoutMs = (config.stopTimeout * 60_000f).toLong()
         return if (clock() - since >= timeoutMs) {
@@ -367,6 +384,11 @@ class MotionStateMachine(
 
     fun setOdometer(value: Float) {
         odometer = value
+    }
+
+    /** See [platformManagesMotion]. The Android caller never sets this true. */
+    fun setPlatformManagesMotion(enabled: Boolean) {
+        platformManagesMotion = enabled
     }
 
     private companion object {
