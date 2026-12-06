@@ -2,6 +2,29 @@
 
 > 🌐 [English](roadmap.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
 
+## Tổng quan trạng thái
+
+Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nhật bảng này trong cùng PR với phần việc**
+(xem [Cách làm việc xuyên suốt](#cách-làm-việc-xuyên-suốt)); chi tiết nằm ở từng mục milestone bên dưới.
+
+| Milestone | Trạng thái | Ghi chú |
+|---|---|---|
+| Phase 0 — chuẩn bị | ✅ xong | TS compile; Android build + chạy trên máy thật; iOS build + chạy trên simulator; `example/` chạy |
+| M1 — Viết lại iOS theo tier (CoreLocation hiện đại) | ⬜ chưa bắt đầu | Hạng mục lớn nhất; cũng xử lý `TODO(oem-wake)` |
+| M2 — Geofence paging ("infinite geofencing") | ⬜ chưa bắt đầu | `TODO(paging)` ×2 |
+| M3 — Android headless JS | ⬜ chưa bắt đầu | `HeadlessDispatcher` còn stub; `TODO(headless)` ×2 |
+| M4 — Cheap parity wins | 🟡 đang làm | ✅ `isAutoStartEnabled()`. Còn lại: ~18 option config, bước disclosure cho `requestPermission`, docs `enableBackgroundLocation:false` là đường chính, bộ lọc speed-jump (`TODO(speed-jump)` ×2) |
+| M5 — Hiển thị tracking trực tiếp | ⬜ mới thiết kế | Thiết kế 3 tier đã ghi; chưa build |
+| M6 — Deferred | ⬜ chưa lên kế hoạch | `watchPosition`, fallback không GMS, iOS background `URLSession`, logger |
+
+**Khoảng trống kiểm chứng** (không phải milestone — theo dõi tính trung thực, xem [CLAUDE.md](../CLAUDE.md)):
+
+- ⬜ Phân phối nền/suspended trên iOS trên **iPhone thật** (iOS mới chỉ chạy simulator)
+- ⬜ Đường `CMMotionActivityManager → onActivity` trên iOS (cần thiết bị; nửa persistence đã kiểm chứng trên sim)
+- ⬜ **HTTP sync** đầu-cuối (chưa nối server)
+
+> Không nằm trong roadmap đánh số nhưng **đã xong + kiểm chứng**: các audit row `event` (`motionchange`/`geofence`/`activitychange`) và luồng battery-optimization / OEM auto-start. Xem bảng trạng thái trong CLAUDE.md.
+
 ## Context
 
 Repo vừa đẩy lên `anhtuank7c/expo-background-geolocation` (private). Sơ đồ
@@ -237,6 +260,7 @@ Chưa lên kế hoạch chi tiết.
 ## Cách làm việc xuyên suốt
 
 - Mỗi phase hoặc milestone là một nhánh và một PR vào `main`. Commit nhỏ. Hai twin luôn đổi trong cùng commit.
+- Cập nhật bảng [Tổng quan trạng thái](#tổng-quan-trạng-thái) trong cùng PR với phần việc tương ứng.
 - Không có dòng nào trong README hay docs nói "works" hay "tested" cho tới khi nền tảng đó đã build và chạy
   trên máy thật. Mỗi milestone cập nhật bảng "Current status" trong CLAUDE.md theo đúng những gì đã kiểm chứng.
 - iOS: mình không compile được, nên mỗi lượt Swift kết thúc bằng danh sách lệnh để bạn chạy trên Mac, kèm
