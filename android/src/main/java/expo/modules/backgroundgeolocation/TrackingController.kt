@@ -44,6 +44,9 @@ object TrackingController : LocationEngine.Listener {
     private var config: Config = Config()
     private var initialized = false
 
+    /** Last fix seen, so an activitychange audit row can be anchored while stationary. */
+    private var lastLocation: AndroidLocation? = null
+
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -153,7 +156,7 @@ object TrackingController : LocationEngine.Listener {
     fun onUserGeofence(identifier: String, transition: String, location: AndroidLocation?) {
         val record = store.geofence(identifier) ?: return
         val fix = location?.toRecord(isMoving = machine.state == MotionStateMachine.State.MOVING)
-            ?.copy(geofenceIdentifier = identifier, geofenceAction = transition)
+            ?.copy(geofenceIdentifier = identifier, geofenceAction = transition, event = "geofence")
         if (fix != null) {
             store.insert(fix)
             store.prune(config)
@@ -221,6 +224,10 @@ object TrackingController : LocationEngine.Listener {
     // -----------------------------------------------------------------------
 
     override fun onLocation(location: AndroidLocation) {
+        // Kept so an activitychange that arrives while STATIONARY (GPS off, no
+        // fresh fix) can still be persisted as an audit row anchored to the last
+        // known position.
+        lastLocation = location
         apply(
             machine.onLocation(
                 MotionStateMachine.Fix(
@@ -242,6 +249,19 @@ object TrackingController : LocationEngine.Listener {
 
     override fun onActivity(type: String, confidence: Int) {
         emit("activitychange", mapOf("type" to type, "confidence" to confidence))
+        // Persist an audit row so the activity timeline survives without JS — in
+        // particular, an activity-triggered wake leaves a trace a geofence-
+        // triggered one does not. Anchored to the last known fix; skipped if we
+        // have never had one.
+        if (appContext.isEnabled) {
+            lastLocation?.let { loc ->
+                val record = loc.toRecord(isMoving = machine.state == MotionStateMachine.State.MOVING)
+                    .copy(event = "activitychange", activityType = type, activityConfidence = confidence)
+                store.insert(record)
+                store.prune(config)
+                maybeSync()
+            }
+        }
         apply(machine.onActivityChange(type, confidence))
     }
 
@@ -267,7 +287,12 @@ object TrackingController : LocationEngine.Listener {
                     geofenceEngine.clearStationaryGeofence()
 
                 is MotionStateMachine.Effect.EmitMotionChange -> {
-                    val record = effect.fix.toRecord(effect.isMoving)
+                    val record = effect.fix.toRecord(effect.isMoving).copy(event = "motionchange")
+                    // Persist the transition itself, not just emit it: the
+                    // isMoving=true row is the audit record of a wake, captured
+                    // even when no JS listener is attached (invariant #5).
+                    store.insert(record)
+                    store.prune(config)
                     emit(
                         "motionchange",
                         mapOf(
@@ -275,6 +300,7 @@ object TrackingController : LocationEngine.Listener {
                             "location" to Serialization.locationToMap(record)
                         )
                     )
+                    maybeSync()
                     TrackingService.updateNotification(appContext, effect.isMoving)
                 }
 

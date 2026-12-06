@@ -26,6 +26,9 @@ final class TrackingController: NSObject, LocationEngine.Listener {
   private var ticker: Timer?
   private var initialized = false
 
+  /// Last fix seen, so an activitychange audit row can be anchored while stationary.
+  private var lastLocation: CLLocation?
+
   private override init() {
     super.init()
   }
@@ -200,6 +203,9 @@ final class TrackingController: NSObject, LocationEngine.Listener {
   // MARK: - LocationEngine.Listener
 
   func onLocation(_ location: CLLocation) {
+    // Kept so an activitychange arriving while stationary (no fresh fix) can be
+    // persisted as an audit row anchored to the last known position.
+    lastLocation = location
     apply(machine.onLocation(MotionStateMachine.Fix(from: location)))
   }
 
@@ -209,6 +215,18 @@ final class TrackingController: NSObject, LocationEngine.Listener {
 
   func onActivity(type: String, confidence: Int) {
     emit("activitychange", ["type": type, "confidence": confidence])
+    // Persist an audit row so the activity timeline survives without JS — an
+    // activity-triggered wake leaves a trace a geofence-triggered one does not.
+    // Anchored to the last known fix; skipped if we have never had one.
+    if Config.isEnabled, let loc = lastLocation {
+      var rec = record(from: MotionStateMachine.Fix(from: loc), isMoving: machine.state == .moving)
+      rec.event = "activitychange"
+      rec.activityType = type
+      rec.activityConfidence = confidence
+      store.insert(rec)
+      store.prune(config: config)
+      maybeSync()
+    }
     apply(machine.onActivityChange(type: type, confidence: confidence))
   }
 
@@ -236,6 +254,7 @@ final class TrackingController: NSObject, LocationEngine.Listener {
       var record = fix
       record?.geofenceIdentifier = identifier
       record?.geofenceAction = action
+      record?.event = "geofence"
       if let record {
         self.store.insert(record)
         self.store.prune(config: self.config)
@@ -274,11 +293,17 @@ final class TrackingController: NSObject, LocationEngine.Listener {
         geofenceEngine.clearStationaryRegion()
 
       case .emitMotionChange(let isMoving, let fix):
-        let record = self.record(from: fix, isMoving: isMoving)
+        var record = self.record(from: fix, isMoving: isMoving)
+        record.event = "motionchange"
+        // Persist the transition itself, not just emit it: the isMoving=true row
+        // is the audit record of a wake, captured even with no JS listener.
+        store.insert(record)
+        store.prune(config: config)
         emit(
           "motionchange",
           ["isMoving": isMoving, "location": Serialization.locationDictionary(record)]
         )
+        maybeSync()
 
       case .recordLocation(let fix, let isMoving):
         let record = self.record(from: fix, isMoving: isMoving)

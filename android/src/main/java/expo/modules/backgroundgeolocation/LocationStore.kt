@@ -29,6 +29,13 @@ data class LocationRecord(
     val geofenceIdentifier: String? = null,
     val geofenceAction: String? = null,
     val extras: String? = null,
+    /**
+     * What produced this row: "motionchange", "activitychange", "geofence", or
+     * null for an ordinary tracked fix. Lets a trace be audited after the fact —
+     * e.g. to tell a geofence-triggered wake from an activity-triggered one —
+     * without a live JS listener having been attached. See TrackingController.
+     */
+    val event: String? = null,
 )
 
 data class GeofenceRecord(
@@ -81,6 +88,8 @@ class LocationStore private constructor(context: Context) :
               geofence_identifier TEXT,
               geofence_action TEXT,
               extras TEXT,
+              /* motionchange / activitychange / geofence / null. See LocationRecord.event. */
+              event TEXT,
               /* 0 = pending, 1 = in-flight. Lets a crashed upload recover. */
               locked INTEGER NOT NULL DEFAULT 0
             )
@@ -105,10 +114,13 @@ class LocationStore private constructor(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // v1 is the first release; nothing to migrate yet. When adding columns,
-        // prefer ALTER TABLE ADD COLUMN over a destructive recreate — users'
-        // unsynced locations live in here.
+        // Additive migrations only: users' unsynced locations live in here, so
+        // prefer ALTER TABLE ADD COLUMN over a destructive recreate.
         if (oldVersion < 1) onCreate(db)
+        // v2: audit `event` column (motionchange/activitychange/geofence).
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE $TABLE_LOCATIONS ADD COLUMN event TEXT")
+        }
     }
 
     // -- Locations -----------------------------------------------------------
@@ -275,6 +287,7 @@ class LocationStore private constructor(context: Context) :
         put("geofence_identifier", geofenceIdentifier)
         put("geofence_action", geofenceAction)
         put("extras", extras)
+        put("event", event)
         put("locked", 0)
     }
 
@@ -315,6 +328,7 @@ class LocationStore private constructor(context: Context) :
                     geofenceIdentifier = str("geofence_identifier"),
                     geofenceAction = str("geofence_action"),
                     extras = str("extras"),
+                    event = str("event"),
                 )
             )
         }
@@ -355,7 +369,7 @@ class LocationStore private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "expo_background_geolocation.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
         private const val TABLE_LOCATIONS = "locations"
         private const val TABLE_GEOFENCES = "geofences"
 
