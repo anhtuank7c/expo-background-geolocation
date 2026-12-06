@@ -40,7 +40,10 @@ speed-jump).
 mới chỉ chạy trên simulator — chưa bao giờ trên iPhone thật), **HTTP sync** (chưa nối server), và luồng
 **boot/headless** của Android (`HeadlessDispatcher` vẫn là stub). Các location row được gắn `event`
 (`motionchange`/`activitychange`/`geofence`) để một trace nền có thể kiểm toán mà không cần JS listener; cả
-ba tag — và migration SQLite cho cột đó — đều đã kiểm chứng trên thiết bị Android.
+ba tag — và migration SQLite cho cột đó — đều đã kiểm chứng trên thiết bị Android, và row `activitychange`
+cùng migration cũng đã kiểm chứng trên **simulator** iOS. Một lưu ý trên iOS: đường
+`CMMotionActivityManager` → `onActivity` sinh ra row đó **không** chạy được trên simulator
+(`isActivityAvailable()` trả về false), nên nửa này vẫn cần một chiếc iPhone thật.
 
 Đây là một thư viện giai đoạn đầu, **chưa phải** một thư viện hoàn chỉnh. Luồng chạy nền và geofence trên
 Android nay đã được kiểm chứng trên phần cứng thật (khi có miễn trừ), nhưng **iOS mới chỉ chạy trên
