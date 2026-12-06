@@ -86,9 +86,12 @@ event with no JS alive. Those geofence rows carry an `event` column (`geofence`)
 `motionchange` and `activitychange` rows — so a background trace is auditable with no JS alive. All three
 tags are device-verified on Android (the `activitychange` row via a real `ActivityTransitionResult`
 broadcast through `TransitionReceiver` → `onActivity` → persist: `event=activitychange`,
-`activity_type=walking`, `activity_confidence=100`), as is the v1→v2 migration (637 rows preserved). The one
-remaining observability gap is the *internal* wake trigger itself (the stationary-fence exit), still not
-written as an audit row.
+`activity_type=walking`, `activity_confidence=100`), as is the v1→v2 migration (637 rows preserved). On the
+iOS **simulator** the `activitychange` persistence twin is verified too (`onActivity` → row, `event` column
+present and positioned last per the idempotent-ALTER design) — but note `CMMotionActivityManager` is
+unavailable on the simulator (`isActivityAvailable()` false), so the Core Motion → `onActivity` *delivery*
+that produces the row can only be verified on a physical iPhone. The one remaining observability gap is the
+*internal* wake trigger itself (the stationary-fence exit), still not written as an audit row.
 
 **Still unverified / known-failing — do not describe these as working:** iOS background/suspended delivery
 (iOS has only run on a simulator); HTTP sync (no server wired); and the Android boot/headless path
