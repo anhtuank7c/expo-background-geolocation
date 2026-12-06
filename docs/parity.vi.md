@@ -138,8 +138,15 @@ pause/resume của app, các vị trí đã ghi gồm cả SLC, và background f
 | `backgroundPermissionRationale` | 🟡 | **Bắt buộc để tuân thủ Play** — xem `platform-compliance.md` |
 | `locationAuthorizationAlert` | 🔴 | Xem **Anti-goals** |
 | `disableLocationAuthorizationAlert` | 🔴 | ″ |
-| `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Object lồng nhau; các alias phẳng đã deprecated ở thượng nguồn |
+| `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Object lồng nhau; các alias phẳng đã deprecated ở thượng nguồn. `text` thêm token template động (`{odometer}`/`{distance}`/`{speed}`/`{elapsed}`, Android) là roadmap Milestone 5, gộp với `locationTemplate` |
 | `notificationLargeIcon` | 🟢 | |
+
+> **Live Activity / Dynamic Island (iOS) và chip "Live Updates" của Android 16 không phải lỗ hổng — chúng là
+> một điểm mở rộng có tài liệu.** SDK thương mại cũng để chúng ở phía app. Thư viện giữ nguyên không-UI (xem
+> **Anti-goals**): nó ship notification bắt buộc của Android (với template động ở trên) và lộ ra những gì app
+> cần để tự dựng phần còn lại — các event `onLocation`/`onMotionChange` cho foreground, cộng một **tín hiệu
+> native an toàn ở background** (iOS `NotificationCenter` / Android broadcast, phát ở bước lưu trữ để sống sót
+> qua đường wake không có JS) cho widget phải cập nhật khi đang suspended. Xem roadmap **Milestone 5**, Tier 1–2.
 
 ## Debug và logging
 

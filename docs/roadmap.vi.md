@@ -186,7 +186,43 @@ milestone này là phần compliance:
 - `requestPermission()` có bước disclosure (`backgroundPermissionRationale`).
 - Docs coi `enableBackgroundLocation: false` là đường chính.
 
-## Milestone 5 — Deferred
+## Milestone 5 — Hiển thị tracking trực tiếp: template notification + điểm mở rộng UI
+
+UI "live tracking" phong phú — ticker quãng đường/thời lượng trong notification Android, Live Activity của
+iOS, chip Dynamic Island / "Live Updates" (Android 16) — là **điểm nhấn, không phải lõi**, và phần lớn là
+UI của *app*. Dự án giữ nguyên tắc không dựng UI (anti-goal: "một thư viện không nên dựng UI", cùng quy tắc
+từ chối `locationAuthorizationAlert`). Nên milestone này ship **cơ chế, không phải chính sách**: thư viện chỉ
+sở hữu notification bắt buộc của Android, và lộ ra dữ liệu + tín hiệu mà app cần để tự dựng phần còn lại.
+
+Ba tầng, mỗi tầng opt-in; thư viện không bao giờ import ActivityKit hay ship widget:
+
+- **Tier 0 — Baseline (thư viện sở hữu).** Notification FGS bắt buộc của Android có thêm **template** với token
+  (`{odometer}`, `{distance}`, `{speed}`, `{elapsed}`) để ngay cả mặc định cũng hiện text động. Hạ tầng đã
+  ~80%: `TrackingService.buildNotification` đã đọc `config.notificationText`, và `updateNotification(context,
+  isMoving)` đã phát lại khi đổi trạng thái chuyển động — còn thiếu là render template theo odometer trực
+  tiếp, có **throttle** (không phải mỗi fix ~3s: spam notification + hao pin). Gộp với `locationTemplate`
+  (roadmap #4, cùng cơ chế). Tier 0 trên iOS = không gì ngoài pill của OS.
+- **Tier 1 — App điều khiển, foreground/còn sống (đã hỗ trợ).** App lắng nghe các event `onLocation` /
+  `onMotionChange` sẵn có và tự dựng Live Activity (iOS) / promoted notification (Android). Không cần dựng
+  gì thêm — chỉ cần tiếp tục phát event tốt.
+- **Tier 2 — App điều khiển, background/suspended (phần cần thiết kế).** Live Activity / Live Update phải cập
+  nhật **khi JS đã chết**, nhưng event của ta đi qua JS, vốn dừng ngay khi app suspend. Cách sửa không-UI:
+  phát một **tín hiệu phía native ở bước lưu trữ** (không phải ở chỗ emit JS), để nó cũng kích hoạt trên
+  đường headless/wake — invariant #4 (wake chạy không cần JS) và #5 (lưu trước khi emit).
+  - **iOS:** post một notification `NotificationCenter` (vd `.backgroundGeolocationDidUpdateLocation`) để code
+    ActivityKit của app lắng nghe.
+  - **Android:** phát local broadcast, hoặc cho app đăng ký một interface kiểu `NotificationContentProvider`
+    mà service gọi khi dựng lại notification; tùy chọn `requestPromotedOngoing` trên API 36+ cho chip Live
+    Updates trên status bar (nâng cấp tiệm tiến, phụ thuộc OEM).
+
+Không có Tier 2, "lộ event và để họ tự dựng" là một cái bẫy chỉ chạy khi app còn thức — tín hiệu native đó là
+thứ duy nhất ta thực sự nợ app.
+
+Config mới/bị ảnh hưởng: mở rộng `NotificationConfig` (`template`, `promoteOngoing?`), đụng `types.ts`,
+`Config.kt`, `Config.swift`, `docs/parity.md`. **Kiểm chứng** phải gồm một lần chạy *backgrounded*: xác nhận
+text notification Android tiến triển và tín hiệu Tier 2 kích hoạt trên đường wake khi JS vắng mặt.
+
+## Milestone 6 — Deferred
 
 `watchPosition`, fallback `LocationManager` không cần GMS, background `URLSession` trên iOS, logger.
 Chưa lên kế hoạch chi tiết.
