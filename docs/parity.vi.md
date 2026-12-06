@@ -98,6 +98,7 @@ Hoàn toàn khả thi trên API mở. Nên được xây trước bất kỳ bat
 | `disableAutoSyncOnCellular` | 🟢 | `NetworkCapabilities` / `NWPathMonitor` |
 | `disableProviderChangeRecord` | 🟢 | Dù sao thì hiện ta cũng chưa ghi lại các thay đổi provider |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
+| Tag kiểm toán `Location.event` | ✅ | Các row được gắn tag `motionchange` / `activitychange` / `geofence` và lưu ở native, nên một trace nền (gồm cả kênh nào đã đánh thức thiết bị đứng yên) có thể kiểm toán mà không cần JS listener |
 | `locationTemplate` | 🟡 | Thay thế `{tag}` trước khi serialize |
 | `geofenceTemplate` | 🟡 | Cùng engine với trên |
 | `authorization` | 🟡 | JWT + interceptor auto-refresh bao quanh tầng HTTP |

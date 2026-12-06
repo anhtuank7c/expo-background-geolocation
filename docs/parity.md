@@ -98,6 +98,7 @@ Fully achievable on open APIs. Should be built before any of the 🟢 batch.
 | `disableAutoSyncOnCellular` | 🟢 | `NetworkCapabilities` / `NWPathMonitor` |
 | `disableProviderChangeRecord` | 🟢 | We do not record provider changes yet anyway |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
+| `Location.event` audit tag | ✅ | Rows are tagged `motionchange` / `activitychange` / `geofence` and persisted natively, so a background trace (incl. which channel woke a stationary device) is auditable with no JS listener attached |
 | `locationTemplate` | 🟡 | `{tag}` substitution before serialisation |
 | `geofenceTemplate` | 🟡 | Same engine as above |
 | `authorization` | 🟡 | JWT + auto-refresh interceptor around the HTTP layer |

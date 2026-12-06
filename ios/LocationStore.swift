@@ -20,6 +20,9 @@ struct LocationRecord {
   var geofenceIdentifier: String?
   var geofenceAction: String?
   var extras: [String: Any]?
+  /// What produced this row: "motionchange", "activitychange", "geofence", or
+  /// nil for an ordinary tracked fix. Twin of LocationRecord.event on Android.
+  var event: String?
 }
 
 struct GeofenceRecord {
@@ -86,10 +89,17 @@ final class LocationStore {
         odometer REAL, is_moving INTEGER, is_sample INTEGER,
         geofence_identifier TEXT, geofence_action TEXT,
         extras TEXT,
-        locked INTEGER NOT NULL DEFAULT 0
+        locked INTEGER NOT NULL DEFAULT 0,
+        /* audit tag — motionchange / activitychange / geofence / null. Kept last
+           so its column index matches an ALTER-migrated DB (SELECT * is positional). */
+        event TEXT
       );
       """
     )
+    // Additive migration for DBs created before `event` existed. There is no
+    // version pragma here, so this ALTER is idempotent-by-ignored-error: on a
+    // fresh DB the column already exists and sqlite3_exec's failure is discarded.
+    exec("ALTER TABLE locations ADD COLUMN event TEXT;")
     exec("CREATE INDEX IF NOT EXISTS idx_locations_timestamp ON locations (timestamp);")
     exec(
       """
@@ -117,8 +127,9 @@ final class LocationStore {
         INSERT OR REPLACE INTO locations
         (uuid, timestamp, latitude, longitude, accuracy, altitude, speed, heading,
          activity_type, activity_confidence, battery_charging, battery_level,
-         odometer, is_moving, is_sample, geofence_identifier, geofence_action, extras, locked)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0);
+         odometer, is_moving, is_sample, geofence_identifier, geofence_action, extras,
+         event, locked)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0);
         """
       var stmt: OpaquePointer?
       guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return record.uuid }
@@ -142,6 +153,7 @@ final class LocationStore {
       bindOptionalText(stmt, 16, record.geofenceIdentifier)
       bindOptionalText(stmt, 17, record.geofenceAction)
       bindOptionalText(stmt, 18, record.extras.flatMap(Serialization.jsonString))
+      bindOptionalText(stmt, 19, record.event)
 
       sqlite3_step(stmt)
       return record.uuid
@@ -337,7 +349,9 @@ final class LocationStore {
           isSample: sqlite3_column_int(stmt, 14) == 1,
           geofenceIdentifier: text(stmt, 15),
           geofenceAction: text(stmt, 16),
-          extras: text(stmt, 17).flatMap(Serialization.jsonObject)
+          extras: text(stmt, 17).flatMap(Serialization.jsonObject),
+          // index 18 is `locked` (not read); 19 is the audit `event` tag.
+          event: text(stmt, 19)
         )
       )
     }

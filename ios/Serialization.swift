@@ -40,6 +40,7 @@ enum Serialization {
       "isMoving": record.isMoving,
       "sample": record.isSample,
     ]
+    if let event = record.event { out["event"] = event }
     if let identifier = record.geofenceIdentifier {
       out["geofence"] = [
         "identifier": identifier,

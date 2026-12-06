@@ -165,6 +165,14 @@ export interface Location {
   odometer: number;
   /** True for the single fix that accompanies a motionchange transition. */
   isMoving: boolean;
+  /**
+   * What produced this record, when it was not an ordinary tracked fix:
+   * `'motionchange'` (a stationary↔moving transition — the `isMoving: true` one
+   * is a wake), `'activitychange'` (an activity-recognition transition), or
+   * `'geofence'` (a geofence crossing; see `geofence`). Absent on plain fixes.
+   * Persisted natively, so a background trace is auditable without a JS listener.
+   */
+  event?: 'motionchange' | 'activitychange' | 'geofence';
   /** Present only on locations produced by a geofence transition. */
   geofence?: {
     identifier: string;
