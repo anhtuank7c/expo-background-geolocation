@@ -185,15 +185,12 @@ Group the ~18 🟢 options in `docs/parity.md` into 2–3 batches. Each option t
 carries the compliance work:
 - `requestPermission()` gets a disclosure step (`backgroundPermissionRationale`).
 - The docs treat `enableBackgroundLocation: false` as the primary path.
-- **Read the OEM auto-start state (reliability, Android).** `openSettings('autostart')` is currently
-  fire-and-blind: there is no API to confirm the user actually enabled auto-start, so the second half of
-  the Doze wake-fix can't be verified. On MIUI the state *is* readable — see
-  [`XomaDev/MIUI-autostart`](https://github.com/XomaDev/MIUI-autostart) (`Autostart(ctx).getAutoStartState()`
-  → `ENABLED`/`DISABLED`, tested MIUI 10–14; it reflects on hidden MIUI APIs). Expose an
-  `isAutoStartEnabled()` that returns a tri-state (`enabled` / `disabled` / `unknown` for unsupported
-  OEMs) so onboarding can nudge until it's on, and pair it with the per-vendor pages at
-  `dontkillmyapp.com/<vendor>` (see `docs/integration.md` §7). Vendor-specific and reflection-based, so
-  guard every call and degrade to `unknown` rather than crashing on a ROM that moved the API.
+- ✅ **Read the OEM auto-start state (reliability, Android) — shipped.** `isAutoStartEnabled()` returns a
+  tri-state (`enabled` / `disabled` / `unknown` for unsupported OEMs), reading MIUI's auto-start app-op
+  (`10008`) by reflection so `openSettings('autostart')` is no longer fire-and-blind; it degrades to
+  `unknown` on non-MIUI ROMs or a moved API rather than guessing. Device-verified on MIUI 12.5 (the
+  `MODE_ALLOWED`/`MODE_IGNORED` mapping was A/B-checked on hardware). See `docs/integration.md` §7 and
+  `docs/parity.md`.
 
 ## Milestone 5 — Live tracking display: notification template + UI extension points
 

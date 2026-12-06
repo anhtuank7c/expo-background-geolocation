@@ -185,15 +185,11 @@ Gom khoảng 18 option 🟢 trong `docs/parity.md` thành 2–3 batch. Mỗi opt
 milestone này là phần compliance:
 - `requestPermission()` có bước disclosure (`backgroundPermissionRationale`).
 - Docs coi `enableBackgroundLocation: false` là đường chính.
-- **Đọc trạng thái auto-start của OEM (độ tin cậy, Android).** `openSettings('autostart')` hiện là
-  fire-and-blind: không có API xác nhận người dùng đã bật auto-start, nên nửa sau của bản vá wake Doze
-  không kiểm chứng được. Trên MIUI thì trạng thái *đọc được* — xem
-  [`XomaDev/MIUI-autostart`](https://github.com/XomaDev/MIUI-autostart) (`Autostart(ctx).getAutoStartState()`
-  → `ENABLED`/`DISABLED`, test MIUI 10–14; dùng reflection vào API ẩn của MIUI). Hãy expose một
-  `isAutoStartEnabled()` trả về tri-state (`enabled` / `disabled` / `unknown` cho OEM không hỗ trợ) để
-  onboarding nhắc tới khi bật, và ghép với các trang theo hãng tại `dontkillmyapp.com/<vendor>` (xem
-  `docs/integration.md` §7). Phụ thuộc hãng và dựa trên reflection, nên bọc guard mọi lời gọi và hạ về
-  `unknown` thay vì crash trên ROM đã dời API.
+- ✅ **Đọc trạng thái auto-start của OEM (độ tin cậy, Android) — đã ship.** `isAutoStartEnabled()` trả về
+  tri-state (`enabled` / `disabled` / `unknown` cho OEM không hỗ trợ), đọc app-op auto-start (`10008`) của
+  MIUI bằng reflection nên `openSettings('autostart')` không còn fire-and-blind; hạ về `unknown` trên ROM
+  không phải MIUI hoặc khi API bị dời, thay vì đoán. Đã kiểm chứng trên thiết bị MIUI 12.5 (mapping
+  `MODE_ALLOWED`/`MODE_IGNORED` được A/B trên phần cứng). Xem `docs/integration.md` §7 và `docs/parity.md`.
 
 ## Milestone 5 — Hiển thị tracking trực tiếp: template notification + điểm mở rộng UI
 
