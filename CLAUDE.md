@@ -22,7 +22,7 @@ Surviving force-quit is explicitly **out of scope** — see `docs/platform-compl
 | `src/`, `plugin/` TypeScript | compiles clean under `tsc --strict` |
 | `android/` Kotlin | compiles (Gradle `assembleDebug`). First build needed one fix: `requestPermission` passed lambdas to a `Promise`-taking helper |
 | `ios/` Swift | compiles (xcodebuild, Xcode 27.2 / Swift 6.4.2); no changes were needed |
-| On device / simulator | Android (Redmi Note 8 Pro, API 30): foreground **and** background delivery while moving verified on hardware, incl. a no-whitelist / autostart-off run; stop-detection and deep-Doze FGS-survival verified. The stationary→moving wake path does **not** fire on this OEM without a battery-optimization exemption, but **does** fire once exempted (A/B verified — see below). iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
+| On device / simulator | Android (Redmi Note 8 Pro, API 30): foreground **and** background delivery while moving verified on hardware, incl. a no-whitelist / autostart-off run; stop-detection and deep-Doze FGS-survival verified. The stationary→moving wake path does **not** fire on this OEM without a battery-optimization exemption, but **does** fire once exempted (A/B verified — see below), along with user-geofence boundary crossing. The shipped reliability flow is verified on hardware too: the `event` audit-row migration (v1→v2) and `isAutoStartEnabled()` reading MIUI's auto-start app-op. iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
 
 The first build pass (2026-12-06) is done. What ran end to end on Android hardware and the iOS
 simulator: the `ready` event over the native→JS bridge, the config plugin's Info.plist / manifest
@@ -64,9 +64,11 @@ routes EXIT → `onStationaryExit` → `toMoving`), the independent activity bac
 `MotionStateMachine.onActivityChange`, and the resume machinery are all correct. Two independent OS→app
 delivery channels failing at once is the signature of **OEM background-broadcast suppression** (Xiaomi and
 peers) for an app without a battery-optimization exemption. See `TODO(oem-wake)` in `GeofenceEngine.kt`.
-The mitigation is a first-class "disable battery optimizations / allow autostart" request + docs, not a
-state-machine change; it is also more evidence for the roadmap's move to `CLLocationUpdate.liveUpdates`
-(iOS) and reconsidering a low-power keep-alive location request over geofence-only wake (Android).
+The mitigation — **now shipped** (`requestIgnoreBatteryOptimizations()`, `openSettings('autostart')`, the
+readable-state `isAutoStartEnabled()` tri-state, plugin `enableBatteryOptimizationExemption`, + docs) — was
+a first-class "disable battery optimizations / allow autostart" request, not a state-machine change; it is
+also more evidence for the roadmap's move to `CLLocationUpdate.liveUpdates` (iOS) and reconsidering a
+low-power keep-alive location request over geofence-only wake (Android).
 
 **A/B follow-up — the exemption fixes it: VERIFIED (2026-12-06, same device).** The identical setup
 (stationary, backgrounded, screen off, MIUI autostart off), but WITH the battery-optimization exemption
@@ -80,8 +82,11 @@ also now VERIFIED** from the same run: the walk recorded an **EXIT at 20:03:15 a
 the user fence (persisted as location rows carrying `geofence_identifier`/`geofence_action` — the SDK's
 model; `TrackingController.kt:156`, `TrackingController.swift:237`). The JS event sink was absent while
 backgrounded, but persistence is native and unconditional (invariant #5), so the DB captured every geofence
-event with no JS alive. The only residual observability gap is the *internal* wake trigger itself (the
-stationary-fence exit / activity transition) and activity-change events, which are not written as audit rows.
+event with no JS alive. Those geofence rows carry an `event` column (`geofence`); that column now also tags
+`motionchange` rows — and `activitychange`, wired but not yet exercised on hardware — so a background trace
+is auditable with no JS alive, and its v1→v2 migration is device-verified (637 rows preserved). The one
+remaining observability gap is the *internal* wake trigger itself (the stationary-fence exit), still not
+written as an audit row.
 
 **Still unverified / known-failing — do not describe these as working:** iOS background/suspended delivery
 (iOS has only run on a simulator); HTTP sync (no server wired); and the Android boot/headless path
