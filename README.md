@@ -39,11 +39,10 @@ disable-battery-optimization / OEM auto-start flow (`requestIgnoreBatteryOptimiz
 over-counts at session start from stale cached fixes (no speed-jump filter yet).
 
 **Still unverified / known-failing** (don't rely on these yet): **iOS background/suspended delivery**
-(iOS has run on a simulator only — never a physical iPhone), **HTTP sync** (no server wired), the
-Android **boot/headless** path (`HeadlessDispatcher` is a stub), and the `activitychange` **audit row**
-(persistence is wired and compiles, but needs a real activity transition to exercise). Location rows are
-tagged with an `event` (`motionchange`/`activitychange`/`geofence`) so a background trace is auditable
-without a JS listener; the SQLite migration for that column is device-verified.
+(iOS has run on a simulator only — never a physical iPhone), **HTTP sync** (no server wired), and the
+Android **boot/headless** path (`HeadlessDispatcher` is a stub). Location rows are tagged with an `event`
+(`motionchange`/`activitychange`/`geofence`) so a background trace is auditable without a JS listener; all
+three tags — and the SQLite migration for that column — are device-verified on Android.
 
 This is an early library, not a shipping one. The Android background and geofence paths are now
 verified on real hardware (with the exemption), but **iOS has only run on a simulator** — so **do not

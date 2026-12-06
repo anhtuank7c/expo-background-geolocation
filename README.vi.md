@@ -37,11 +37,10 @@ người dùng được ghi lại**. Nên bản này ship kèm một luồng t�
 speed-jump).
 
 **Vẫn chưa kiểm chứng / đã biết lỗi** (đừng dựa vào các phần này): **phân phối nền/suspended trên iOS** (iOS
-mới chỉ chạy trên simulator — chưa bao giờ trên iPhone thật), **HTTP sync** (chưa nối server), luồng
-**boot/headless** của Android (`HeadlessDispatcher` vẫn là stub), và **audit row `activitychange`** (phần lưu
-đã nối và compile, nhưng cần một activity-transition thật để chạy). Các location row được gắn `event`
-(`motionchange`/`activitychange`/`geofence`) để một trace nền có thể kiểm toán mà không cần JS listener;
-migration SQLite cho cột đó đã kiểm chứng trên thiết bị.
+mới chỉ chạy trên simulator — chưa bao giờ trên iPhone thật), **HTTP sync** (chưa nối server), và luồng
+**boot/headless** của Android (`HeadlessDispatcher` vẫn là stub). Các location row được gắn `event`
+(`motionchange`/`activitychange`/`geofence`) để một trace nền có thể kiểm toán mà không cần JS listener; cả
+ba tag — và migration SQLite cho cột đó — đều đã kiểm chứng trên thiết bị Android.
 
 Đây là một thư viện giai đoạn đầu, **chưa phải** một thư viện hoàn chỉnh. Luồng chạy nền và geofence trên
 Android nay đã được kiểm chứng trên phần cứng thật (khi có miễn trừ), nhưng **iOS mới chỉ chạy trên
