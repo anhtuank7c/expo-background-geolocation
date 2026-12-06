@@ -1,202 +1,204 @@
-# Kế hoạch & roadmap — expo-background-geolocation
+# Plan & roadmap — expo-background-geolocation
+
+> 🌐 **English** · [Tiếng Việt](roadmap.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
 
 ## Context
 
-Repo vừa đẩy lên `anhtuank7c/expo-background-geolocation` (private). Sơ đồ
-`docs/expo-background-geolocation.drawio` có 7 trang và mô tả kiến trúc đích: 6 lớp, state machine
-sinh đôi, wake path của Android, chiến lược iOS chia tầng, sync claim/release, geofence paging và
-thứ tự xin quyền. Code hiện có là scaffold **chưa từng compile**. Theo lựa chọn của bạn, kế hoạch
-**đi đúng thứ tự roadmap trong CLAUDE.md**: viết lại iOS lên API CoreLocation mới trước, rồi geofence
-paging, Android headless và các option parity. Phase 0 chỉ làm những gì *bắt buộc* để có thể build
-và test được bất cứ thứ gì.
+The repo has been pushed to `anhtuank7c/expo-background-geolocation` (private). The 7 pages of
+`docs/expo-background-geolocation.drawio` describe the target architecture: 6 layers, the twin
+state machines, the Android wake path, the iOS tiered strategy, claim/release sync, geofence paging
+and the permission order. The existing code is a scaffold that has **never been compiled**. As agreed,
+this plan **follows the roadmap order in CLAUDE.md**: rewrite iOS onto the modern CoreLocation APIs
+first, then geofence paging, Android headless and the parity options. Phase 0 only does what is
+*strictly required* to build and test anything.
 
-Môi trường đã kiểm tra:
-- Máy này (Windows) có Android SDK 33/36/37 và JBR của Android Studio, nên **build Android ở đây được**.
-- iOS: **bạn build và test trên Mac riêng**. Mình viết code, bạn chạy `expo run:ios` hoặc `xcodebuild test`
-  rồi gửi log về.
-- Thiết bị thật: có cả iPhone lẫn Android.
-- npm hiện tại: `expo@58.1.1`, `expo-modules-core@58.2.1` (iOS floor **16.4**, Swift 6.0),
+Environment checked:
+- This machine (Windows) has Android SDK 33/36/37 and Android Studio's JBR, so **Android can be built here**.
+- iOS: **built and tested on the owner's own Mac**. Claude writes the code; the owner runs `expo run:ios` or
+  `xcodebuild test` and sends back the logs.
+- Real devices: both an iPhone and an Android phone are available.
+- Current npm: `expo@58.1.1`, `expo-modules-core@58.2.1` (iOS floor **16.4**, Swift 6.0),
   `react-native@0.88.1`, `@expo/config-plugins@58`.
 
-Khảo sát code tìm được các vấn đề chính, sẽ được xử lý trong các phase bên dưới:
-- `package.json` ghim `expo-modules-core ^2.5.0`, sai major.
-- `example/` thiếu `package.json`, nên không chạy được.
-- Plugin luôn thêm UIBackgroundMode `fetch`, trái với `docs/platform-compliance.md`.
-- iOS có hai bug chết người:
-  - (a) `TrackingController.swift:56` gọi `machine.start()` sau `restore(.moving)`, nhưng `start()` bỏ qua khi
-    state ≠ STOPPED, nên **GPS không bật lại sau relaunch**. Kotlin cũng có guard này.
-  - (b) `Timer.scheduledTimer` được tạo trên queue không có run loop, nên **ticker và timeout
-    getCurrentPosition không bao giờ chạy**.
+The code audit found these main issues, which are handled in the phases below:
+- `package.json` pins `expo-modules-core ^2.5.0`, which is the wrong major.
+- `example/` has no `package.json`, so it cannot run.
+- The plugin always adds the `fetch` UIBackgroundMode, contradicting `docs/platform-compliance.md`.
+- iOS has two fatal bugs:
+  - (a) `TrackingController.swift:56` calls `machine.start()` after `restore(.moving)`, but `start()` is a
+    no-op when state ≠ STOPPED, so **GPS does not restart after a relaunch**. Kotlin has the same guard.
+  - (b) `Timer.scheduledTimer` is created on a queue with no run loop, so **the ticker and the
+    getCurrentPosition timeout never fire**.
 - `LocationStore.swift`:
-  - `bindText` dùng `SQLITE_STATIC` với con trỏ tạm.
-  - IN-list ghép chuỗi, nên có thể bị SQL injection qua geofence id.
-- `Config.swift`: decode kiểu all-or-nothing, thêm một field là mất toàn bộ config đã lưu.
+  - `bindText` uses `SQLITE_STATIC` with a temporary pointer.
+  - IN-lists are built by string concatenation, so geofence ids can inject SQL.
+- `Config.swift`: decoding is all-or-nothing, so adding one field wipes the whole saved config.
 - Twin drift:
-  - Tên effect lệch nhau: `SetStationaryGeofence` vs `setStationaryRegion`.
-  - Swift thiếu `intervalMs`.
+  - Effect names differ: `SetStationaryGeofence` vs `setStationaryRegion`.
+  - Swift lacks `intervalMs`.
   - `updateConfig` vs `update(config:)`.
-  - Cả hai bản đều gọi API nền tảng để tính khoảng cách, nên không unit test thuần được.
-- Podspec khai báo tvOS và còn `REPLACE_ME`.
-- `docs/` có bản `.drawio` thứ hai lệch với `diagrams/`, mà `diagrams/` mới là nguồn chuẩn.
+  - Both twins call platform APIs to compute distance, so neither can be unit-tested as pure code.
+- The podspec declares tvOS and still contains `REPLACE_ME`.
+- `docs/` holds a second `.drawio` that has drifted from `diagrams/`, which is the source of truth.
 
 ---
 
-## Phase 0 — Điều kiện tiên quyết (≈1 lượt làm)
+## Phase 0 — Prerequisites (≈1 pass)
 
-Mục tiêu: `npm install`, typecheck, unit test hai state machine và example app chạy được trên cả hai nền tảng.
+Goal: `npm install`, typecheck, unit tests for both state machines, and an example app that runs on both platforms.
 
 1. **Dependencies:**
-   - `package.json`: `expo-modules-core` → `~58.2`, `expo-module-scripts` → bản mới nhất, `@expo/config-plugins` → `~58`.
-   - `plugin/src/*.ts` import từ `expo/config-plugins` để không cần runtime dep.
-   - Chạy `npm install`, `npm run typecheck`, `npm run build:plugin`.
-   - Sửa CLAUDE.md cho đúng thực tế: dòng "compiles clean" hiện chưa kiểm chứng được.
-2. **Example app thật:** thêm vào `example/` các file `package.json` (expo 58, `expo-background-geolocation: "file:.."`),
-   `index.js`, `metro.config.js` (watchFolders = `..`, chặn bản react/react-native trùng) và `tsconfig.json`.
-   README ghi đúng các bước chạy.
-3. **Plugin compliance:** `withIos.ts` bỏ `fetch` mặc định, thêm option opt-in `enableBackgroundFetch`.
-4. **Làm state machine thuần thật sự (cả hai twin, cùng một commit):**
-   - Tách `distanceBetween` thành hàm haversine thuần trong chính file machine.
-   - Chuyển `Fix(from: CLLocation)` ra extension ở `LocationEngine.swift`, để `MotionStateMachine.swift` chỉ cần `import Foundation`.
-   - Thống nhất tên effect: `SetStationaryGeofence` / `setStationaryGeofence`, `updateConfig`.
-   - Thêm `intervalMs` cho Swift.
-   - Sửa bug resume: thêm input `resume()` cho machine sau `restore`. `resume()` phát lại đúng các effect của
-     state hiện tại: MOVING thì `StartLocationUpdates`, STATIONARY thì `SetStationaryGeofence`.
-     Không nới guard của `start()`.
-5. **Test parity chung:**
-   - `test-fixtures/motion-scenarios.json` chứa các kịch bản chuỗi input (fix, tick, exit, activity) kèm chuỗi
-     effect kỳ vọng.
-   - Kotlin: JUnit test trong `android/src/test/...`, chạy bằng `./gradlew :expo-background-geolocation:testDebugUnitTest`
-     từ `example/android` trên máy này.
-   - Swift: `s.test_spec 'Tests'` trong podspec, chạy bằng `xcodebuild test` trên Mac của bạn.
-   - Cả hai đọc cùng một file fixture, nên **một twin lệch là test đỏ**.
-   - Việc này buộc lượt compile Android đầu tiên diễn ra ngay ở Phase 0. Kotlin compile được thì mới chạy test
-     được, và mình sẽ sửa các lỗi compile đã dự đoán:
-     - `askForPermissionsWithPermissionsManager` nhận `Promise` chứ không nhận lambda.
-     - `build.gradle` dùng `plugins {}` và khai báo compileSdk.
-6. **Podspec:** bỏ tvOS, `platform :ios, '16.4'` (bằng floor của Expo 58), điền homepage và source.
+   - `package.json`: `expo-modules-core` → `~58.2`, `expo-module-scripts` → latest, `@expo/config-plugins` → `~58`.
+   - `plugin/src/*.ts` imports from `expo/config-plugins`, so no runtime dependency is needed.
+   - Run `npm install`, `npm run typecheck`, `npm run build:plugin`.
+   - Correct CLAUDE.md to match reality: the "compiles clean" line cannot currently be verified.
+2. **A real example app:** add to `example/` a `package.json` (expo 58, `expo-background-geolocation: "file:.."`),
+   `index.js`, `metro.config.js` (watchFolders = `..`, block duplicate react/react-native) and `tsconfig.json`.
+   The README lists the correct run steps.
+3. **Plugin compliance:** `withIos.ts` drops the default `fetch` and adds an opt-in `enableBackgroundFetch` option.
+4. **Make the state machine actually pure (both twins, same commit):**
+   - Move `distanceBetween` into a pure haversine function inside the machine file itself.
+   - Move `Fix(from: CLLocation)` into an extension in `LocationEngine.swift`, so `MotionStateMachine.swift` only needs `import Foundation`.
+   - Unify effect names: `SetStationaryGeofence` / `setStationaryGeofence`, `updateConfig`.
+   - Add `intervalMs` to Swift.
+   - Fix the resume bug: add a `resume()` input to the machine, called after `restore`. `resume()` re-emits the
+     effects for the current state: MOVING gives `StartLocationUpdates`, STATIONARY gives `SetStationaryGeofence`.
+     Do not loosen the `start()` guard.
+5. **Shared parity tests:**
+   - `test-fixtures/motion-scenarios.json` holds scenarios as input sequences (fix, tick, exit, activity) with the
+     expected effect sequences.
+   - Kotlin: JUnit tests in `android/src/test/...`, run with `./gradlew :expo-background-geolocation:testDebugUnitTest`
+     from `example/android` on this machine.
+   - Swift: `s.test_spec 'Tests'` in the podspec, run with `xcodebuild test` on the owner's Mac.
+   - Both read the same fixture file, so **a drifting twin turns the tests red**.
+   - This forces the first Android compile pass into Phase 0. Kotlin has to compile before the tests can run, so
+     the predicted compile errors get fixed here:
+     - `askForPermissionsWithPermissionsManager` takes a `Promise`, not a lambda.
+     - `build.gradle` uses `plugins {}` and declares compileSdk.
+6. **Podspec:** drop tvOS, `platform :ios, '16.4'` (Expo 58's floor), fill in homepage and source.
 7. **Docs hygiene:**
-   - Gộp hai chỉnh sửa edge (`geoe13`, `geoe15`) từ `docs/*.drawio` vào `diagrams/*.drawio` rồi xoá bản trong `docs/`.
-   - Sửa các câu khẳng định quá mức trong `architecture.md`:
-     - "crash loses nothing and duplicates nothing": thực tế crash sau POST, trước khi delete thì sẽ gửi trùng.
-     - "costs almost nothing": chưa đo.
+   - Fold the two edge tweaks (`geoe13`, `geoe15`) from `docs/*.drawio` into `diagrams/*.drawio`, then delete the `docs/` copy.
+   - Fix the overclaims in `architecture.md`:
+     - "crash loses nothing and duplicates nothing": a crash after the POST but before the delete re-sends.
+     - "costs almost nothing": not measured.
      - "correct for iOS 15".
 
-**Xong Phase 0 khi:**
-- `npm run typecheck` sạch.
-- Kotlin unit test xanh trên máy này.
-- `example` lên được màn hình trên Android thật.
-- Swift test xanh và `expo run:ios` lên màn hình trên Mac. Việc này cần bạn chạy.
+**Phase 0 is done when:**
+- `npm run typecheck` is clean.
+- Kotlin unit tests are green on this machine.
+- `example` reaches its screen on a real Android device.
+- Swift tests are green and `expo run:ios` reaches its screen on the Mac. The owner has to run this.
 
 ---
 
-## Milestone 1 — Viết lại iOS theo tầng (roadmap #1)
+## Milestone 1 — Tiered iOS rewrite (roadmap #1)
 
-Bám trang "iOS tiered strategy". Floor thực tế là **16.4**, nên có ba tầng:
+Follows the "iOS tiered strategy" page. The real floor is **16.4**, which gives three tiers:
 
-| Tầng | Điều khiển phần cứng | Quyền | Region | Ai quyết định stop |
+| Tier | Hardware control | Authorization | Regions | Stop detection owned by |
 |---|---|---|---|---|
-| 16.4–16.x | `CLLocationManager` (giữ đường cũ, đã sửa bug) | `requestAlwaysAuthorization` | `CLCircularRegion` | `MotionStateMachine` |
-| 17 | `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession` | phiên ngầm | `CLMonitor` | nền tảng (machine làm *policy*) |
-| 18+ | như 17 | `CLServiceSession(.always)`, chỉ tạo khi app **ở foreground** | `CLMonitor` | nền tảng |
+| 16.4–16.x | `CLLocationManager` (existing path, bugs fixed) | `requestAlwaysAuthorization` | `CLCircularRegion` | `MotionStateMachine` |
+| 17 | `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession` | implicit session | `CLMonitor` | the platform (machine acts as *policy*) |
+| 18+ | as 17 | `CLServiceSession(.always)`, can only be created while the app is **in the foreground** | `CLMonitor` | the platform |
 
-Thiết kế:
-- **`ios/LocationDriver.swift`:** protocol gồm `start(config)`, `stop()`, `requestSingleFix` và callback `onFix` / `onStationaryHint`.
-  - `LegacyLocationDriver`: tách từ `LocationEngine.swift` hiện tại.
+Design:
+- **`ios/LocationDriver.swift`:** a protocol with `start(config)`, `stop()`, `requestSingleFix` and the `onFix` / `onStationaryHint` callbacks.
+  - `LegacyLocationDriver`: split out of today's `LocationEngine.swift`.
   - `LiveUpdatesDriver` (`@available(iOS 17, *)`):
-    - Chạy một `Task` lặp `CLLocationUpdate.liveUpdates(liveConfig)`.
-    - Giữ `CLBackgroundActivitySession` suốt phiên tracking.
-    - `activityType` được map sang `LiveConfiguration`.
-    - `distanceFilter` co giãn được áp **bằng phần mềm**: bỏ fix gần hơn filter hiệu dụng, vì liveUpdates không có distanceFilter.
-- **`ios/RegionMonitor.swift`:** protocol, gồm `LegacyRegionMonitor` (`CLCircularRegion`) và `CLMonitorRegionMonitor`.
-  - Đúng **một** monitor tên `"expo-bg-geo"` sống suốt process.
-  - `for await` trên `events` đúng một lần.
-  - Coi `unmonitored` là tín hiệu đã vượt cap.
-- **Twin:**
-  - Thêm input `onPlatformStationary(isStationary:)` vào **cả hai** machine. Input này cho phép nền tảng xác nhận đứng
-    yên, thay cho bộ đếm `stopTimeout`.
-  - Android không gọi input này; điều đó được ghi rõ trong KDoc.
-  - Có kịch bản trong fixture.
+    - Runs one `Task` looping over `CLLocationUpdate.liveUpdates(liveConfig)`.
+    - Holds a `CLBackgroundActivitySession` for the whole tracking session.
+    - Maps `activityType` to `LiveConfiguration`.
+    - Applies the elastic `distanceFilter` **in software** by dropping fixes closer than the effective filter, because liveUpdates has no distanceFilter.
+- **`ios/RegionMonitor.swift`:** a protocol with `LegacyRegionMonitor` (`CLCircularRegion`) and `CLMonitorRegionMonitor`.
+  - Exactly **one** monitor named `"expo-bg-geo"`, living for the whole process.
+  - `for await` over `events` exactly once.
+  - Treat `unmonitored` as the signal that the cap has been exceeded.
+- **Twins:**
+  - Add an `onPlatformStationary(isStationary:)` input to **both** machines. It lets the platform confirm that the
+    device is stationary, in place of the `stopTimeout` countdown.
+  - Android never calls this input; the KDoc says so explicitly.
+  - It gets scenarios in the fixture.
 - **`TrackingController.swift`:**
-  - Chọn driver và monitor theo `#available`.
-  - Ở tầng 17+, controller bỏ qua `StartLocationUpdates`/`StopLocationUpdates`/`SetStationaryGeofence` vì
-    nền tảng tự pause/resume. Vẫn thực thi `RecordLocation`, `EmitMotionChange` và odometer, đúng chú thích
-    "Only the effect EXECUTION is tiered".
-- **Relaunch:** `BackgroundGeolocationAppDelegate` dựng lại ngay trong `didFinishLaunching` các thứ sau:
-  - liveUpdates loop
+  - Picks the driver and monitor with `#available`.
+  - On tier 17+, the controller ignores `StartLocationUpdates`/`StopLocationUpdates`/`SetStationaryGeofence`, because
+    the platform pauses and resumes itself. It still executes `RecordLocation`, `EmitMotionChange` and the odometer,
+    matching the note "Only the effect EXECUTION is tiered".
+- **Relaunch:** `BackgroundGeolocationAppDelegate` rebuilds the following right inside `didFinishLaunching`:
+  - the liveUpdates loop
   - `CLBackgroundActivitySession`
   - `CLServiceSession` (18+)
   - `CLMonitor`
 
-  Apple yêu cầu dựng lại sớm, không đợi JS.
-- **Threading:** controller chạy trên `@MainActor`; timer chạy trên main run loop; `SyncService` hết data race
-  trên biến `assertion`. Việc này sửa bug (b).
-- **Store và config:**
+  Apple requires these to be rebuilt early, without waiting for JS.
+- **Threading:** the controller runs on `@MainActor`; timers run on the main run loop; `SyncService` no longer
+  races on its `assertion` variable. This fixes bug (b).
+- **Store and config:**
   - `SQLITE_TRANSIENT`.
-  - IN-list dùng tham số `?`.
-  - `Config` decode từng field bằng `decodeIfPresent` và có default.
-  - `merged(with:)` bỏ key sai kiểu thay vì bỏ cả patch.
-- **Docs:** cập nhật `docs/architecture.md`, trang 4 "iOS tiered strategy" trong `diagrams/*.drawio` và `docs/parity.md`.
+  - IN-lists use `?` parameters.
+  - `Config` decodes each field with `decodeIfPresent` and a default.
+  - `merged(with:)` drops a wrongly typed key instead of the whole patch.
+- **Docs:** update `docs/architecture.md`, page 4 "iOS tiered strategy" in `diagrams/*.drawio`, and `docs/parity.md`.
 
-**Kiểm chứng (bạn chạy trên Mac và iPhone):**
-- Swift unit test và parity fixture xanh.
-- Ghi log theo kịch bản: đi bộ → đứng yên 10 phút → đi tiếp, ở cả foreground và background.
-- Relaunch sau khi hệ thống kill app: dùng Xcode "Debug → Simulate Background Fetch", hoặc kill bằng memory
-  pressure, **không** force-quit.
-- Ghi rõ iOS version nào đã thử. Với iOS 26, ghi lại hành vi relaunch thực tế như cảnh báo ở trang 4.
+**Verification (run by the owner on the Mac and iPhone):**
+- Swift unit tests and the parity fixture are green.
+- Log the scenario: walk → stand still for 10 minutes → walk again, in both foreground and background.
+- Relaunch after the system kills the app: use Xcode "Debug → Simulate Background Fetch" or kill it through memory
+  pressure, **not** force-quit.
+- Record which iOS versions were tried. On iOS 26, record the actual relaunch behaviour, per the warning on page 4.
 
 ---
 
-## Milestone 2 — Geofence paging (roadmap #2), cả hai nền tảng
+## Milestone 2 — Geofence paging (roadmap #2), both platforms
 
-Bám trang "Geofence paging".
-- **`LocationStore`** có thêm truy vấn "N gần nhất" theo tâm. Haversine được tính trong code sau khi lọc
-  sơ bằng bounding box.
-- **`GeofenceEngine.kt` / `GeofenceEngine.swift`**, tại các marker `TODO(paging)`:
-  - `N = cap − 2` (một slot cho stationary fence, một cho proximity fence): iOS 18, Android 98.
-  - Proximity fence là vòng tròn bao N fence, `radius ≥ geofenceProximityRadius` (mặc định 1000 m).
-  - Khi EXIT proximity fence thì re-page và phát `geofenceschange {on, off}`.
-  - Cap được tính trên **tổng số đang đăng ký**, không phải theo từng lần gọi.
-  - Có failure listener; gỡ fence cũ đã hết hiệu lực.
-- **Config mới `geofenceProximityRadius`:** thêm vào `types.ts`, `Config.kt`, `Config.swift` và `docs/parity.md`.
-- **Phần chọn N gần nhất** viết thành hàm thuần có test chung qua fixture, giống state machine.
+Follows the "Geofence paging" page.
+- **`LocationStore`** gains an "N nearest" query around a centre. Haversine is computed in code after a coarse
+  bounding-box filter.
+- **`GeofenceEngine.kt` / `GeofenceEngine.swift`**, at the `TODO(paging)` markers:
+  - `N = cap − 2` (one slot for the stationary fence, one for the proximity fence): 18 on iOS, 98 on Android.
+  - The proximity fence is a circle enclosing the N fences, with `radius ≥ geofenceProximityRadius` (default 1000 m).
+  - On EXIT of the proximity fence, re-page and emit `geofenceschange {on, off}`.
+  - The cap is counted against the **total currently registered**, not per call.
+  - Add failure listeners; remove stale fences.
+- **New config `geofenceProximityRadius`:** add to `types.ts`, `Config.kt`, `Config.swift` and `docs/parity.md`.
+- **The N-nearest selection** is a pure function with shared fixture tests, like the state machine.
 
-**Kiểm chứng:** unit test cho thuật toán chọn trang. Trên máy thật, nạp khoảng 500 fence quanh vị trí, đi
-ra khỏi proximity fence và xác nhận `geofenceschange` cùng sự kiện ENTER/EXIT trên fence mới.
+**Verification:** unit tests for the paging selection. On a real device, load about 500 fences around the current
+location, walk out of the proximity fence, and confirm `geofenceschange` plus ENTER/EXIT events on the new fences.
 
 ---
 
 ## Milestone 3 — Android headless JS (roadmap #3)
 
-- Hiện thực `HeadlessDispatcher.kt` qua `AppLoaderProvider` / `HeadlessAppLoader` của expo-modules-core 58,
-  theo cách `expo-task-manager` làm. Không dùng reflection `HeadlessJsTaskContext`.
-- Trước khi nối, đọc mã nguồn bản đã cài để chốt hai rủi ro:
-  - `getLoader()` có thể trả về null.
-  - `invalidateApp` có thể phá ReactHost đang dùng chung.
+- Implement `HeadlessDispatcher.kt` via expo-modules-core 58's `AppLoaderProvider` / `HeadlessAppLoader`, the way
+  `expo-task-manager` does it. No `HeadlessJsTaskContext` reflection.
+- Before wiring it, read the installed source to settle two risks:
+  - `getLoader()` can return null.
+  - `invalidateApp` can tear down a shared ReactHost.
 
-  Có kết luận rồi mới code.
-- **Kiểm chứng:** kill process → đi ra khỏi stationary fence → callback `registerHeadlessTask` chạy (xem bằng logcat).
+  Code only once both have a conclusion.
+- **Verification:** kill the process → walk out of the stationary fence → the `registerHeadlessTask` callback runs (check logcat).
 
 ## Milestone 4 — Cheap parity wins (roadmap #4)
 
-Gom khoảng 18 option 🟢 trong `docs/parity.md` thành 2–3 batch. Mỗi option chạm đủ 4 nơi: `types.ts`,
-`Config.kt`, `Config.swift`, `parity.md`. Option nào ảnh hưởng quyết định thì có test fixture. Đi kèm
-milestone này là phần compliance:
-- `requestPermission()` có bước disclosure (`backgroundPermissionRationale`).
-- Docs coi `enableBackgroundLocation: false` là đường chính.
+Group the ~18 🟢 options in `docs/parity.md` into 2–3 batches. Each option touches all four places: `types.ts`,
+`Config.kt`, `Config.swift`, `parity.md`. Options that affect decisions get fixture tests. This milestone also
+carries the compliance work:
+- `requestPermission()` gets a disclosure step (`backgroundPermissionRationale`).
+- The docs treat `enableBackgroundLocation: false` as the primary path.
 
 ## Milestone 5 — Deferred
 
-`watchPosition`, fallback `LocationManager` không cần GMS, background `URLSession` trên iOS, logger.
-Chưa lên kế hoạch chi tiết.
+`watchPosition`, a GMS-free `LocationManager` fallback, iOS background `URLSession`, the logger.
+Not planned in detail yet.
 
 ---
 
-## Cách làm việc xuyên suốt
+## Working conventions
 
-- Mỗi phase hoặc milestone là một nhánh và một PR vào `main`. Commit nhỏ. Hai twin luôn đổi trong cùng commit.
-- Không có dòng nào trong README hay docs nói "works" hay "tested" cho tới khi nền tảng đó đã build và chạy
-  trên máy thật. Mỗi milestone cập nhật bảng "Current status" trong CLAUDE.md theo đúng những gì đã kiểm chứng.
-- iOS: mình không compile được, nên mỗi lượt Swift kết thúc bằng danh sách lệnh để bạn chạy trên Mac, kèm
-  những điểm cần nhìn trong log.
+- Each phase or milestone is one branch and one PR into `main`. Small commits. The twins always change in the same commit.
+- No line in the README or docs says "works" or "tested" until that platform has built and run on a real device.
+  Each milestone updates the "Current status" table in CLAUDE.md to exactly what has been verified.
+- iOS: Claude cannot compile it, so every Swift pass ends with a list of commands for the owner to run on the Mac,
+  plus what to look for in the logs.
 
-**Bước tiếp theo khi plan được duyệt:** bắt đầu Phase 0 trên nhánh `chore/phase-0-toolchain`.
+**Next step:** start Phase 0 on the `chore/phase-0-toolchain` branch.
