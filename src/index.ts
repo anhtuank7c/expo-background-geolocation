@@ -258,8 +258,37 @@ export class BackgroundGeolocation {
     return Native.isIgnoringBatteryOptimizations();
   }
 
+  /**
+   * Ask the OS to exempt the app from battery optimization (Android Doze).
+   *
+   * On Doze-aggressive OEMs (Xiaomi/MIUI, Oppo, Vivo, Huawei) the stationary
+   * wake-up path — the geofence exit and activity-transition broadcasts that
+   * resume tracking after the user goes still — is not delivered to an app that
+   * the OS has put to sleep. The exemption is what keeps that path alive, so a
+   * real app should request it once, after `requestPermission`, as part of
+   * onboarding. Pair it with {@link openSettings}`('autostart')` on those OEMs.
+   *
+   * Resolves `true` when the app is **already** exempt (nothing was shown).
+   * Otherwise it opens the system prompt — the one-tap dialog if the app
+   * declares `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (config plugin:
+   * `enableBatteryOptimizationExemption: true`), or the battery-optimization
+   * settings list if it does not — and resolves `false`; re-check with
+   * {@link isIgnoringBatteryOptimizations} after the user returns.
+   *
+   * Android only. Resolves `true` on iOS (no equivalent).
+   */
+  static requestIgnoreBatteryOptimizations(): Promise<boolean> {
+    return Native.requestIgnoreBatteryOptimizations();
+  }
+
+  /**
+   * Open a system settings screen. `'autostart'` targets the OEM auto-start /
+   * background-launch manager (MIUI, ColorOS, FuntouchOS, EMUI, …) when one is
+   * known, falling back to the app details page; on stock Android and iOS it is
+   * the app details / settings page. Resolves whether a screen was launched.
+   */
   static openSettings(
-    target: 'application' | 'location' | 'batteryOptimization' = 'application',
+    target: 'application' | 'location' | 'batteryOptimization' | 'autostart' = 'application',
   ): Promise<boolean> {
     return Native.openSettings(target);
   }

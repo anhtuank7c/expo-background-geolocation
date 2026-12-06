@@ -1,9 +1,13 @@
 package expo.modules.backgroundgeolocation
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import expo.modules.interfaces.permissions.Permissions
 import expo.modules.kotlin.Promise
@@ -250,28 +254,24 @@ class BackgroundGeolocationModule : Module() {
         AsyncFunction("getProviderState") { TrackingController.providerState() }
 
         AsyncFunction("isPowerSaveMode") {
-            val pm = context.getSystemService(android.content.Context.POWER_SERVICE)
-                as? android.os.PowerManager
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             pm?.isPowerSaveMode ?: false
         }
 
-        AsyncFunction("isIgnoringBatteryOptimizations") {
-            val pm = context.getSystemService(android.content.Context.POWER_SERVICE)
-                as? android.os.PowerManager
-            pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+        AsyncFunction("isIgnoringBatteryOptimizations") { isIgnoringBatteryOptimizations() }
+
+        AsyncFunction("requestIgnoreBatteryOptimizations") {
+            requestIgnoreBatteryOptimizations()
         }
 
         AsyncFunction("openSettings") { target: String ->
-            val intent = when (target) {
-                "location" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            when (target) {
+                "autostart" -> launchFirst(autostartIntents() + appDetailsIntent())
+                "location" -> launchFirst(listOf(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)))
                 "batteryOptimization" ->
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                else -> Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", context.packageName, null)
-                )
-            }.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            runCatching { context.startActivity(intent) }.isSuccess
+                    launchFirst(listOf(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)))
+                else -> launchFirst(listOf(appDetailsIntent()))
+            }
         }
 
         AsyncFunction("finishHeadlessTask") { taskId: Int ->
@@ -287,6 +287,120 @@ class BackgroundGeolocationModule : Module() {
         get() = requireNotNull(appContext.reactContext) {
             "React context is unavailable"
         }
+
+    // -----------------------------------------------------------------------
+    // Battery optimization / OEM auto-start
+    // -----------------------------------------------------------------------
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+    }
+
+    /**
+     * The exemption flow. On Doze-aggressive OEMs the stationary wake-up path
+     * (geofence exit / activity-transition broadcasts) is not delivered to an app
+     * the OS has idled, so a real deployment needs this.
+     *
+     * If the app already holds the exemption we are done. Otherwise we prefer the
+     * one-tap system dialog (ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS), which
+     * requires the REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission — Play-sensitive,
+     * so the config plugin only declares it on opt-in. Without it we fall back to
+     * the battery-optimization settings list, which needs no permission. The dialog
+     * is asynchronous and we cannot observe the user's choice here, so we return the
+     * current (pre-prompt) state: a `false` tells the caller to re-check with
+     * isIgnoringBatteryOptimizations once the user returns.
+     */
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBatteryOptimizations(): Boolean {
+        if (isIgnoringBatteryOptimizations()) return true
+        val canPromptDirectly = context.checkSelfPermission(
+            Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        val intents = buildList {
+            if (canPromptDirectly) {
+                add(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:${context.packageName}"),
+                    )
+                )
+            }
+            add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+        launchFirst(intents)
+        return false
+    }
+
+    private fun appDetailsIntent(): Intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    )
+
+    /** Launch the first intent that resolves; returns whether one was launched. */
+    private fun launchFirst(intents: List<Intent>): Boolean {
+        for (intent in intents) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(context.packageManager) == null) continue
+            if (runCatching { context.startActivity(intent) }.isSuccess) return true
+        }
+        return false
+    }
+
+    /**
+     * Best-effort OEM auto-start / background-launch manager screens. These
+     * component names are undocumented and drift between ROM versions, so each is
+     * tried in turn and the first that resolves wins; [launchFirst] falls through
+     * to the app-details page when none do. This is the other half of the wake-up
+     * fix on Xiaomi and peers: battery-optimization exemption alone does not undo
+     * their separate "auto-start" block.
+     */
+    private fun autostartIntents(): List<Intent> {
+        fun cmp(pkg: String, cls: String) = Intent().setClassName(pkg, cls)
+        return when (Build.MANUFACTURER.lowercase()) {
+            "xiaomi", "redmi", "poco" -> listOf(
+                cmp(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                ),
+            )
+            "oppo", "realme" -> listOf(
+                cmp(
+                    "com.coloros.safecenter",
+                    "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                ),
+                cmp(
+                    "com.coloros.safecenter",
+                    "com.coloros.safecenter.startupapp.StartupAppListActivity",
+                ),
+                cmp("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
+            )
+            "vivo", "iqoo" -> listOf(
+                cmp(
+                    "com.vivo.permissionmanager",
+                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                ),
+                cmp("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+            )
+            "huawei", "honor" -> listOf(
+                cmp(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                ),
+                cmp(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.optimize.process.ProtectActivity",
+                ),
+            )
+            "letv" -> listOf(
+                cmp("com.letv.android.letvsafe", "com.letv.android.letvsafe.AutobootManageActivity"),
+            )
+            "asus" -> listOf(
+                cmp("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"),
+            )
+            else -> emptyList()
+        }
+    }
 
     /**
      * Android 10+ requires background location in a *separate* prompt, after

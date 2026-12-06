@@ -180,6 +180,28 @@ export default function App() {
     }
   };
 
+  const fixBatteryOptimization = async () => {
+    try {
+      const exempt = await BackgroundGeolocation.isIgnoringBatteryOptimizations();
+      append(`batteryOpt  ignoring=${String(exempt)}`);
+      if (!exempt) {
+        const now = await BackgroundGeolocation.requestIgnoreBatteryOptimizations();
+        append(`batteryOpt  requested; nowExempt=${String(now)} (re-check after returning)`);
+      }
+    } catch (error) {
+      append(`batteryOpt failed  ${errorMessage(error)}`);
+    }
+  };
+
+  const openAutostart = async () => {
+    try {
+      const opened = await BackgroundGeolocation.openSettings('autostart');
+      append(`autostart  opened=${String(opened)}`);
+    } catch (error) {
+      append(`autostart failed  ${errorMessage(error)}`);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar style="auto" />
@@ -210,6 +232,13 @@ export default function App() {
         <Btn title="Sync now" onPress={syncNow} />
         <Btn title="Refresh counts" onPress={refreshCounts} />
       </Section>
+
+      {Platform.OS === 'android' && (
+        <Section title="Reliability (Android)">
+          <Btn title="Fix battery optimization" onPress={fixBatteryOptimization} />
+          <Btn title="Auto-start settings" onPress={openAutostart} />
+        </Section>
+      )}
 
       <Text style={styles.logTitle}>Events{Platform.OS === 'android' ? ' (also logged headless)' : ''}</Text>
       <ScrollView style={styles.log}>

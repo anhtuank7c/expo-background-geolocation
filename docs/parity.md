@@ -209,7 +209,8 @@ gaps:
 | `playSound` | 🔴 — debug sound effects |
 | `registerPlugin` | ⚪ — vendor license telemetry |
 | `getSensors` | 🟢 |
-| `requestSettings` / `showSettings` | partially covered by `openSettings(target)` |
+| `requestSettings` / `showSettings` | partially covered by `openSettings(target)` — `target` adds `'autostart'` for the OEM auto-start manager |
+| `requestIgnoreBatteryOptimizations` | ✅ — one-tap Doze-exemption dialog (plugin `enableBatteryOptimizationExemption`) or settings-list fallback; the field wake-up fix on Doze-aggressive OEMs |
 | `insertLocation` | ✅ (minimal — expand field coverage) |
 | `finishHeadlessTask` | plumbed; no-op until the dispatcher lands |
 

@@ -62,6 +62,7 @@ npx expo run:android        # or run:ios
 | `enableBackgroundLocation` | Android | `true` | Set `false` to leave `ACCESS_BACKGROUND_LOCATION` out of the manifest. |
 | `enableActivityRecognition` | Android | `true` | Set `false` to drop `ACTIVITY_RECOGNITION`. |
 | `enableStartOnBoot` | Android | `true` | Set `false` to drop `RECEIVE_BOOT_COMPLETED` and the boot receiver. |
+| `enableBatteryOptimizationExemption` | Android | `false` | Set `true` to declare `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, enabling the one-tap exemption dialog. Play-sensitive — see §7. |
 
 The plugin adds the iOS `location` background mode and the Android foreground-service, geofence and
 (optionally) boot entries. See [platform-compliance.md](platform-compliance.md) for which background
@@ -170,7 +171,7 @@ checklist.
 | Events stop after a few minutes standing still | Expected: the state machine went **stationary** and turned the GPS off to save battery. You should have seen `motionchange isMoving:false`. It wakes on the stationary-geofence exit (`stationaryRadius`, default 150 m). |
 | Tracking dies when the app is backgrounded (Android) | `ACCESS_BACKGROUND_LOCATION` not granted, or `enableBackgroundLocation: false`. Android cannot create the location foreground service from the background without it. |
 | Nothing after force-quit | Out of scope by design. See [the force-quit section of the README](../README.md#the-ios-force-quit-problem). |
-| Tracking stops overnight on a specific phone | OEM battery optimization (Xiaomi, Huawei, Samsung, etc.). Call `isIgnoringBatteryOptimizations()` and `openSettings('batteryOptimization')`. |
+| Tracking stops overnight on a specific phone, or never resumes after going stationary | OEM Doze / battery optimization (Xiaomi, Oppo, Vivo, Huawei, …). The stationary wake-up broadcasts are not delivered to an idled app. Run the exemption flow — see §7. |
 | `stationaryRadius` below 25 m warns / false exits | Neither platform honors a radius that small; GPS jitter triggers false exits. Use 150 m or more. |
 | Uploads never happen | No `url` set, `autoSync` off, or (iOS) the app is suspended — background `URLSession` is not implemented yet, so iOS uploads currently need the app awake. |
 | Geofences past the cap do nothing | Android monitors 100 regions, iOS only 20. Geofence paging ("infinite geofencing") is not implemented yet; see [parity.md](parity.md). |
@@ -178,3 +179,41 @@ checklist.
 For issues the table does not cover, open a
 [bug report](https://github.com/anhtuank7c/expo-background-geolocation/issues/new?template=bug_report.yml)
 with `debug: true`, `logLevel: 5` and the native log lined up against what the device was doing.
+
+## 7. Battery optimization and OEM auto-start (Android)
+
+This is the single biggest reason background tracking "works on my phone" but dies on a user's. When
+the app goes stationary it turns the GPS off and relies on a geofence-exit (and activity-transition)
+broadcast to wake back up when the user moves. On Doze-aggressive OEMs — Xiaomi/MIUI, Oppo/ColorOS,
+Vivo, Huawei — **the OS does not deliver those broadcasts to an app it has put to sleep**, so tracking
+silently never resumes. This was observed on a real device: with the app un-exempted, a full walk
+produced zero wake-ups; the foreground service and all the wake code were fine — the broadcasts simply
+never arrived.
+
+The fix is to get the app exempted. Expose it in onboarding, after permission is granted:
+
+```ts
+// After requestPermission() succeeds and start() is running:
+if (!(await BackgroundGeolocation.isIgnoringBatteryOptimizations())) {
+  await BackgroundGeolocation.requestIgnoreBatteryOptimizations();
+  // The prompt is async; re-check when the user comes back to your screen.
+}
+
+// Xiaomi/Oppo/Vivo/Huawei also gate a *separate* "auto-start" switch. There is no
+// API to read or set it, so send the user to the screen and explain what to toggle:
+await BackgroundGeolocation.openSettings('autostart');
+```
+
+- `requestIgnoreBatteryOptimizations()` resolves `true` if the app is already exempt. Otherwise it
+  shows the **one-tap** system dialog when the app declares the permission (plugin option
+  `enableBatteryOptimizationExemption: true`), or the battery-optimization **settings list** when it
+  does not, and resolves `false` — re-check with `isIgnoringBatteryOptimizations()` afterward.
+- `openSettings('autostart')` deep-links to the OEM auto-start manager when the ROM is recognized, and
+  falls back to the app-details page otherwise. Component names are undocumented and version-specific,
+  so treat it as best-effort and guide the user with your own copy.
+
+**Play policy:** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is a sensitive permission. Google Play requires
+a Permissions Declaration justifying it; a persistent, user-initiated background feature such as
+continuous location tracking is an accepted use case. If you would rather not make that declaration,
+leave `enableBatteryOptimizationExemption` off — the flow still works through the settings list, just
+without the one-tap dialog.

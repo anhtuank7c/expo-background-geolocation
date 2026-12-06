@@ -62,6 +62,7 @@ npx expo run:android        # or run:ios
 | `enableBackgroundLocation` | Android | `true` | Đặt `false` để không đưa `ACCESS_BACKGROUND_LOCATION` vào manifest. |
 | `enableActivityRecognition` | Android | `true` | Đặt `false` để bỏ `ACTIVITY_RECOGNITION`. |
 | `enableStartOnBoot` | Android | `true` | Đặt `false` để bỏ `RECEIVE_BOOT_COMPLETED` và boot receiver. |
+| `enableBatteryOptimizationExemption` | Android | `false` | Đặt `true` để khai báo `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, bật hộp thoại miễn trừ một chạm. Nhạy cảm với Play — xem §7. |
 
 Plugin thêm background mode `location` trên iOS và các mục foreground-service, geofence và (tùy chọn)
 boot trên Android. Xem [platform-compliance.md](platform-compliance.md) để biết nên khai báo những
@@ -169,7 +170,7 @@ tra trên thiết bị.
 | Event dừng sau vài phút đứng yên | Đúng như dự kiến: state machine đã chuyển sang **stationary** và tắt GPS để tiết kiệm pin. Lẽ ra bạn đã thấy `motionchange isMoving:false`. Nó thức dậy khi rời khỏi stationary-geofence (`stationaryRadius`, mặc định 150 m). |
 | Tracking chết khi ứng dụng bị đưa ra background (Android) | `ACCESS_BACKGROUND_LOCATION` chưa được cấp, hoặc `enableBackgroundLocation: false`. Android không thể tạo location foreground service từ background nếu không có nó. |
 | Không có gì sau force-quit | Ngoài phạm vi theo thiết kế. Xem [phần force-quit của README](../README.md#the-ios-force-quit-problem). |
-| Tracking dừng qua đêm trên một điện thoại cụ thể | Tối ưu pin của OEM (Xiaomi, Huawei, Samsung, v.v.). Gọi `isIgnoringBatteryOptimizations()` và `openSettings('batteryOptimization')`. |
+| Tracking dừng qua đêm trên một máy cụ thể, hoặc không bao giờ resume sau khi đứng yên | Doze / tối ưu pin của OEM (Xiaomi, Oppo, Vivo, Huawei, …). Broadcast đánh thức lúc đứng yên không được gửi tới app đã bị idle. Chạy luồng miễn trừ — xem §7. |
 | `stationaryRadius` dưới 25 m cảnh báo / thoát sai | Không nền tảng nào tôn trọng một bán kính nhỏ như vậy; nhiễu GPS gây ra thoát sai. Hãy dùng 150 m trở lên. |
 | Upload không bao giờ xảy ra | Chưa đặt `url`, `autoSync` đang tắt, hoặc (iOS) ứng dụng đang bị suspended — background `URLSession` chưa được hiện thực, nên upload trên iOS hiện cần ứng dụng còn thức. |
 | Geofence vượt quá cap không làm gì cả | Android giám sát 100 region, iOS chỉ 20. Geofence paging ("infinite geofencing") chưa được hiện thực; xem [parity.md](parity.md). |
@@ -177,3 +178,39 @@ tra trên thiết bị.
 Với các vấn đề mà bảng không bao phủ, hãy mở một
 [bug report](https://github.com/anhtuank7c/expo-background-geolocation/issues/new?template=bug_report.yml)
 với `debug: true`, `logLevel: 5` và native log được đặt khớp với những gì thiết bị đang làm.
+
+## 7. Tối ưu pin và auto-start của OEM (Android)
+
+Đây là lý do lớn nhất khiến tracking nền "chạy trên máy mình" nhưng chết trên máy người dùng. Khi app
+đứng yên, nó tắt GPS và dựa vào broadcast geofence-exit (và activity-transition) để thức dậy khi người
+dùng di chuyển lại. Trên các OEM tối ưu pin mạnh — Xiaomi/MIUI, Oppo/ColorOS, Vivo, Huawei — **hệ điều
+hành không gửi các broadcast đó tới app đã bị cho ngủ**, nên tracking âm thầm không bao giờ resume. Đã
+quan sát trên thiết bị thật: khi app chưa được miễn trừ, một lần đi bộ đầy đủ không tạo ra wake-up nào;
+foreground service và toàn bộ code đánh thức đều đúng — chỉ là broadcast không bao giờ tới.
+
+Cách khắc phục là xin miễn trừ cho app. Đưa nó vào onboarding, sau khi đã cấp quyền:
+
+```ts
+// Sau khi requestPermission() thành công và start() đang chạy:
+if (!(await BackgroundGeolocation.isIgnoringBatteryOptimizations())) {
+  await BackgroundGeolocation.requestIgnoreBatteryOptimizations();
+  // Hộp thoại là bất đồng bộ; kiểm tra lại khi người dùng quay lại màn hình.
+}
+
+// Xiaomi/Oppo/Vivo/Huawei còn một công tắc "auto-start" RIÊNG. Không có API đọc/đặt,
+// nên hãy đưa người dùng tới màn hình đó và giải thích cần bật gì:
+await BackgroundGeolocation.openSettings('autostart');
+```
+
+- `requestIgnoreBatteryOptimizations()` trả về `true` nếu app đã được miễn trừ. Nếu chưa, nó hiện hộp
+  thoại **một chạm** khi app khai báo permission (plugin `enableBatteryOptimizationExemption: true`),
+  hoặc **danh sách cài đặt** tối ưu pin khi không, rồi trả về `false` — kiểm tra lại bằng
+  `isIgnoringBatteryOptimizations()` sau đó.
+- `openSettings('autostart')` deep-link tới trình quản lý auto-start của OEM khi nhận diện được ROM, và
+  fallback về trang chi tiết app nếu không. Tên component không có tài liệu và khác nhau theo phiên bản,
+  nên hãy coi là best-effort và hướng dẫn người dùng bằng lời của bạn.
+
+**Chính sách Play:** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` là permission nhạy cảm. Google Play yêu cầu
+một Permissions Declaration giải trình; một tính năng nền bền, do người dùng khởi tạo như theo dõi vị trí
+liên tục là use case được chấp nhận. Nếu không muốn khai báo đó, hãy để `enableBatteryOptimizationExemption`
+tắt — luồng vẫn chạy qua danh sách cài đặt, chỉ là không có hộp thoại một chạm.

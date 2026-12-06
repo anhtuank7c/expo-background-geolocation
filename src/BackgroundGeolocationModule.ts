@@ -64,7 +64,8 @@ declare class BackgroundGeolocationNativeModule extends NativeModule<BackgroundG
   getProviderState(): Promise<ProviderState>;
   isPowerSaveMode(): Promise<boolean>;
   isIgnoringBatteryOptimizations(): Promise<boolean>;
-  openSettings(target: 'application' | 'location' | 'batteryOptimization'): Promise<boolean>;
+  requestIgnoreBatteryOptimizations(): Promise<boolean>;
+  openSettings(target: 'application' | 'location' | 'batteryOptimization' | 'autostart'): Promise<boolean>;
 
   // Headless
   finishHeadlessTask(taskId: number): Promise<boolean>;
