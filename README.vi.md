@@ -10,18 +10,21 @@ Theo dõi vị trí nền (background location) tiết kiệm pin cho Expo, xây
 |  | Trạng thái |
 | --- | --- |
 | TypeScript (`src/`, `plugin/`) | ✅ compile sạch (`tsc`, strict) |
-| Kotlin (`android/`) | ⚠️ **chưa từng compile.** Chưa chạy Gradle/Android SDK lần nào |
-| Swift (`ios/`) | ⚠️ **chưa từng compile.** Chưa chạy Xcode lần nào |
-| Kiểm thử trên thiết bị | ❌ chưa có |
+| Kotlin (`android/`) | ✅ compile được (Gradle `assembleDebug`) |
+| Swift (`ios/`) | ✅ compile được (xcodebuild, Xcode 27.2) |
+| Chạy trên thiết bị | 🟡 Luồng foreground/cơ bản đã chạy trên thiết bị thật Android (API 30); iOS mới chỉ chạy trên simulator |
 
-Đây là một scaffold đã viết sẵn kiến trúc và thuật toán lõi, **chưa phải** một thư viện hoàn chỉnh.
-Hãy chờ đợi lỗi compile ở lần `expo run:android` / `expo run:ios` đầu tiên — gần như chắc chắn có lỗi
-về bề mặt API trong `expo-modules-core`, `play-services-location` và CoreLocation, và việc sửa chúng
-chính là mục đích của lượt build đầu tiên.
+Lượt build đầu tiên đã xong. Trên thiết bị Android thật và trên simulator iOS, luồng foreground chạy
+thông suốt: permission → `start` → một location fix → odometer → hàng đợi SQLite, cùng với foreground
+service của Android, và dọn dẹp khi `stop`. **Vẫn chưa kiểm chứng** (đừng dựa vào các phần này):
+phân phối khi chạy nền/suspended trong lúc di chuyển, phát hiện dừng dựa trên chuyển động, geofence
+enter/exit, HTTP sync, và luồng boot/headless của Android (`HeadlessDispatcher` vẫn là stub). iOS chưa
+chạy trên một chiếc iPhone thật.
 
-**Đừng publish lên npm hay giao cho người dùng cho tới khi cả hai target native build được và bạn đã
-cầm một thiết bị thật đi vòng vòng để kiểm chứng.** Mảng này đầy rẫy những repo có README tuyên bố
-parity đầy đủ trên code chưa từng qua compiler; đừng tạo thêm một cái nữa.
+Đây là một thư viện giai đoạn đầu, **chưa phải** một thư viện hoàn chỉnh. **Đừng publish lên npm hay
+giao cho người dùng cho tới khi luồng chạy nền và geofence được kiểm chứng trên thiết bị thật** — mảng
+này đầy rẫy những repo có README tuyên bố parity đầy đủ trên code chưa từng được chạy thật; đừng tạo
+thêm một cái nữa.
 
 ## Những gì hoạt động theo thiết kế, và những gì chưa
 

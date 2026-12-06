@@ -20,21 +20,27 @@ Surviving force-quit is explicitly **out of scope** — see `docs/platform-compl
 | Layer | Status |
 |---|---|
 | `src/`, `plugin/` TypeScript | compiles clean under `tsc --strict` |
-| `android/` Kotlin | **never compiled.** No Gradle run has happened |
-| `ios/` Swift | **never compiled.** No Xcode run has happened |
-| Device testing | none |
+| `android/` Kotlin | compiles (Gradle `assembleDebug`). First build needed one fix: `requestPermission` passed lambdas to a `Promise`-taking helper |
+| `ios/` Swift | compiles (xcodebuild, Xcode 27.2 / Swift 6.4.2); no changes were needed |
+| On device / simulator | Android: the foreground/basic path **ran on a physical device** (Redmi Note 8 Pro, API 30). iOS: the same path **ran on a simulator** only (iPhone 17, iOS 27.2) |
 
-Expect compile errors on the first `expo run:android` / `expo run:ios`. API-surface
-mistakes against `expo-modules-core`, `play-services-location` and CoreLocation are
-likely and are the point of the first build pass.
+The first build pass (2026-12-06) is done. What ran end to end on Android hardware and the iOS
+simulator: the `ready` event over the native→JS bridge, the config plugin's Info.plist / manifest
+permission strings, `requestPermission` (Android resolved ALWAYS via the API-30 settings redirect),
+`start` → a real/simulated location fix → odometer → the SQLite queue, the Android foreground service
+(`isForeground=true` with its notification), and `stop` tearing the service down while retaining the queue.
 
-**Never describe this library as working, tested, feature-complete or production-ready
-in README, docs, commit messages or npm metadata until the corresponding native target
-has actually built and been exercised on a device.** The open-source prior art in this
-category is full of repos whose READMEs claim parity over code that never met a
-compiler; the single biggest differentiator available to this project is not doing that.
-If asked to write marketing-style copy about capabilities, state what is verified and
-what is not.
+**Still unverified anywhere — do not describe these as working:** background/suspended delivery while
+moving over time, motion-based stop detection (hardware off while stationary), geofence enter/exit,
+HTTP sync (no server wired), the Android boot/headless path (`HeadlessDispatcher` is still a stub), and
+multi-point odometer accumulation. iOS has never run on a physical iPhone.
+
+**Do not describe this library as working, tested, feature-complete or production-ready beyond the
+device/simulator-verified foreground path above** — in README, docs, commit messages or npm metadata —
+until the relevant native path has actually been exercised. The open-source prior art in this category
+is full of repos whose READMEs claim parity over code that was never driven; the single biggest
+differentiator available to this project is not doing that. If asked to write marketing-style copy about
+capabilities, state what is verified and what is not.
 
 ## Architecture invariants
 

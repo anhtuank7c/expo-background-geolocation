@@ -11,19 +11,21 @@ dependency.
 | | Status |
 |---|---|
 | TypeScript (`src/`, `plugin/`) | ✅ compiles clean (`tsc`, strict) |
-| Kotlin (`android/`) | ⚠️ **never compiled.** No Gradle/Android SDK run yet |
-| Swift (`ios/`) | ⚠️ **never compiled.** No Xcode run yet |
-| On-device testing | ❌ none |
+| Kotlin (`android/`) | ✅ compiles (Gradle `assembleDebug`) |
+| Swift (`ios/`) | ✅ compiles (xcodebuild, Xcode 27.2) |
+| On-device run | 🟡 Android foreground/basic path run on a real device (API 30); iOS same path on a simulator only |
 
-This is a scaffold with the architecture and the core algorithm written out, not
-a shipping library. Expect compile errors on the first `expo run:android` /
-`expo run:ios` — API-surface mistakes in `expo-modules-core`, `play-services-location`
-and CoreLocation are near-certain and are the point of the first build pass.
+The first build pass is done. On Android hardware and the iOS simulator, the
+foreground path runs end to end: permission → `start` → a location fix → odometer
+→ the SQLite queue, plus the Android foreground service, and `stop` cleanup.
+**Still unverified** (don't rely on these yet): background/suspended delivery while
+moving, motion-based stop detection, geofence enter/exit, HTTP sync, and the Android
+boot/headless path (`HeadlessDispatcher` is a stub). iOS has not run on a physical iPhone.
 
-**Do not publish this to npm or ship it to users until both native targets build
-and you have driven a real device around with it.** Prior art in this space is
-littered with repos whose READMEs claim feature parity over code that has never
-been through a compiler; don't add another.
+This is an early library, not a shipping one. **Do not publish it to npm or ship it
+to users until the background and geofence paths are verified on real devices** —
+prior art in this space is littered with repos whose READMEs claim feature parity
+over code that has never been driven; don't add another.
 
 ## What works by design, and what doesn't
 
