@@ -198,6 +198,16 @@ export interface Geofence {
   extras?: Record<string, unknown>;
 }
 
+/**
+ * Result of {@link BackgroundGeolocation.isAutoStartEnabled}.
+ *
+ * - `'enabled'` / `'disabled'` — the OEM auto-start switch is readable and in
+ *   that state (currently MIUI / Xiaomi only).
+ * - `'unknown'` — the OEM has no readable auto-start op, or the ROM moved the
+ *   hidden API. Never treat `'unknown'` as "off": you genuinely cannot tell.
+ */
+export type AutoStartState = 'enabled' | 'disabled' | 'unknown';
+
 export interface ProviderState {
   enabled: boolean;
   gps: boolean;

@@ -195,8 +195,14 @@ export default function App() {
 
   const openAutostart = async () => {
     try {
-      const opened = await BackgroundGeolocation.openSettings('autostart');
-      append(`autostart  opened=${String(opened)}`);
+      const state = await BackgroundGeolocation.isAutoStartEnabled();
+      append(`autostart  state=${state}`);
+      // 'unknown' means unreadable (non-MIUI / moved API), not "off" — still
+      // offer the screen, but don't claim it's disabled.
+      if (state !== 'enabled') {
+        const opened = await BackgroundGeolocation.openSettings('autostart');
+        append(`autostart  opened=${String(opened)} (enable it, then re-check)`);
+      }
     } catch (error) {
       append(`autostart failed  ${errorMessage(error)}`);
     }
@@ -236,7 +242,7 @@ export default function App() {
       {Platform.OS === 'android' && (
         <Section title="Reliability (Android)">
           <Btn title="Fix battery optimization" onPress={fixBatteryOptimization} />
-          <Btn title="Auto-start settings" onPress={openAutostart} />
+          <Btn title="Auto-start (check & fix)" onPress={openAutostart} />
         </Section>
       )}
 

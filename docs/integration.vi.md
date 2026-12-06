@@ -197,9 +197,11 @@ if (!(await BackgroundGeolocation.isIgnoringBatteryOptimizations())) {
   // Hộp thoại là bất đồng bộ; kiểm tra lại khi người dùng quay lại màn hình.
 }
 
-// Xiaomi/Oppo/Vivo/Huawei còn một công tắc "auto-start" RIÊNG. Không có API đọc/đặt,
-// nên hãy đưa người dùng tới màn hình đó và giải thích cần bật gì:
-await BackgroundGeolocation.openSettings('autostart');
+// Xiaomi/Oppo/Vivo/Huawei còn một công tắc "auto-start" RIÊNG. Không đặt được bằng
+// code, và chỉ MIUI cho đọc — nên hãy kiểm tra, rồi đưa người dùng tới màn hình đó:
+if ((await BackgroundGeolocation.isAutoStartEnabled()) !== 'enabled') {
+  await BackgroundGeolocation.openSettings('autostart');
+}
 ```
 
 - `requestIgnoreBatteryOptimizations()` trả về `true` nếu app đã được miễn trừ. Nếu chưa, nó hiện hộp
@@ -209,6 +211,11 @@ await BackgroundGeolocation.openSettings('autostart');
 - `openSettings('autostart')` deep-link tới trình quản lý auto-start của OEM khi nhận diện được ROM, và
   fallback về trang chi tiết app nếu không. Tên component không có tài liệu và khác nhau theo phiên bản,
   nên hãy coi là best-effort và hướng dẫn người dùng bằng lời của bạn.
+- `isAutoStartEnabled()` đọc công tắc đó dưới dạng tri-state — `'enabled'` / `'disabled'` / `'unknown'` —
+  để onboarding xác nhận auto-start thay vì đẩy người dùng vào mù. Chỉ MIUI expose (qua app-op reflection);
+  mọi máy khác trả về `'unknown'`. **Đừng coi `'unknown'` là "tắt"** — nghĩa là không đọc được trên máy
+  này, nên fallback sang hướng dẫn người dùng (và các trang theo hãng bên dưới). Không OEM nào có API để
+  *đặt* công tắc này.
 
 **Chính sách Play:** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` là permission nhạy cảm. Google Play yêu cầu
 một Permissions Declaration giải trình; một tính năng nền bền, do người dùng khởi tạo như theo dõi vị trí

@@ -199,9 +199,12 @@ if (!(await BackgroundGeolocation.isIgnoringBatteryOptimizations())) {
   // The prompt is async; re-check when the user comes back to your screen.
 }
 
-// Xiaomi/Oppo/Vivo/Huawei also gate a *separate* "auto-start" switch. There is no
-// API to read or set it, so send the user to the screen and explain what to toggle:
-await BackgroundGeolocation.openSettings('autostart');
+// Xiaomi/Oppo/Vivo/Huawei also gate a *separate* "auto-start" switch. You can't
+// set it programmatically, and only MIUI lets you read it — so check, then send
+// the user to the screen and explain what to toggle:
+if ((await BackgroundGeolocation.isAutoStartEnabled()) !== 'enabled') {
+  await BackgroundGeolocation.openSettings('autostart');
+}
 ```
 
 - `requestIgnoreBatteryOptimizations()` resolves `true` if the app is already exempt. Otherwise it
@@ -211,6 +214,11 @@ await BackgroundGeolocation.openSettings('autostart');
 - `openSettings('autostart')` deep-links to the OEM auto-start manager when the ROM is recognized, and
   falls back to the app-details page otherwise. Component names are undocumented and version-specific,
   so treat it as best-effort and guide the user with your own copy.
+- `isAutoStartEnabled()` reads that switch as a tri-state — `'enabled'` / `'disabled'` / `'unknown'` —
+  so onboarding can verify auto-start instead of sending the user in blind. Only MIUI exposes it (via a
+  reflected app-op); everything else resolves `'unknown'`. **Never treat `'unknown'` as "off"** — it
+  means the state is unreadable on this device, so fall back to guiding the user (and the per-vendor
+  pages below). There is no API on any OEM to *set* it.
 
 **Play policy:** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is a sensitive permission. Google Play requires
 a Permissions Declaration justifying it; a persistent, user-initiated background feature such as

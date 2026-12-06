@@ -220,6 +220,7 @@ gaps:
 | `getSensors` | 🟢 |
 | `requestSettings` / `showSettings` | partially covered by `openSettings(target)` — `target` adds `'autostart'` for the OEM auto-start manager |
 | `requestIgnoreBatteryOptimizations` | ✅ — one-tap Doze-exemption dialog (plugin `enableBatteryOptimizationExemption`) or settings-list fallback; the field wake-up fix on Doze-aggressive OEMs |
+| `isAutoStartEnabled` | ➕ beyond the commercial surface — reads the OEM auto-start switch as a tri-state `enabled`/`disabled`/`unknown` (MIUI only, via a reflected app-op); lets onboarding verify the other half of the Doze fix instead of sending the user in blind |
 | `insertLocation` | ✅ (minimal — expand field coverage) |
 | `finishHeadlessTask` | plumbed; no-op until the dispatcher lands |
 

@@ -43,7 +43,7 @@ type-check its callback.
 | Odometer | `getOdometer()`, `setOdometer(value)`, `resetOdometer()` |
 | Geofencing | `addGeofence(g)`, `addGeofences(gs)`, `removeGeofence(id)`, `removeGeofences(ids?)`, `getGeofences()`, `getGeofence(id)`, `geofenceExists(id)` |
 | Persistence | `getLocations(query?)`, `getCount()`, `insertLocation(partial)`, `destroyLocation(uuid)`, `destroyLocations()`, `sync()` |
-| Permissions / device | `requestPermission(permission?)`, `requestTemporaryFullAccuracy(purpose)`, `getProviderState()`, `isPowerSaveMode()`, `isIgnoringBatteryOptimizations()`, `openSettings(target?)` |
+| Permissions / device | `requestPermission(permission?)`, `requestTemporaryFullAccuracy(purpose)`, `getProviderState()`, `isPowerSaveMode()`, `isIgnoringBatteryOptimizations()`, `isAutoStartEnabled()`, `requestIgnoreBatteryOptimizations()`, `openSettings(target?)` |
 | Events | `onLocation(success, failure?)`, `onMotionChange`, `onActivityChange`, `onProviderChange`, `onGeofence`, `onGeofencesChange`, `onHttp`, `onConnectivityChange`, `onPowerSaveChange`, `onEnabledChange` |
 | Headless | `registerHeadlessTask(task)` |
 

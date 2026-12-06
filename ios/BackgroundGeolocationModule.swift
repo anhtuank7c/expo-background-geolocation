@@ -222,6 +222,11 @@ public class BackgroundGeolocationModule: Module {
 
     AsyncFunction("isIgnoringBatteryOptimizations") { true }  // Android-only concept
 
+    // Android-only concept (OEM auto-start managers). iOS has no equivalent, so
+    // the tri-state is always "unknown" here — never "enabled" — so cross-platform
+    // onboarding can call it blindly without inferring a state iOS can't have.
+    AsyncFunction("isAutoStartEnabled") { "unknown" }
+
     // Android-only concept; there is no Doze/battery-optimization exemption on
     // iOS. Resolve true so cross-platform onboarding code can call it blindly.
     AsyncFunction("requestIgnoreBatteryOptimizations") { true }
