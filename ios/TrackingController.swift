@@ -20,6 +20,17 @@ final class TrackingController: NSObject, LocationEngine.Listener {
 
   private let locationEngine = LocationEngine()
   private lazy var geofenceEngine = GeofenceEngine(manager: locationEngine.manager)
+
+  // The tiering seam (roadmap M1). Effect application drives location and region
+  // work through these protocols, never the concrete engines, so slice 2 can
+  // assign a LiveUpdatesDriver / CLMonitor-backed monitor here behind
+  // `#available` without touching `apply(_:)`. On iOS 16.4– both point at the
+  // CLLocationManager-backed engines above. `locationEngine` / `geofenceEngine`
+  // stay for the host concerns the protocols deliberately exclude: the shared
+  // manager, authorization, activity updates and boundary-event delivery.
+  private lazy var locationDriver: LocationDriver = locationEngine
+  private lazy var regionMonitor: RegionMonitor = geofenceEngine
+
   private lazy var machine = MotionStateMachine(config: config)
   private let store = LocationStore.shared
 
@@ -61,12 +72,12 @@ final class TrackingController: NSObject, LocationEngine.Listener {
     case .stationary:
       // The region survives relaunch in CoreLocation's own store, but
       // re-registering is cheap and guards against it having been evicted.
-      locationEngine.startSignificantChangeMonitoring()
+      locationDriver.startSignificantChangeMonitoring()
     case .stopped:
       break
     }
     locationEngine.startActivityUpdates(config: config)
-    geofenceEngine.sync(store.geofences())
+    regionMonitor.sync(store.geofences())
   }
 
   // MARK: - Control surface
@@ -108,8 +119,8 @@ final class TrackingController: NSObject, LocationEngine.Listener {
       locationEngine.startActivityUpdates(config: config)
       startTicker()
     }
-    locationEngine.startSignificantChangeMonitoring()
-    geofenceEngine.sync(store.geofences())
+    locationDriver.startSignificantChangeMonitoring()
+    regionMonitor.sync(store.geofences())
     emit("enabledchange", ["enabled": true])
   }
 
@@ -117,8 +128,8 @@ final class TrackingController: NSObject, LocationEngine.Listener {
     Config.isEnabled = false
     apply(machine.stop())
     locationEngine.stopActivityUpdates()
-    locationEngine.stopSignificantChangeMonitoring()
-    geofenceEngine.removeAll()
+    locationDriver.stopSignificantChangeMonitoring()
+    regionMonitor.removeAll()
     stopTicker()
     persistState()
     emit("enabledchange", ["enabled": false])
@@ -154,7 +165,7 @@ final class TrackingController: NSObject, LocationEngine.Listener {
   func requestSingleFix(
     timeout: TimeInterval, persist: Bool, completion: @escaping (LocationRecord?) -> Void
   ) {
-    locationEngine.requestSingleFix(timeout: timeout) { [weak self] location in
+    locationDriver.requestSingleFix(timeout: timeout) { [weak self] location in
       guard let self, let location else { return completion(nil) }
       var record = self.record(from: MotionStateMachine.Fix(from: location), isMoving: false)
       record.isSample = !persist
@@ -278,19 +289,19 @@ final class TrackingController: NSObject, LocationEngine.Listener {
     for effect in effects {
       switch effect {
       case .startLocationUpdates(let distanceFilter):
-        locationEngine.startUpdates(config: config, distanceFilter: distanceFilter)
+        locationDriver.startUpdates(config: config, distanceFilter: distanceFilter)
 
       case .stopLocationUpdates:
-        locationEngine.stopUpdates()
+        locationDriver.stopUpdates()
 
       case .setStationaryRegion(let latitude, let longitude, let radius):
-        geofenceEngine.setStationaryRegion(
+        regionMonitor.setStationaryRegion(
           latitude: latitude, longitude: longitude, radius: radius
         )
-        locationEngine.startSignificantChangeMonitoring()
+        locationDriver.startSignificantChangeMonitoring()
 
       case .clearStationaryRegion:
-        geofenceEngine.clearStationaryRegion()
+        regionMonitor.clearStationaryRegion()
 
       case .emitMotionChange(let isMoving, let fix):
         var record = self.record(from: fix, isMoving: isMoving)
