@@ -1,0 +1,214 @@
+# Feature parity
+
+Every config option advertised by the commercial SDK this project replaces, with a verdict.
+Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing copy.
+
+| Legend | Meaning |
+|---|---|
+| ✅ | implemented in this repo |
+| 🟢 | open API available, a few lines — batch these |
+| 🟡 | open API available, real work |
+| 🔴 | deliberately **not** implementing — rationale below |
+| ⚪ | vendor-specific, not applicable |
+
+**Totals: ✅ 21 · 🟢 18 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+
+Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
+decade of device-level tuning, not an algorithm.
+
+---
+
+## Geolocation
+
+| Option | Status | Notes |
+|---|---|---|
+| `desiredAccuracy` | ✅ | Mapped to `Priority` / `kCLLocationAccuracy*` |
+| `distanceFilter` | ✅ | |
+| `stationaryRadius` | ✅ | Warn below 25m; clamped to `maximumRegionMonitoringDistance` on iOS |
+| `locationTimeout` | 🟢 | Already a parameter of `requestSingleFix`; expose as config |
+| `disableElasticity` | ✅ | `elasticityMultiplier: 0` |
+| `elasticityMultiplier` | ✅ | See `state-machine.md` for the curve |
+| `desiredOdometerAccuracy` | 🟢 | The noise floor is currently the mean of two accuracies; make it configurable |
+| `locationUpdateInterval` | 🟢 | Android; derived from `desiredAccuracy` today |
+| `fastestLocationUpdateInterval` | 🟢 | Android; currently hardcoded to `interval / 2` |
+| `deferTime` | 🟡 | Android batched delivery via FusedLocationProvider |
+| `allowIdenticalLocations` | 🟢 | Android; compare against previous fix |
+| `speedJumpFilter` | 🟢 | Android; apparent-speed check beside `inferredSpeed` |
+| `enableTimestampMeta` | 🟢 | Extra fields on the record |
+| `useSignificantChangesOnly` | 🟢 | iOS; the SLC path exists, promote it to a primary mode |
+| `pausesLocationUpdatesAutomatically` | ✅ | Defaults false — the state machine does this better |
+| `showsBackgroundLocationIndicator` | 🟢 | iOS; one CLLocationManager property |
+| `activityType` | ✅ | iOS `CLActivityType` hint |
+
+## Motion / stop detection
+
+| Option | Status | Notes |
+|---|---|---|
+| `isMoving` | 🟢 | Start directly in moving; `changePace` covers it imperatively today |
+| `stopTimeout` | ✅ | |
+| `stopDetectionDelay` | ✅ | |
+| `disableStopDetection` | ✅ | |
+| `stopOnStationary` | 🟢 | One branch in `toStationary()` |
+| `stopAfterElapsedMinutes` | 🟢 | Timer in the controller |
+| `motionTriggerDelay` | 🟢 | Debounce before `toMoving` |
+| `triggerActivities` | 🟢 | Filter in `onActivityChange` |
+| `activityRecognitionInterval` | ✅ | |
+| `minimumActivityRecognitionConfidence` | ✅ | `minimumActivityConfidence` |
+| `disableMotionActivityUpdates` | ✅ | |
+| `preventSuspend` | 🔴 | See **Anti-goals** |
+
+## Geofencing
+
+| Option | Status | Notes |
+|---|---|---|
+| `geofenceProximityRadius` | 🟡 | **Priority.** The "infinite geofencing" mechanism — see below |
+| `geofenceInitialTriggerEntry` | 🟢 | `GeofencingRequest.setInitialTrigger` / `CLCircularRegion.notifyOnEntry` |
+| `geofenceModeHighAccuracy` | 🟡 | Low-rate location updates while in geofence-only mode |
+
+### `geofenceProximityRadius` — infinite geofencing
+
+The single largest differentiator. The commercial SDK lets an app register thousands of
+geofences while the platform caps simultaneous monitoring at **20 (iOS)** and **100
+(Android)**; its default and minimum proximity radius is 1000 m.
+
+Design, already marked `TODO(paging)` in both `GeofenceEngine`s:
+
+1. every geofence lives in SQLite, unbounded
+2. monitor the N nearest to the current position (N = cap − 1, reserving the stationary slot)
+3. register one large proximity fence enclosing that set
+4. on exiting the proximity fence, recompute, re-register, emit `geofenceschange` with the
+   `on`/`off` split
+
+Fully achievable on open APIs. Should be built before any of the 🟢 batch.
+
+## HTTP and persistence
+
+| Option | Status | Notes |
+|---|---|---|
+| `url`, `method`, `headers`, `params` | ✅ | |
+| `httpRootProperty` | ✅ | |
+| `extras` | 🟢 | Per-record extras exist; config-level merge does not |
+| `autoSync`, `autoSyncThreshold` | ✅ | |
+| `batchSync`, `maxBatchSize` | ✅ | |
+| `httpTimeout` | 🟢 | Already set, not configurable |
+| `maxDaysToPersist`, `maxRecordsToPersist` | ✅ | `prune()` |
+| `persistMode` | 🟢 | Flag in `store.insert`; events still always emit |
+| `disableAutoSyncOnCellular` | 🟢 | `NetworkCapabilities` / `NWPathMonitor` |
+| `disableProviderChangeRecord` | 🟢 | We do not record provider changes yet anyway |
+| `locationsOrderDirection` | ✅ | `SQLQuery.order` |
+| `locationTemplate` | 🟡 | `{tag}` substitution before serialisation |
+| `geofenceTemplate` | 🟡 | Same engine as above |
+| `authorization` | 🟡 | JWT + auto-refresh interceptor around the HTTP layer |
+| `transistorAuthorizationToken` | ⚪ | Vendor demo server |
+
+## Application / lifecycle
+
+| Option | Status | Notes |
+|---|---|---|
+| `stopOnTerminate` | ✅ | `onTaskRemoved` |
+| `startOnBoot` | ✅ | `BootReceiver` |
+| `enableHeadless` | 🟡 | Config plumbed; dispatcher is a stub. See CLAUDE.md roadmap |
+| `foregroundService` | ⚪ | Not optional here — the service *is* the Android design |
+| `heartbeatInterval` | 🟡 | Android: AlarmManager. iOS: only as far as BGAppRefreshTask allows |
+| `schedule` | 🟡 | Android: AlarmManager/JobScheduler. iOS: best-effort only |
+| `scheduleUseAlarmManager` | 🟡 | Ships with `schedule` |
+| `reset` | ✅ | |
+| `forceReloadOnLocationChange` | 🔴 | See **Anti-goals** |
+| `forceReloadOnMotionChange` | 🔴 | ″ |
+| `forceReloadOnGeofence` | 🔴 | ″ |
+| `forceReloadOnBoot` | 🔴 | ″ |
+| `forceReloadOnHeartbeat` | 🔴 | ″ |
+| `forceReloadOnSchedule` | 🔴 | ″ |
+
+### On `schedule`
+
+Worth implementing, but document the asymmetry honestly. Android gets real scheduling —
+`AlarmManager` is precise, `JobScheduler` is not, which is what `scheduleUseAlarmManager`
+selects between. iOS has no equivalent: the commercial SDK drives its scheduler off app
+pause/resume, recorded locations including SLC, and background fetch, so it is inherently
+approximate. Do not advertise minute-accurate schedules on iOS.
+
+## Permissions and UI
+
+| Option | Status | Notes |
+|---|---|---|
+| `locationAuthorizationRequest` | ✅ | |
+| `backgroundPermissionRationale` | 🟡 | **Required for Play compliance** — see `platform-compliance.md` |
+| `locationAuthorizationAlert` | 🔴 | See **Anti-goals** |
+| `disableLocationAuthorizationAlert` | 🔴 | ″ |
+| `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Nested object; the flat aliases are deprecated upstream |
+| `notificationLargeIcon` | 🟢 | |
+
+## Debug and logging
+
+| Option | Status | Notes |
+|---|---|---|
+| `debug` | ✅ | Config only; no sound FX, and none planned |
+| `logLevel` | ✅ | |
+| `logMaxDays` | 🟡 | Ships with the logger |
+| Built-in logger (`getLog`, `uploadLog`, `destroyLog`) | 🟡 | One more SQLite table plus helpers. High debugging value |
+| `emailLog` | 🔴 | Pulls `MFMailComposeViewController`/UIKit into the tracking layer |
+
+---
+
+## Anti-goals
+
+Not oversights. Each is a deliberate decision, and the README should say so rather than
+leaving a silent gap.
+
+### `preventSuspend` (iOS)
+
+Keeps the app from being suspended by abusing a repeating heartbeat. It works against the
+platform's intent, costs battery continuously, and is exactly the pattern App Review looks
+for. A library whose stated goal is platform-correct behaviour should not ship it.
+
+### `forceReloadOn*` (Android, 6 options)
+
+Relaunches the app's UI when an event fires. Modern Android background-activity-launch
+restrictions block most of this, and behaviour on Chinese OEM ROMs is unpredictable enough
+that it cannot be documented truthfully. Headless tasks serve the real need — reacting to
+an event without UI — and do it within the rules.
+
+### `locationAuthorizationAlert` / `disableLocationAuthorizationAlert` (iOS)
+
+The SDK constructs an alert when location services are off. A tracking library should not
+build UI: it cannot match the host app's design, localisation or navigation state. Emit
+`providerchange` and let the app decide. This is a smaller API and a better one.
+
+### `emailLog`
+
+Drags a UIKit view controller into a layer that otherwise runs headless. `uploadLog` to a
+URL covers the diagnostic need without the dependency.
+
+### `transistorAuthorizationToken` and the demo server
+
+Tied to the vendor's hosted infrastructure.
+
+### `foregroundService` as a toggle
+
+On Android the foreground service is not optional in this design — it is the mechanism that
+keeps the process alive and keeps the platform's background-start restriction from applying.
+Making it switchable would ship a configuration that silently stops working.
+
+---
+
+## Method and event parity
+
+The commercial SDK exposes 51 native methods and 16 subscribable events. This repo
+implements the full event set (11 of theirs plus `locationerror`; `boot`, `terminate`,
+`schedule`, `notificationaction` are tied to features in 🟡/🔴) and the following method
+gaps:
+
+| Method | Status |
+|---|---|
+| `watchPosition` / `stopWatchPosition` | stub — returns the normal `location` stream |
+| `startSchedule` / `stopSchedule` | ships with `schedule` 🟡 |
+| `getLog` / `emailLog` / `uploadLog` / `destroyLog` | ships with the logger 🟡 |
+| `playSound` | 🔴 — debug sound effects |
+| `registerPlugin` | ⚪ — vendor license telemetry |
+| `getSensors` | 🟢 |
+| `requestSettings` / `showSettings` | partially covered by `openSettings(target)` |
+| `insertLocation` | ✅ (minimal — expand field coverage) |
+| `finishHeadlessTask` | plumbed; no-op until the dispatcher lands |
+
+Everything else in their surface is implemented or has a direct equivalent.

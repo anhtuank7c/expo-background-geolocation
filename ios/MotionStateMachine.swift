@@ -1,0 +1,279 @@
+import CoreLocation
+import Foundation
+
+/**
+ The motion state machine — iOS half. Mirrors `MotionStateMachine.kt`
+ deliberately: when the two drift, behaviour diverges between platforms and the
+ library stops being trustworthy. Change both together.
+
+ See the Kotlin file for the full rationale. The short version: continuous GPS
+ is the single largest battery cost a tracking app has, so we run it only while
+ the device is actually moving, and hold a single region monitor while it is not.
+
+ ## iOS-specific notes
+
+ - In `stationary` we both monitor a `CLCircularRegion` *and* start the
+   significant-change service. The region gives tight reaction; the
+   significant-change service is the backstop that can wake a suspended app.
+ - `allowsBackgroundLocationUpdates` is toggled with the state, not left on —
+   leaving it on with no active request still shows the blue status bar on some
+   iOS versions and alarms users.
+ - This type touches no CoreLocation APIs, so it unit-tests on its own.
+ */
+final class MotionStateMachine {
+
+  enum State: String {
+    case stopped, moving, stationary
+  }
+
+  enum Effect {
+    case startLocationUpdates(distanceFilter: Double)
+    case stopLocationUpdates
+    case setStationaryRegion(latitude: Double, longitude: Double, radius: Double)
+    case clearStationaryRegion
+    case emitMotionChange(isMoving: Bool, fix: Fix)
+    case recordLocation(fix: Fix, isMoving: Bool)
+    case log(String)
+  }
+
+  struct Fix {
+    let timestamp: Date
+    let latitude: Double
+    let longitude: Double
+    let accuracy: Double
+    let speed: Double?
+    var altitude: Double?
+    var heading: Double?
+
+    init(from location: CLLocation) {
+      timestamp = location.timestamp
+      latitude = location.coordinate.latitude
+      longitude = location.coordinate.longitude
+      accuracy = location.horizontalAccuracy
+      // CoreLocation reports -1 for "unknown", which would read as reverse
+      // motion if passed straight through.
+      speed = location.speed >= 0 ? location.speed : nil
+      altitude = location.verticalAccuracy >= 0 ? location.altitude : nil
+      heading = location.course >= 0 ? location.course : nil
+    }
+
+    init(
+      timestamp: Date, latitude: Double, longitude: Double, accuracy: Double,
+      speed: Double?, altitude: Double? = nil, heading: Double? = nil
+    ) {
+      self.timestamp = timestamp
+      self.latitude = latitude
+      self.longitude = longitude
+      self.accuracy = accuracy
+      self.speed = speed
+      self.altitude = altitude
+      self.heading = heading
+    }
+  }
+
+  private(set) var state: State = .stopped
+  private(set) var odometer: Double = 0
+
+  private var config: Config
+  private let now: () -> Date
+
+  private var lastFix: Fix?
+  private var slowSince: Date?
+  private var exitSeenAt: Date?
+  private var currentDistanceFilter: Double = 0
+
+  /// ~5 m/s ≈ 18 km/h. Below this, no elasticity is applied.
+  private static let referenceSpeed: Double = 5
+  private static let maxElasticitySteps: Double = 20
+
+  init(config: Config, now: @escaping () -> Date = Date.init) {
+    self.config = config
+    self.now = now
+  }
+
+  func update(config: Config) {
+    self.config = config
+  }
+
+  func restore(state: State, odometer: Double) {
+    self.state = state
+    self.odometer = odometer
+  }
+
+  func setOdometer(_ value: Double) {
+    odometer = value
+  }
+
+  // MARK: - Transitions
+
+  func start() -> [Effect] {
+    guard state == .stopped else { return [] }
+    state = .moving
+    slowSince = nil
+    currentDistanceFilter = effectiveDistanceFilter(speed: nil)
+    return [
+      .log("start → moving (awaiting first fix)"),
+      .startLocationUpdates(distanceFilter: currentDistanceFilter),
+    ]
+  }
+
+  func stop() -> [Effect] {
+    guard state != .stopped else { return [] }
+    state = .stopped
+    slowSince = nil
+    exitSeenAt = nil
+    return [.log("stop → stopped"), .stopLocationUpdates, .clearStationaryRegion]
+  }
+
+  func changePace(isMoving: Bool) -> [Effect] {
+    guard state != .stopped else { return [] }
+    return isMoving ? toMoving("changePace(true)") : toStationary("changePace(false)")
+  }
+
+  // MARK: - Observations
+
+  func onLocation(_ fix: Fix) -> [Effect] {
+    if config.locationAccuracyFilter > 0, fix.accuracy > config.locationAccuracyFilter {
+      return [
+        .log("discarded fix: accuracy \(fix.accuracy)m > \(config.locationAccuracyFilter)m")
+      ]
+    }
+
+    accumulateOdometer(fix)
+    lastFix = fix
+
+    guard state != .stopped else { return [] }
+
+    var effects: [Effect] = [.recordLocation(fix: fix, isMoving: state == .moving)]
+
+    if state == .stationary {
+      return effects + evaluateExit(fix)
+    }
+
+    guard !config.disableStopDetection else { return effects }
+
+    let speed = fix.speed ?? inferredSpeed(fix)
+
+    if speed < config.stopSpeedThreshold {
+      let since = slowSince ?? fix.timestamp
+      if slowSince == nil { slowSince = since }
+      if fix.timestamp.timeIntervalSince(since) >= config.stopTimeout * 60 {
+        effects += toStationary(
+          String(format: "speed %.2fm/s below threshold for %.0fs", speed,
+                 fix.timestamp.timeIntervalSince(since))
+        )
+      }
+    } else {
+      if slowSince != nil { effects.append(.log("movement resumed; stop timer reset")) }
+      slowSince = nil
+      let next = effectiveDistanceFilter(speed: speed)
+      if next != currentDistanceFilter {
+        currentDistanceFilter = next
+        effects.append(.startLocationUpdates(distanceFilter: next))
+      }
+    }
+
+    return effects
+  }
+
+  func onStationaryExit(fix: Fix?) -> [Effect] {
+    guard state == .stationary else { return [] }
+    exitSeenAt = now()
+    let tail = fix.map { evaluateExit($0) } ?? toMoving("stationary exit (no fix yet)")
+    return [.log("stationary region exit")] + tail
+  }
+
+  func onActivityChange(type: String, confidence: Int) -> [Effect] {
+    guard !config.disableMotionActivityUpdates,
+          confidence >= config.minimumActivityConfidence,
+          state == .stationary,
+          type != "still", type != "unknown"
+    else { return [] }
+    return toMoving("activity=\(type) confidence=\(confidence)")
+  }
+
+  func onTick() -> [Effect] {
+    guard state == .moving, !config.disableStopDetection, let since = slowSince else { return [] }
+    guard now().timeIntervalSince(since) >= config.stopTimeout * 60 else { return [] }
+    return toStationary("stop timer elapsed with no further movement")
+  }
+
+  // MARK: - Internals
+
+  private func evaluateExit(_ fix: Fix) -> [Effect] {
+    if config.stopDetectionDelay > 0 {
+      let seenAt = exitSeenAt ?? now()
+      if exitSeenAt == nil { exitSeenAt = seenAt }
+      if now().timeIntervalSince(seenAt) < config.stopDetectionDelay * 60 {
+        return [.log("exit held for stopDetectionDelay")]
+      }
+    }
+    return toMoving("confirmed exit")
+  }
+
+  private func toMoving(_ reason: String) -> [Effect] {
+    guard state != .moving else { return [] }
+    state = .moving
+    slowSince = nil
+    exitSeenAt = nil
+    currentDistanceFilter = effectiveDistanceFilter(speed: lastFix?.speed)
+    var effects: [Effect] = [
+      .log("→ moving (\(reason))"),
+      .clearStationaryRegion,
+      .startLocationUpdates(distanceFilter: currentDistanceFilter),
+    ]
+    if let fix = lastFix {
+      effects.append(.emitMotionChange(isMoving: true, fix: fix))
+    }
+    return effects
+  }
+
+  private func toStationary(_ reason: String) -> [Effect] {
+    guard state != .stationary else { return [] }
+    guard let anchor = lastFix else {
+      return [.log("cannot go stationary without a fix; staying moving")]
+    }
+    state = .stationary
+    slowSince = nil
+    exitSeenAt = nil
+    return [
+      .log("→ stationary (\(reason))"),
+      .stopLocationUpdates,
+      .setStationaryRegion(
+        latitude: anchor.latitude,
+        longitude: anchor.longitude,
+        radius: config.stationaryRadius
+      ),
+      .emitMotionChange(isMoving: false, fix: anchor),
+    ]
+  }
+
+  /// See the Kotlin twin for the reasoning behind this curve.
+  func effectiveDistanceFilter(speed: Double?) -> Double {
+    let base = config.distanceFilter
+    let multiplier = config.elasticityMultiplier
+    guard base > 0, multiplier > 0, let speed, speed > Self.referenceSpeed else { return base }
+    let steps = max(1, ((speed / Self.referenceSpeed) * multiplier).rounded())
+    return min(base * steps, base * Self.maxElasticitySteps)
+  }
+
+  private func inferredSpeed(_ fix: Fix) -> Double {
+    guard let previous = lastFix else { return 0 }
+    let elapsed = fix.timestamp.timeIntervalSince(previous.timestamp)
+    guard elapsed > 0 else { return 0 }
+    return distance(from: previous, to: fix) / elapsed
+  }
+
+  private func accumulateOdometer(_ fix: Fix) {
+    guard let previous = lastFix else { return }
+    let metres = distance(from: previous, to: fix)
+    // Jitter rejection: without this, a phone on a desk accrues kilometres.
+    let noiseFloor = (previous.accuracy + fix.accuracy) / 2
+    if metres > noiseFloor { odometer += metres }
+  }
+
+  private func distance(from a: Fix, to b: Fix) -> Double {
+    CLLocation(latitude: a.latitude, longitude: a.longitude)
+      .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
+  }
+}

@@ -1,0 +1,33 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'expo.modules.backgroundgeolocation'
+version = '0.1.0'
+
+// Let the host app override these in android/build.gradle `ext { ... }`, the
+// same convention every Play-Services-using RN library follows. Mismatched
+// play-services versions across libraries are the single most common build
+// failure in this category.
+def safeExtGet(prop, fallback) {
+    rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+}
+
+android {
+    namespace 'expo.modules.backgroundgeolocation'
+    defaultConfig {
+        // Geofencing + activity transitions need 21+; we target modern only.
+        minSdkVersion safeExtGet('minSdkVersion', 24)
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+    buildFeatures {
+        buildConfig true
+    }
+}
+
+dependencies {
+    implementation "com.google.android.gms:play-services-location:${safeExtGet('playServicesLocationVersion', '21.3.0')}"
+    implementation "androidx.work:work-runtime-ktx:2.9.1"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"
+    implementation "androidx.core:core-ktx:1.13.1"
+}

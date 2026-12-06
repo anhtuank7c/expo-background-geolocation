@@ -1,0 +1,170 @@
+import Foundation
+
+/**
+ Tracking configuration.
+
+ Persisted to UserDefaults as JSON. As on Android, the reason is process
+ lifetime: iOS can relaunch the app directly into the background for a region
+ event with no UI and no JS, and the tracking layer has to recover its settings
+ without JavaScript's participation.
+ */
+struct Config: Codable {
+  // Geolocation
+  var desiredAccuracy: Int = -1
+  var distanceFilter: Double = 10
+  var elasticityMultiplier: Double = 1
+  var locationAccuracyFilter: Double = 100
+  var heartbeatInterval: Double = 0
+
+  // Motion / stop detection
+  var stationaryRadius: Double = 150
+  var stopTimeout: Double = 5
+  var stopDetectionDelay: Double = 0
+  var stopSpeedThreshold: Double = 0.8
+  var disableStopDetection: Bool = false
+  var disableMotionActivityUpdates: Bool = false
+  var minimumActivityConfidence: Int = 50
+
+  // Persistence
+  var maxDaysToPersist: Int = 3
+  var maxRecordsToPersist: Int = -1
+
+  // HTTP
+  var url: String?
+  var method: String = "POST"
+  var headers: [String: String] = [:]
+  var params: [String: AnyCodable] = [:]
+  var autoSync: Bool = true
+  var autoSyncThreshold: Int = 0
+  var batchSync: Bool = false
+  var maxBatchSize: Int = 100
+  var httpRootProperty: String = "location"
+  var httpDropStatuses: [Int] = [401, 403, 404, 410, 422]
+
+  // Lifecycle
+  var stopOnTerminate: Bool = true
+  var startOnBoot: Bool = false
+  var enableHeadless: Bool = false
+
+  // iOS
+  var activityType: String = "other"
+  var pausesLocationUpdatesAutomatically: Bool = false
+  var locationAuthorizationRequest: String = "Always"
+
+  // Debug
+  var debug: Bool = false
+  var logLevel: Int = 2
+
+  /// Effective update interval hint. iOS has no interval knob on
+  /// `startUpdatingLocation` — it is distance-driven — so this only feeds the
+  /// state machine's tick.
+  var locationIntervalMs: Int {
+    switch desiredAccuracy {
+    case ..<(-1): return 1000
+    case -1: return 5000
+    case 0...10: return 10000
+    case 11...100: return 30000
+    default: return 60000
+    }
+  }
+}
+
+// MARK: - Persistence
+
+extension Config {
+  private static let configKey = "expo.backgroundgeolocation.config"
+  private static let enabledKey = "expo.backgroundgeolocation.enabled"
+  private static let trackingModeKey = "expo.backgroundgeolocation.trackingMode"
+  private static let motionStateKey = "expo.backgroundgeolocation.motionState"
+  private static let odometerKey = "expo.backgroundgeolocation.odometer"
+
+  static func load() -> Config {
+    guard let data = UserDefaults.standard.data(forKey: configKey),
+          let config = try? JSONDecoder().decode(Config.self, from: data)
+    else { return Config() }
+    return config
+  }
+
+  func save() {
+    guard let data = try? JSONEncoder().encode(self) else { return }
+    UserDefaults.standard.set(data, forKey: Config.configKey)
+  }
+
+  static func clear() {
+    UserDefaults.standard.removeObject(forKey: configKey)
+  }
+
+  static var isEnabled: Bool {
+    get { UserDefaults.standard.bool(forKey: enabledKey) }
+    set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
+  }
+
+  static var trackingMode: Int {
+    get { UserDefaults.standard.object(forKey: trackingModeKey) as? Int ?? 1 }
+    set { UserDefaults.standard.set(newValue, forKey: trackingModeKey) }
+  }
+
+  static var motionState: String {
+    get { UserDefaults.standard.string(forKey: motionStateKey) ?? "stopped" }
+    set { UserDefaults.standard.set(newValue, forKey: motionStateKey) }
+  }
+
+  static var odometer: Double {
+    get { UserDefaults.standard.double(forKey: odometerKey) }
+    set { UserDefaults.standard.set(newValue, forKey: odometerKey) }
+  }
+
+  /// Shallow-merges a partial config from JS. Unknown keys are ignored rather
+  /// than rejected, so a newer JS layer against an older native one degrades
+  /// instead of throwing.
+  func merged(with patch: [String: Any]) -> Config {
+    guard var dict = dictionaryRepresentation else { return self }
+    for (key, value) in patch {
+      if key == "notification" { continue }  // Android-only
+      dict[key] = value
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: dict),
+          let merged = try? JSONDecoder().decode(Config.self, from: data)
+    else { return self }
+    return merged
+  }
+
+  var dictionaryRepresentation: [String: Any]? {
+    guard let data = try? JSONEncoder().encode(self),
+          let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else { return nil }
+    return dict
+  }
+}
+
+/// Minimal `Any` box so `params` can round-trip through Codable.
+struct AnyCodable: Codable {
+  let value: Any
+
+  init(_ value: Any) { self.value = value }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.singleValueContainer()
+    if let v = try? container.decode(Bool.self) { value = v }
+    else if let v = try? container.decode(Int.self) { value = v }
+    else if let v = try? container.decode(Double.self) { value = v }
+    else if let v = try? container.decode(String.self) { value = v }
+    else if let v = try? container.decode([AnyCodable].self) { value = v.map(\.value) }
+    else if let v = try? container.decode([String: AnyCodable].self) {
+      value = v.mapValues(\.value)
+    } else { value = NSNull() }
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    switch value {
+    case let v as Bool: try container.encode(v)
+    case let v as Int: try container.encode(v)
+    case let v as Double: try container.encode(v)
+    case let v as String: try container.encode(v)
+    case let v as [Any]: try container.encode(v.map(AnyCodable.init))
+    case let v as [String: Any]: try container.encode(v.mapValues(AnyCodable.init))
+    default: try container.encodeNil()
+    }
+  }
+}

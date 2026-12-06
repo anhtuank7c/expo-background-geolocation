@@ -1,0 +1,10 @@
+{
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["expo.modules.backgroundgeolocation.BackgroundGeolocationModule"]
+  },
+  "ios": {
+    "modules": ["BackgroundGeolocationModule"],
+    "appDelegateSubscribers": ["BackgroundGeolocationAppDelegate"]
+  }
+}

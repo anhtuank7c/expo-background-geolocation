@@ -1,0 +1,376 @@
+import { AppRegistry, Platform } from 'react-native';
+
+import Native from './BackgroundGeolocationModule';
+import type {
+  Config,
+  CurrentPositionRequest,
+  Geofence,
+  Location,
+  ProviderState,
+  SQLQuery,
+  State,
+  Subscription,
+  WatchPositionRequest,
+  ActivityChangeEvent,
+  AuthorizationStatus,
+  ConnectivityChangeEvent,
+  EnabledChangeEvent,
+  GeofenceEvent,
+  GeofencesChangeEvent,
+  HttpEvent,
+  LocationErrorEvent,
+  MotionChangeEvent,
+  Permission,
+  PowerSaveChangeEvent,
+  ProviderChangeEvent,
+} from './types';
+
+export * from './types';
+
+const HEADLESS_TASK_NAME = 'ExpoBackgroundGeolocation';
+
+/** Shape delivered to a headless task. `name` is the originating event. */
+export interface HeadlessEvent<T = unknown> {
+  name: string;
+  params: T;
+  /** @internal — used to signal completion back to the native layer. */
+  _taskId?: number;
+}
+
+export type HeadlessTask = (event: HeadlessEvent) => Promise<void>;
+
+/**
+ * expo-background-geolocation
+ *
+ * Battery-conscious background location tracking. The native layer runs a
+ * two-state motion machine (moving / stationary): while stationary it holds a
+ * geofence around the last fix and keeps the location hardware off entirely.
+ *
+ * Call `ready()` once at app start before anything else.
+ */
+export class BackgroundGeolocation {
+  // -------------------------------------------------------------------------
+  // Lifecycle
+  // -------------------------------------------------------------------------
+
+  /**
+   * Apply configuration and restore persisted state. Idempotent: safe to call
+   * on every app launch, including a launch triggered by a background event.
+   *
+   * Config persists natively, so a cold start after process death resumes with
+   * the previous settings. Pass `reset: true` to discard them.
+   */
+  static ready(config: Config = {}): Promise<State> {
+    return Native.ready(normalizeConfig(config));
+  }
+
+  /** Merge a partial config into the running state. */
+  static setConfig(config: Config): Promise<State> {
+    return Native.setConfig(normalizeConfig(config));
+  }
+
+  /** Discard persisted config, then apply `config` over the defaults. */
+  static reset(config?: Config): Promise<State> {
+    return Native.reset(config ? normalizeConfig(config) : {});
+  }
+
+  static getState(): Promise<State> {
+    return Native.getState();
+  }
+
+  /**
+   * Begin tracking.
+   *
+   * Android: this starts a foreground service. The platform forbids *creating*
+   * a location foreground service from the background unless
+   * ACCESS_BACKGROUND_LOCATION is granted, so call this while your app is
+   * visible, or request background permission first.
+   */
+  static start(): Promise<State> {
+    return Native.start();
+  }
+
+  static stop(): Promise<State> {
+    return Native.stop();
+  }
+
+  /**
+   * Monitor geofences only — no continuous location updates and no foreground
+   * service on Android. Dramatically cheaper than full tracking.
+   */
+  static startGeofences(): Promise<State> {
+    return Native.startGeofences();
+  }
+
+  // -------------------------------------------------------------------------
+  // Motion state
+  // -------------------------------------------------------------------------
+
+  /**
+   * Force the state machine into moving (`true`) or stationary (`false`),
+   * bypassing stop detection for this transition.
+   */
+  static changePace(isMoving: boolean): Promise<State> {
+    return Native.changePace(isMoving);
+  }
+
+  // -------------------------------------------------------------------------
+  // Geolocation
+  // -------------------------------------------------------------------------
+
+  static getCurrentPosition(options: CurrentPositionRequest = {}): Promise<Location> {
+    return Native.getCurrentPosition(options);
+  }
+
+  /**
+   * Continuous high-frequency updates, independent of the state machine.
+   * Intended for short foreground bursts — it defeats all battery heuristics.
+   * Remember to remove the returned subscription.
+   */
+  static async watchPosition(
+    callback: (location: Location) => void,
+    options: WatchPositionRequest = {}
+  ): Promise<Subscription> {
+    const sub = Native.addListener('location', callback);
+    try {
+      const watchId = await Native.watchPosition(options);
+      return {
+        remove: () => {
+          sub.remove();
+          void Native.stopWatchPosition(watchId);
+        },
+      };
+    } catch (error) {
+      sub.remove();
+      throw error;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Odometer
+  // -------------------------------------------------------------------------
+
+  static getOdometer(): Promise<number> {
+    return Native.getOdometer();
+  }
+
+  static setOdometer(value: number): Promise<number> {
+    return Native.setOdometer(value);
+  }
+
+  static resetOdometer(): Promise<number> {
+    return Native.setOdometer(0);
+  }
+
+  // -------------------------------------------------------------------------
+  // Geofencing
+  // -------------------------------------------------------------------------
+
+  static addGeofence(geofence: Geofence): Promise<boolean> {
+    warnOnSmallRadius([geofence]);
+    return Native.addGeofence(geofence);
+  }
+
+  static addGeofences(geofences: Geofence[]): Promise<boolean> {
+    warnOnSmallRadius(geofences);
+    return Native.addGeofences(geofences);
+  }
+
+  static removeGeofence(identifier: string): Promise<boolean> {
+    return Native.removeGeofence(identifier);
+  }
+
+  static removeGeofences(identifiers: string[] = []): Promise<boolean> {
+    return Native.removeGeofences(identifiers);
+  }
+
+  static getGeofences(): Promise<Geofence[]> {
+    return Native.getGeofences();
+  }
+
+  static getGeofence(identifier: string): Promise<Geofence | null> {
+    return Native.getGeofence(identifier);
+  }
+
+  static geofenceExists(identifier: string): Promise<boolean> {
+    return Native.geofenceExists(identifier);
+  }
+
+  // -------------------------------------------------------------------------
+  // Persistence
+  // -------------------------------------------------------------------------
+
+  static getLocations(query: SQLQuery = {}): Promise<Location[]> {
+    return Native.getLocations(query);
+  }
+
+  static getCount(): Promise<number> {
+    return Native.getCount();
+  }
+
+  static insertLocation(location: Partial<Location>): Promise<string> {
+    return Native.insertLocation(location);
+  }
+
+  static destroyLocation(uuid: string): Promise<boolean> {
+    return Native.destroyLocation(uuid);
+  }
+
+  static destroyLocations(): Promise<boolean> {
+    return Native.destroyLocations();
+  }
+
+  /** Flush the queue to `config.url`. Resolves with the records uploaded. */
+  static sync(): Promise<Location[]> {
+    return Native.sync();
+  }
+
+  // -------------------------------------------------------------------------
+  // Permissions & device state
+  // -------------------------------------------------------------------------
+
+  /**
+   * Request location permission.
+   *
+   * On Android 10+ background location must be requested in a second, separate
+   * prompt after foreground permission is granted; the native layer sequences
+   * this for you and resolves once both have been answered.
+   */
+  static requestPermission(permission: Permission | null = null): Promise<AuthorizationStatus> {
+    return Native.requestPermission(permission);
+  }
+
+  /** iOS 14+: ask for temporary full accuracy using an Info.plist purpose key. */
+  static requestTemporaryFullAccuracy(purpose: string): Promise<number> {
+    return Native.requestTemporaryFullAccuracy(purpose);
+  }
+
+  static getProviderState(): Promise<ProviderState> {
+    return Native.getProviderState();
+  }
+
+  static isPowerSaveMode(): Promise<boolean> {
+    return Native.isPowerSaveMode();
+  }
+
+  /** Android only. Resolves `true` on iOS. */
+  static isIgnoringBatteryOptimizations(): Promise<boolean> {
+    return Native.isIgnoringBatteryOptimizations();
+  }
+
+  static openSettings(
+    target: 'application' | 'location' | 'batteryOptimization' = 'application'
+  ): Promise<boolean> {
+    return Native.openSettings(target);
+  }
+
+  // -------------------------------------------------------------------------
+  // Events
+  // -------------------------------------------------------------------------
+
+  static onLocation(
+    success: (location: Location) => void,
+    failure?: (error: LocationErrorEvent) => void
+  ): Subscription {
+    const subs = [Native.addListener('location', success)];
+    if (failure) subs.push(Native.addListener('locationerror', failure));
+    return { remove: () => subs.forEach((s) => s.remove()) };
+  }
+
+  static onMotionChange(cb: (e: MotionChangeEvent) => void): Subscription {
+    return Native.addListener('motionchange', cb);
+  }
+
+  static onActivityChange(cb: (e: ActivityChangeEvent) => void): Subscription {
+    return Native.addListener('activitychange', cb);
+  }
+
+  static onProviderChange(cb: (e: ProviderChangeEvent) => void): Subscription {
+    return Native.addListener('providerchange', cb);
+  }
+
+  static onGeofence(cb: (e: GeofenceEvent) => void): Subscription {
+    return Native.addListener('geofence', cb);
+  }
+
+  static onGeofencesChange(cb: (e: GeofencesChangeEvent) => void): Subscription {
+    return Native.addListener('geofenceschange', cb);
+  }
+
+  static onHttp(cb: (e: HttpEvent) => void): Subscription {
+    return Native.addListener('http', cb);
+  }
+
+  static onConnectivityChange(cb: (e: ConnectivityChangeEvent) => void): Subscription {
+    return Native.addListener('connectivitychange', cb);
+  }
+
+  static onPowerSaveChange(cb: (e: PowerSaveChangeEvent) => void): Subscription {
+    return Native.addListener('powersavechange', cb);
+  }
+
+  static onEnabledChange(cb: (e: EnabledChangeEvent) => void): Subscription {
+    return Native.addListener('enabledchange', cb);
+  }
+
+  // -------------------------------------------------------------------------
+  // Headless (Android)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Register a task that receives events while no UI is running (Android only).
+   * Must be called at module scope — not inside a component — because the JS
+   * bundle is loaded fresh in the headless context.
+   */
+  static registerHeadlessTask(task: HeadlessTask): void {
+    if (Platform.OS !== 'android') return;
+    AppRegistry.registerHeadlessTask(HEADLESS_TASK_NAME, () => async (event: HeadlessEvent) => {
+      const taskId = event._taskId;
+      try {
+        await task(event);
+      } finally {
+        if (typeof taskId === 'number') {
+          await Native.finishHeadlessTask(taskId);
+        }
+      }
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * The native layers want plain, fully-resolved values. Centralising the
+ * massaging here keeps both platforms from having to guess.
+ */
+function normalizeConfig(config: Config): Config {
+  const out: Config = { ...config };
+  if (out.distanceFilter != null && out.distanceFilter < 0) {
+    throw new Error('[BackgroundGeolocation] distanceFilter must be >= 0');
+  }
+  if (out.stationaryRadius != null && out.stationaryRadius < 25) {
+    console.warn(
+      '[BackgroundGeolocation] stationaryRadius below 25m is not honoured by ' +
+        'either platform and will produce false exits from GPS jitter.'
+    );
+  }
+  if (out.url && !/^https?:\/\//.test(out.url)) {
+    throw new Error('[BackgroundGeolocation] config.url must be an absolute http(s) URL');
+  }
+  return out;
+}
+
+function warnOnSmallRadius(geofences: Geofence[]): void {
+  for (const g of geofences) {
+    if (g.radius < 100) {
+      console.warn(
+        `[BackgroundGeolocation] geofence "${g.identifier}" has radius ${g.radius}m. ` +
+          'Both platforms degrade badly below 100m; 150m+ is recommended.'
+      );
+    }
+  }
+}
+
+export default BackgroundGeolocation;

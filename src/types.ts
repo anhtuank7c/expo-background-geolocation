@@ -1,0 +1,427 @@
+/**
+ * Public type surface for expo-background-geolocation.
+ *
+ * Design note: these are deliberately *not* copied from any third-party package.
+ * Naming follows the de-facto conventions of this library category so that
+ * migration is readable, but the shapes are our own.
+ */
+
+// ---------------------------------------------------------------------------
+// Enums (const objects + union types: usable as values at runtime, unlike
+// TypeScript `enum`, which does not survive Babel's isolatedModules cleanly)
+// ---------------------------------------------------------------------------
+
+export const DesiredAccuracy = {
+  /** Highest available. GPS + network. Heaviest battery cost. */
+  Navigation: -2,
+  High: -1,
+  Medium: 10,
+  Low: 100,
+  VeryLow: 1000,
+} as const;
+export type DesiredAccuracy = (typeof DesiredAccuracy)[keyof typeof DesiredAccuracy];
+
+export const LogLevel = {
+  Off: 0,
+  Error: 1,
+  Warning: 2,
+  Info: 3,
+  Debug: 4,
+  Verbose: 5,
+} as const;
+export type LogLevel = (typeof LogLevel)[keyof typeof LogLevel];
+
+export const AuthorizationStatus = {
+  NotDetermined: 0,
+  Restricted: 1,
+  Denied: 2,
+  /** iOS: Always. Android: ACCESS_BACKGROUND_LOCATION granted. */
+  Always: 3,
+  /** iOS: WhenInUse. Android: foreground location only. */
+  WhenInUse: 4,
+} as const;
+export type AuthorizationStatus =
+  (typeof AuthorizationStatus)[keyof typeof AuthorizationStatus];
+
+export const AccuracyAuthorization = {
+  Full: 0,
+  Reduced: 1,
+} as const;
+export type AccuracyAuthorization =
+  (typeof AccuracyAuthorization)[keyof typeof AccuracyAuthorization];
+
+/** What the device is doing, as reported by platform activity recognition. */
+export const ActivityType = {
+  Still: 'still',
+  Walking: 'walking',
+  Running: 'running',
+  OnBicycle: 'on_bicycle',
+  InVehicle: 'in_vehicle',
+  OnFoot: 'on_foot',
+  Unknown: 'unknown',
+} as const;
+export type ActivityType = (typeof ActivityType)[keyof typeof ActivityType];
+
+/** iOS CLActivityType hint — lets CoreLocation tune its own heuristics. */
+export const MotionActivityType = {
+  Other: 'other',
+  AutomotiveNavigation: 'automotiveNavigation',
+  Fitness: 'fitness',
+  OtherNavigation: 'otherNavigation',
+  Airborne: 'airborne',
+} as const;
+export type MotionActivityType =
+  (typeof MotionActivityType)[keyof typeof MotionActivityType];
+
+export const TrackingMode = {
+  /** Full location tracking with the motion state machine. */
+  Location: 1,
+  /** Geofences only. No continuous location updates. Much cheaper. */
+  Geofence: 0,
+} as const;
+export type TrackingMode = (typeof TrackingMode)[keyof typeof TrackingMode];
+
+export const GeofenceAction = {
+  Enter: 'ENTER',
+  Exit: 'EXIT',
+  Dwell: 'DWELL',
+} as const;
+export type GeofenceAction = (typeof GeofenceAction)[keyof typeof GeofenceAction];
+
+export const HttpMethod = {
+  Post: 'POST',
+  Put: 'PUT',
+  Patch: 'PATCH',
+} as const;
+export type HttpMethod = (typeof HttpMethod)[keyof typeof HttpMethod];
+
+export const Permission = {
+  /** Request foreground + background location together (platform-appropriate). */
+  Location: 'location',
+  /** Activity recognition / motion only. */
+  Motion: 'motion',
+} as const;
+export type Permission = (typeof Permission)[keyof typeof Permission];
+
+/** The motion state machine's current state. See docs/state-machine.md. */
+export const MotionState = {
+  /** Tracking is off. */
+  Stopped: 'stopped',
+  /** Continuous location updates are active. */
+  Moving: 'moving',
+  /** Location updates are off; waiting on a stationary-geofence exit. */
+  Stationary: 'stationary',
+} as const;
+export type MotionState = (typeof MotionState)[keyof typeof MotionState];
+
+export const LocationError = {
+  Unknown: 0,
+  PermissionDenied: 1,
+  LocationUnavailable: 2,
+  Timeout: 3,
+  LocationServicesDisabled: 4,
+} as const;
+export type LocationError = (typeof LocationError)[keyof typeof LocationError];
+
+// ---------------------------------------------------------------------------
+// Data shapes
+// ---------------------------------------------------------------------------
+
+export interface Coords {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+  /** metres above the WGS-84 ellipsoid. */
+  altitude?: number;
+  altitudeAccuracy?: number;
+  /** metres/second. -1 when unavailable. */
+  speed?: number;
+  speedAccuracy?: number;
+  /** degrees from true north. -1 when unavailable. */
+  heading?: number;
+  headingAccuracy?: number;
+}
+
+export interface MotionActivity {
+  type: ActivityType;
+  /** 0-100. Android reports a real confidence; iOS is bucketed to 100/50/0. */
+  confidence: number;
+}
+
+export interface BatteryState {
+  isCharging: boolean;
+  /** 0.0 - 1.0, or -1 when unavailable. */
+  level: number;
+}
+
+export interface Location {
+  /** Stable client-side id. Also the primary key in the persistence queue. */
+  uuid: string;
+  /** ISO-8601, UTC. */
+  timestamp: string;
+  /** Device clock skew is real; this is the elapsed-realtime age in ms. */
+  age?: number;
+  coords: Coords;
+  activity: MotionActivity;
+  battery: BatteryState;
+  /** Metres travelled since the odometer was last reset. */
+  odometer: number;
+  /** True for the single fix that accompanies a motionchange transition. */
+  isMoving: boolean;
+  /** Present only on locations produced by a geofence transition. */
+  geofence?: {
+    identifier: string;
+    action: GeofenceAction;
+    extras?: Record<string, unknown>;
+  };
+  /** True when this fix came from getCurrentPosition rather than the tracker. */
+  sample?: boolean;
+  extras?: Record<string, unknown>;
+}
+
+export interface Geofence {
+  identifier: string;
+  latitude: number;
+  longitude: number;
+  /** metres. Platforms behave poorly below ~100m; we warn under that. */
+  radius: number;
+  notifyOnEntry?: boolean;
+  notifyOnExit?: boolean;
+  notifyOnDwell?: boolean;
+  /** milliseconds. Only meaningful with notifyOnDwell. */
+  loiteringDelay?: number;
+  extras?: Record<string, unknown>;
+}
+
+export interface ProviderState {
+  enabled: boolean;
+  gps: boolean;
+  network: boolean;
+  status: AuthorizationStatus;
+  accuracyAuthorization: AccuracyAuthorization;
+}
+
+export interface State extends Config {
+  /** True once ready() has resolved. */
+  enabled: boolean;
+  trackingMode: TrackingMode;
+  motionState: MotionState;
+  odometer: number;
+  /** Count of unsynced records in the persistence queue. */
+  pendingCount: number;
+}
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
+export interface MotionChangeEvent {
+  isMoving: boolean;
+  location: Location;
+}
+
+export interface ActivityChangeEvent extends MotionActivity {}
+
+export interface GeofenceEvent {
+  identifier: string;
+  action: GeofenceAction;
+  location: Location;
+  extras?: Record<string, unknown>;
+}
+
+export interface GeofencesChangeEvent {
+  /** Geofences now being monitored by the OS. */
+  on: Geofence[];
+  /** Identifiers removed from OS monitoring (e.g. outside the active radius). */
+  off: string[];
+}
+
+export interface HttpEvent {
+  success: boolean;
+  status: number;
+  responseText: string;
+}
+
+export interface ProviderChangeEvent extends ProviderState {}
+
+export interface ConnectivityChangeEvent {
+  connected: boolean;
+}
+
+export interface PowerSaveChangeEvent {
+  isPowerSaveMode: boolean;
+}
+
+export interface EnabledChangeEvent {
+  enabled: boolean;
+}
+
+export interface LocationErrorEvent {
+  code: LocationError;
+  message: string;
+}
+
+/** Payload map consumed by the native event emitter. Keys are the event names. */
+export type BackgroundGeolocationEvents = {
+  location: (location: Location) => void;
+  locationerror: (event: LocationErrorEvent) => void;
+  motionchange: (event: MotionChangeEvent) => void;
+  activitychange: (event: ActivityChangeEvent) => void;
+  providerchange: (event: ProviderChangeEvent) => void;
+  geofence: (event: GeofenceEvent) => void;
+  geofenceschange: (event: GeofencesChangeEvent) => void;
+  http: (event: HttpEvent) => void;
+  connectivitychange: (event: ConnectivityChangeEvent) => void;
+  powersavechange: (event: PowerSaveChangeEvent) => void;
+  enabledchange: (event: EnabledChangeEvent) => void;
+};
+
+export type EventName = keyof BackgroundGeolocationEvents;
+
+// ---------------------------------------------------------------------------
+// Config
+// ---------------------------------------------------------------------------
+
+export interface NotificationConfig {
+  title?: string;
+  text?: string;
+  /** #RRGGBB */
+  color?: string;
+  /** Drawable name, e.g. "ic_stat_tracking". Must exist in the app's res. */
+  smallIcon?: string;
+  largeIcon?: string;
+  channelName?: string;
+  channelId?: string;
+  /** -2 (min) .. 2 (max), mapping to NotificationCompat priorities. */
+  priority?: -2 | -1 | 0 | 1 | 2;
+  /** Hide the "stop tracking" action from the notification. */
+  hideStopAction?: boolean;
+}
+
+export interface Config {
+  // --- Geolocation -------------------------------------------------------
+  desiredAccuracy?: DesiredAccuracy;
+  /**
+   * Minimum metres between reported locations while moving.
+   * The effective filter is scaled by speed when elasticityMultiplier > 0.
+   */
+  distanceFilter?: number;
+  /**
+   * Scales distanceFilter with speed so sampling is proportional to movement
+   * rather than to time. 0 disables. 1 is a sane default. See
+   * MotionStateMachine.elasticDistanceFilter for the exact curve.
+   */
+  elasticityMultiplier?: number;
+  /** Hard ceiling on reported accuracy; worse fixes are discarded. metres. */
+  locationAccuracyFilter?: number;
+  /** Fall back to a timed interval when distance-based updates go quiet. ms. */
+  heartbeatInterval?: number;
+
+  // --- Motion / stop detection -------------------------------------------
+  /**
+   * Radius of the stationary geofence, in metres. Smaller reacts faster but
+   * false-triggers on GPS jitter. Below 100m is unreliable on both platforms.
+   */
+  stationaryRadius?: number;
+  /** Minutes of sub-threshold speed before transitioning to stationary. */
+  stopTimeout?: number;
+  /** Minutes to wait after a stationary-exit before trusting it. 0 = instant. */
+  stopDetectionDelay?: number;
+  /** m/s below which the device is considered not moving. */
+  stopSpeedThreshold?: number;
+  /** Skip the state machine entirely: track continuously. Costs battery. */
+  disableStopDetection?: boolean;
+  /** Turn off activity recognition; rely on the stationary geofence alone. */
+  disableMotionActivityUpdates?: boolean;
+  /** 0-100. Activity transitions below this are ignored. */
+  minimumActivityConfidence?: number;
+
+  // --- Persistence --------------------------------------------------------
+  /** Keep records this many days. 0 = forever (bounded by maxRecordsToPersist). */
+  maxDaysToPersist?: number;
+  /** Hard cap on queue size. Oldest records are evicted first. -1 = unlimited. */
+  maxRecordsToPersist?: number;
+
+  // --- HTTP ---------------------------------------------------------------
+  url?: string;
+  method?: HttpMethod;
+  headers?: Record<string, string>;
+  /** Merged into the request body alongside the location payload. */
+  params?: Record<string, unknown>;
+  /** Upload each location as it is recorded. */
+  autoSync?: boolean;
+  /** Buffer this many records before uploading. 1 = upload immediately. */
+  autoSyncThreshold?: number;
+  /** Send an array of locations in one request instead of one per request. */
+  batchSync?: boolean;
+  maxBatchSize?: number;
+  /** Root key for the location payload. Defaults to "location". */
+  httpRootProperty?: string;
+  /** HTTP status codes treated as permanent failures (record is dropped). */
+  httpDropStatuses?: number[];
+
+  // --- Application / lifecycle -------------------------------------------
+  /** Stop tracking when the app is terminated. */
+  stopOnTerminate?: boolean;
+  /** Resume tracking after device reboot. Android only. */
+  startOnBoot?: boolean;
+  /** Dispatch events to a headless JS task while the app is backgrounded. */
+  enableHeadless?: boolean;
+
+  // --- Android ------------------------------------------------------------
+  notification?: NotificationConfig;
+  /** Android 10+ activity-recognition interval, ms. */
+  activityRecognitionInterval?: number;
+
+  // --- iOS ----------------------------------------------------------------
+  /** Hint to CoreLocation about the kind of movement to expect. */
+  activityType?: MotionActivityType;
+  /**
+   * Let CoreLocation pause updates on its own. We default to false because the
+   * state machine does this better and iOS gives no resume signal.
+   */
+  pausesLocationUpdatesAutomatically?: boolean;
+  /** Purpose key from Info.plist for a temporary full-accuracy request. */
+  locationAuthorizationRequest?: 'Always' | 'WhenInUse' | 'Any';
+
+  // --- Debug --------------------------------------------------------------
+  /** Audible/visual cues on state transitions. Never ship this enabled. */
+  debug?: boolean;
+  logLevel?: LogLevel;
+  /** Discard persisted config and apply this one verbatim. */
+  reset?: boolean;
+}
+
+export interface CurrentPositionRequest {
+  /** Stop waiting after this many milliseconds. */
+  timeout?: number;
+  /** Accept a cached fix younger than this, in ms. */
+  maximumAge?: number;
+  /** Desired accuracy in metres; resolves early once met. */
+  desiredAccuracy?: number;
+  /** Number of fixes to average before resolving. */
+  samples?: number;
+  /** Write the resulting fix to the persistence queue. */
+  persist?: boolean;
+  extras?: Record<string, unknown>;
+}
+
+export interface WatchPositionRequest {
+  /** ms between fixes. */
+  interval?: number;
+  desiredAccuracy?: number;
+  persist?: boolean;
+  extras?: Record<string, unknown>;
+}
+
+export interface SQLQuery {
+  /** Records newer than this (ms epoch or ISO string). */
+  start?: number | string;
+  end?: number | string;
+  limit?: number;
+  order?: 'ASC' | 'DESC';
+}
+
+export interface Subscription {
+  remove(): void;
+}

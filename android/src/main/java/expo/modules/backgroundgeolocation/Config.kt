@@ -1,0 +1,230 @@
+package expo.modules.backgroundgeolocation
+
+import android.content.Context
+import org.json.JSONObject
+
+/**
+ * Tracking configuration.
+ *
+ * Persisted as a single JSON blob in SharedPreferences. That matters: the
+ * foreground service and the geofence receivers can be started by the OS into a
+ * fresh process with no React context at all, and they must be able to recover
+ * the config without JS participating.
+ */
+data class Config(
+    // Geolocation
+    val desiredAccuracy: Int = -1,
+    val distanceFilter: Float = 10f,
+    val elasticityMultiplier: Float = 1f,
+    val locationAccuracyFilter: Float = 100f,
+    val heartbeatInterval: Long = 0L,
+
+    // Motion / stop detection
+    val stationaryRadius: Float = 150f,
+    val stopTimeout: Float = 5f,
+    val stopDetectionDelay: Float = 0f,
+    val stopSpeedThreshold: Float = 0.8f,
+    val disableStopDetection: Boolean = false,
+    val disableMotionActivityUpdates: Boolean = false,
+    val minimumActivityConfidence: Int = 50,
+    val activityRecognitionInterval: Long = 10_000L,
+
+    // Persistence
+    val maxDaysToPersist: Int = 3,
+    val maxRecordsToPersist: Int = -1,
+
+    // HTTP
+    val url: String? = null,
+    val method: String = "POST",
+    val headers: Map<String, String> = emptyMap(),
+    val params: Map<String, Any?> = emptyMap(),
+    val autoSync: Boolean = true,
+    val autoSyncThreshold: Int = 0,
+    val batchSync: Boolean = false,
+    val maxBatchSize: Int = 100,
+    val httpRootProperty: String = "location",
+    val httpDropStatuses: List<Int> = listOf(401, 403, 404, 410, 422),
+
+    // Lifecycle
+    val stopOnTerminate: Boolean = true,
+    val startOnBoot: Boolean = false,
+    val enableHeadless: Boolean = false,
+
+    // Notification
+    val notificationTitle: String? = null,
+    val notificationText: String = "Location tracking active",
+    val notificationColor: String? = null,
+    val notificationSmallIcon: String? = null,
+    val notificationChannelName: String = "Location tracking",
+    val notificationChannelId: String = "expo_background_geolocation",
+    val notificationPriority: Int = 0,
+    val notificationHideStopAction: Boolean = false,
+
+    // Debug
+    val debug: Boolean = false,
+    val logLevel: Int = 2,
+) {
+
+    /** Effective location-request interval, derived from accuracy + filter. */
+    val locationIntervalMs: Long
+        get() = when {
+            desiredAccuracy <= -2 -> 1_000L
+            desiredAccuracy <= -1 -> 5_000L
+            desiredAccuracy <= 10 -> 10_000L
+            desiredAccuracy <= 100 -> 30_000L
+            else -> 60_000L
+        }
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("desiredAccuracy", desiredAccuracy)
+        put("distanceFilter", distanceFilter.toDouble())
+        put("elasticityMultiplier", elasticityMultiplier.toDouble())
+        put("locationAccuracyFilter", locationAccuracyFilter.toDouble())
+        put("heartbeatInterval", heartbeatInterval)
+        put("stationaryRadius", stationaryRadius.toDouble())
+        put("stopTimeout", stopTimeout.toDouble())
+        put("stopDetectionDelay", stopDetectionDelay.toDouble())
+        put("stopSpeedThreshold", stopSpeedThreshold.toDouble())
+        put("disableStopDetection", disableStopDetection)
+        put("disableMotionActivityUpdates", disableMotionActivityUpdates)
+        put("minimumActivityConfidence", minimumActivityConfidence)
+        put("activityRecognitionInterval", activityRecognitionInterval)
+        put("maxDaysToPersist", maxDaysToPersist)
+        put("maxRecordsToPersist", maxRecordsToPersist)
+        put("url", url)
+        put("method", method)
+        put("headers", JSONObject(headers as Map<*, *>))
+        put("params", Serialization.mapToJson(params))
+        put("autoSync", autoSync)
+        put("autoSyncThreshold", autoSyncThreshold)
+        put("batchSync", batchSync)
+        put("maxBatchSize", maxBatchSize)
+        put("httpRootProperty", httpRootProperty)
+        put("httpDropStatuses", Serialization.listToJson(httpDropStatuses))
+        put("stopOnTerminate", stopOnTerminate)
+        put("startOnBoot", startOnBoot)
+        put("enableHeadless", enableHeadless)
+        put("notification", JSONObject().apply {
+            put("title", notificationTitle)
+            put("text", notificationText)
+            put("color", notificationColor)
+            put("smallIcon", notificationSmallIcon)
+            put("channelName", notificationChannelName)
+            put("channelId", notificationChannelId)
+            put("priority", notificationPriority)
+            put("hideStopAction", notificationHideStopAction)
+        })
+        put("debug", debug)
+        put("logLevel", logLevel)
+    }
+
+    companion object {
+        private const val PREFS = "expo.backgroundgeolocation.prefs"
+        private const val KEY_CONFIG = "config"
+        private const val KEY_ENABLED = "enabled"
+        private const val KEY_TRACKING_MODE = "trackingMode"
+        private const val KEY_MOTION_STATE = "motionState"
+        private const val KEY_ODOMETER = "odometer"
+
+        fun load(context: Context): Config {
+            val raw = prefs(context).getString(KEY_CONFIG, null) ?: return Config()
+            return runCatching { fromJson(JSONObject(raw)) }.getOrDefault(Config())
+        }
+
+        fun save(context: Context, config: Config) {
+            prefs(context).edit().putString(KEY_CONFIG, config.toJson().toString()).apply()
+        }
+
+        fun clear(context: Context) {
+            prefs(context).edit().remove(KEY_CONFIG).apply()
+        }
+
+        var Context.isEnabled: Boolean
+            get() = prefs(this).getBoolean(KEY_ENABLED, false)
+            set(value) = prefs(this).edit().putBoolean(KEY_ENABLED, value).apply()
+
+        var Context.trackingMode: Int
+            get() = prefs(this).getInt(KEY_TRACKING_MODE, 1)
+            set(value) = prefs(this).edit().putInt(KEY_TRACKING_MODE, value).apply()
+
+        var Context.motionState: String
+            get() = prefs(this).getString(KEY_MOTION_STATE, "stopped") ?: "stopped"
+            set(value) = prefs(this).edit().putString(KEY_MOTION_STATE, value).apply()
+
+        var Context.odometer: Float
+            get() = prefs(this).getFloat(KEY_ODOMETER, 0f)
+            set(value) = prefs(this).edit().putFloat(KEY_ODOMETER, value).apply()
+
+        private fun prefs(context: Context) =
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        /**
+         * Build a Config from a partial JS object, falling back to [base] for
+         * anything absent. This is what makes `setConfig` a merge rather than a
+         * replace.
+         */
+        fun merge(base: Config, patch: Map<String, Any?>): Config {
+            val json = base.toJson()
+            // Shallow-merge, except `notification`, which JS also sends nested.
+            for ((key, value) in patch) {
+                if (key == "notification" && value is Map<*, *>) {
+                    val existing = json.optJSONObject("notification") ?: JSONObject()
+                    for ((nk, nv) in value) existing.put(nk.toString(), nv ?: JSONObject.NULL)
+                    json.put("notification", existing)
+                } else {
+                    json.put(key, Serialization.toJsonValue(value))
+                }
+            }
+            return fromJson(json)
+        }
+
+        fun fromJson(json: JSONObject): Config {
+            val d = Config()
+            val notification = json.optJSONObject("notification") ?: JSONObject()
+            return Config(
+                desiredAccuracy = json.optInt("desiredAccuracy", d.desiredAccuracy),
+                distanceFilter = json.optDouble("distanceFilter", d.distanceFilter.toDouble()).toFloat(),
+                elasticityMultiplier = json.optDouble("elasticityMultiplier", d.elasticityMultiplier.toDouble()).toFloat(),
+                locationAccuracyFilter = json.optDouble("locationAccuracyFilter", d.locationAccuracyFilter.toDouble()).toFloat(),
+                heartbeatInterval = json.optLong("heartbeatInterval", d.heartbeatInterval),
+                stationaryRadius = json.optDouble("stationaryRadius", d.stationaryRadius.toDouble()).toFloat(),
+                stopTimeout = json.optDouble("stopTimeout", d.stopTimeout.toDouble()).toFloat(),
+                stopDetectionDelay = json.optDouble("stopDetectionDelay", d.stopDetectionDelay.toDouble()).toFloat(),
+                stopSpeedThreshold = json.optDouble("stopSpeedThreshold", d.stopSpeedThreshold.toDouble()).toFloat(),
+                disableStopDetection = json.optBoolean("disableStopDetection", d.disableStopDetection),
+                disableMotionActivityUpdates = json.optBoolean("disableMotionActivityUpdates", d.disableMotionActivityUpdates),
+                minimumActivityConfidence = json.optInt("minimumActivityConfidence", d.minimumActivityConfidence),
+                activityRecognitionInterval = json.optLong("activityRecognitionInterval", d.activityRecognitionInterval),
+                maxDaysToPersist = json.optInt("maxDaysToPersist", d.maxDaysToPersist),
+                maxRecordsToPersist = json.optInt("maxRecordsToPersist", d.maxRecordsToPersist),
+                url = json.optStringOrNull("url"),
+                method = json.optString("method", d.method),
+                headers = Serialization.jsonToStringMap(json.optJSONObject("headers")),
+                params = Serialization.jsonToMap(json.optJSONObject("params")),
+                autoSync = json.optBoolean("autoSync", d.autoSync),
+                autoSyncThreshold = json.optInt("autoSyncThreshold", d.autoSyncThreshold),
+                batchSync = json.optBoolean("batchSync", d.batchSync),
+                maxBatchSize = json.optInt("maxBatchSize", d.maxBatchSize),
+                httpRootProperty = json.optString("httpRootProperty", d.httpRootProperty),
+                httpDropStatuses = Serialization.jsonToIntList(json.optJSONArray("httpDropStatuses"))
+                    .ifEmpty { d.httpDropStatuses },
+                stopOnTerminate = json.optBoolean("stopOnTerminate", d.stopOnTerminate),
+                startOnBoot = json.optBoolean("startOnBoot", d.startOnBoot),
+                enableHeadless = json.optBoolean("enableHeadless", d.enableHeadless),
+                notificationTitle = notification.optStringOrNull("title"),
+                notificationText = notification.optString("text", d.notificationText),
+                notificationColor = notification.optStringOrNull("color"),
+                notificationSmallIcon = notification.optStringOrNull("smallIcon"),
+                notificationChannelName = notification.optString("channelName", d.notificationChannelName),
+                notificationChannelId = notification.optString("channelId", d.notificationChannelId),
+                notificationPriority = notification.optInt("priority", d.notificationPriority),
+                notificationHideStopAction = notification.optBoolean("hideStopAction", d.notificationHideStopAction),
+                debug = json.optBoolean("debug", d.debug),
+                logLevel = json.optInt("logLevel", d.logLevel),
+            )
+        }
+
+        private fun JSONObject.optStringOrNull(key: String): String? =
+            if (isNull(key)) null else optString(key, "").ifEmpty { null }
+    }
+}

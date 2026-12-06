@@ -1,0 +1,747 @@
+<mxfile host="Electron" agent="expo-background-geolocation docs" pages="7">
+  <diagram id="page-1" name="Layer architecture">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="layn1" value="expo-background-geolocation — layer architecture" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="18" width="760" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="layn2" value="Each layer may only call downward. The orchestration layer outlives the two above it." style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="44" width="900" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="layn3" value="1 · Application" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="76" width="1090" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="layn4" value="App code — imports only the TypeScript facade" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="60" y="106" width="1050" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="layn5" value="2 · TypeScript (src/) — no state, no decisions beyond validation" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="152" width="1090" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="layn6" value="index.ts&#xa;BackgroundGeolocation facade · validation · subscriptions" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="60" y="182" width="420" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="layn7" value="types.ts&#xa;Config · Location · events" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="500" y="182" width="260" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="layn8" value="BackgroundGeolocationModule.ts&#xa;requireNativeModule binding" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="780" y="182" width="330" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="layn9" value="ANDROID" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="238" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="layn10" value="iOS" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="620" y="238" width="200" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="layn11" value="3 · Native module façade — DISPOSABLE: destroyed with the React context" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="260" width="1090" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="layn12" value="BackgroundGeolocationModule.kt&#xa;Expo DSL only — no logic" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="80" y="290" width="420" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="layn13" value="BackgroundGeolocationModule.swift&#xa;Expo DSL only — no logic" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="620" y="290" width="420" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="layn14" value="4 · Orchestration — SINGLETON: survives JS teardown and process restart" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="352" width="1090" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="layn15" value="TrackingController.kt  (object)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="80" y="384" width="420" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="layn16" value="TrackingController.swift  (shared)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="620" y="384" width="420" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="layn17" value="MotionStateMachine.kt&#xa;pure · injectable clock · returns Effect list" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="80" y="440" width="420" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="layn18" value="MotionStateMachine.swift&#xa;twin — change both together" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="620" y="440" width="420" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="layn19" value="5 · Engines &amp; stores — dumb: start/stop and forward, no policy" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="520" width="1090" height="174" as="geometry" />
+        </mxCell>
+        <mxCell id="layn20" value="LocationEngine.kt" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="60" y="552" width="200" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="layn21" value="GeofenceEngine.kt" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="280" y="552" width="200" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="layn22" value="LocationStore.kt" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="60" y="600" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="layn23" value="SyncWorker.kt" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="280" y="600" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="layn24" value="TrackingService.kt — foreground service, stays up all session" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="60" y="652" width="420" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="layn25" value="LocationEngine.swift" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="620" y="552" width="200" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="layn26" value="GeofenceEngine.swift" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="840" y="552" width="200" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="layn27" value="LocationStore.swift" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="620" y="600" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="layn28" value="SyncService.swift" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="840" y="600" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="layn29" value="BackgroundGeolocationAppDelegate.swift — background-relaunch entry" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="620" y="652" width="420" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="layn30" value="6 · Platform APIs" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="710" width="1090" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="layn31" value="FusedLocationProvider · GeofencingClient · ActivityRecognition · WorkManager · SQLite" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="60" y="740" width="420" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="layn32" value="CoreLocation · CMMotionActivityManager · URLSession · sqlite3" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="620" y="740" width="420" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="laye33" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="layn4" target="layn6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye34" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="layn6" target="layn8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye35" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.2;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="1" source="layn8" target="layn12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye36" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.8;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="1" source="layn8" target="layn13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye37" value="delegates" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="layn12" target="layn15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye38" value="delegates" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="layn13" target="layn16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye39" value="observations ▸ ◂ Effects" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="layn15" target="layn17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye40" value="observations ▸ ◂ Effects" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="layn16" target="layn18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye41" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.15;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="1" source="layn17" target="layn20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye42" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="1" source="layn17" target="layn21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye43" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.15;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="1" source="layn18" target="layn25">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye44" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" edge="1" parent="1" source="layn18" target="layn26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye45" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;" edge="1" parent="1" source="layn20" target="layn31">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye46" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;" edge="1" parent="1" source="layn25" target="layn32">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye47" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;" edge="1" parent="1" source="layn24" target="layn31">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="laye48" value="launchOptions[.location]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#b85450;strokeWidth=1.6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="layn29" target="layn16">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1110" y="668" />
+              <mxPoint x="1110" y="402" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="layn49" value="Invariants&#xa;1 · No tracking logic in layer 3 — it dies with the React context.&#xa;2 · Layers 4–5 hold nothing durable in memory: config/state → SharedPreferences · UserDefaults; queue + geofence registry → SQLite.&#xa;3 · The two MotionStateMachine files are twins. Change both in one commit, or neither.&#xa;4 · The Android foreground service is NOT stopped while stationary — the hardware is." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="40" y="800" width="1090" height="92" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-2" name="Motion state machine">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="820" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="motn1" value="Motion state machine — the battery mechanism" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="18" width="700" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="motn2" value="Identical on both platforms. Pure: no platform APIs, injectable clock, returns Effects for the caller to perform." style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="44" width="1000" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="motn3" value="STOPPED" style="rounded=1;whiteSpace=wrap;html=1;arcSize=40;strokeWidth=2;align=center;fontSize=12;fontStyle=1;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="70" y="170" width="170" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="motn4" value="MOVING&#xa;location hardware ON" style="rounded=1;whiteSpace=wrap;html=1;arcSize=40;strokeWidth=2;align=center;fontSize=12;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="410" y="160" width="230" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="motn5" value="STATIONARY&#xa;location hardware OFF" style="rounded=1;whiteSpace=wrap;html=1;arcSize=40;strokeWidth=2;align=center;fontSize=12;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="830" y="160" width="230" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="mote6" value="start()  →  always MOVING first&#xa;(no fix yet ⇒ no fence possible)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="motn3" target="motn4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mote7" value="speed &lt; stopSpeedThreshold&#xa;for stopTimeout&#xa;(fix-driven or onTick)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#82b366;strokeWidth=1.6;" edge="1" parent="1" source="motn4" target="motn5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mote8" value="geofence EXIT  (held for stopDetectionDelay)&#xa;OR  activity ≠ still ≥ minimumActivityConfidence" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#b85450;strokeWidth=1.6;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="motn5" target="motn4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="945" y="300" />
+              <mxPoint x="525" y="300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="mote9" value="stop()" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="motn4" target="motn3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="525" y="120" />
+              <mxPoint x="155" y="120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="mote10" value="stop()" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="motn5" target="motn3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="945" y="90" />
+              <mxPoint x="206" y="90" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="motn11" value="Effects emitted on entering MOVING&#xa;• ClearStationaryGeofence&#xa;• StartLocationUpdates(effectiveDistanceFilter)&#xa;• EmitMotionChange(true, lastFix)" style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="370" y="330" width="300" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="motn12" value="Effects emitted on entering STATIONARY&#xa;• StopLocationUpdates   ← the battery saving&#xa;• SetStationaryGeofence(lastFix, stationaryRadius)&#xa;• EmitMotionChange(false, anchor)&#xa;Refused if lastFix is null — stays MOVING." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="790" y="330" width="310" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="motn13" value="onLocation(fix) — the per-fix pipeline while MOVING" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="460" width="1090" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="motn14" value="accuracy gate&#xa;accuracy &gt; locationAccuracyFilter&#xa;⇒ discard" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="60" y="494" width="190" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="motn15" value="odometer&#xa;+= distance, only if&#xa;&gt; mean(accuracy₁, accuracy₂)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="280" y="494" width="200" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="motn16" value="RecordLocation&#xa;SQLite ▸ prune ▸ emit ▸ maybeSync" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="510" y="494" width="210" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="motn17" value="stop detection&#xa;speed (reported, else inferred&#xa;from displacement)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="750" y="494" width="200" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="motn18" value="elasticity&#xa;re-arm updates if the&#xa;filter changed" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="980" y="494" width="130" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="mote19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="motn14" target="motn15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mote20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="motn15" target="motn16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mote21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="motn16" target="motn17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mote22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="motn17" target="motn18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="motn23" value="Elastic distanceFilter — why&#xa;A fixed filter samples proportionally to speed, which is backwards: walking at 1.4 m/s with a 10 m filter gives a fix every ~7 s; driving at 28 m/s gives one every ~0.4 s.&#xa;&#xa;if speed ≤ 5 m/s      →  filter = distanceFilter&#xa;else                          →  filter = distanceFilter × round((speed / 5) × elasticityMultiplier),  capped at ×20&#xa;&#xa;elasticityMultiplier = 0 disables it. The curve is a heuristic — tune against real traces." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="630" width="540" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="motn24" value="The onTick() escape hatch&#xa;A 30-second ticker calls onTick() because the interesting case is the one where fixes STOP ARRIVING. A device that goes still indoors often produces no further updates at all, so a purely fix-driven stop timer would never fire.&#xa;&#xa;iOS 17+ note: CLLocationUpdate.liveUpdates pauses and resumes itself while stationary, so on those tiers this machine demotes from hardware controller to policy engine. See page “iOS tiered strategy”." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="600" y="630" width="530" height="150" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-3" name="Android process lifecycle">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="andn1" value="Android process lifecycle and the wake-up path" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="18" width="760" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="andn2" value="The whole architecture is shaped by one rule: a location-type foreground service cannot be CREATED while the app is in the background unless ACCESS_BACKGROUND_LOCATION is granted." style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="44" width="1060" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="andn3" value="Process alive — app was in the foreground when tracking started" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="86" width="1090" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="andn4" value="App visible&#xa;user taps “Start”" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="70" y="120" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="andn5" value="BackgroundGeolocation.start()" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="290" y="120" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="andn6" value="TrackingService.start()&#xa;startForeground(…, TYPE_LOCATION)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="550" y="116" width="250" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="andn7" value="MOVING&#xa;FusedLocationProvider delivering" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="850" y="116" width="230" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ande8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn4" target="andn5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn5" target="andn6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn6" target="andn7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="andn11" value="stop detection commits&#xa;→ STATIONARY" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="850" y="220" width="230" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="andn12" value="removeLocationUpdates()&#xa;hardware OFF" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="580" y="220" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="andn13" value="GeofencingClient:&#xa;stationary fence, EXIT only" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="290" y="216" width="240" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="ande14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="andn7" target="andn11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn11" target="andn12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn12" target="andn13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="andn17" value="Foreground service STAYS UP.&#xa;This is deliberate — see the red gate below." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="70" y="212" width="190" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="andn18" value="Process may be killed here — memory pressure, OEM battery manager, user swipe" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="350" width="1090" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="andn19" value="Process dead&#xa;no JS, no Activity, no service" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="70" y="382" width="250" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="andn20" value="SharedPreferences: config · enabled · motionState · odometer&#xa;SQLite: location queue · geofence registry" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="400" y="378" width="480" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ande21" value="everything needed survives here" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;" edge="1" parent="1" source="andn19" target="andn20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="andn22" value="Wake path — the OS starts the process, not the user" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="450" width="1090" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="andn23" value="Device leaves the&#xa;stationary fence" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="70" y="486" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="andn24" value="OS broadcast →&#xa;TransitionReceiver" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="300" y="486" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="andn25" value="TrackingController&#xa;.requireInit(context)&#xa;load prefs + open SQLite" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="540" y="480" width="220" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="andn26" value="onStationaryExit()&#xa;machine → MOVING" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="800" y="486" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ande27" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn23" target="andn24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande28" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn24" target="andn25">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn25" target="andn26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="andn30" value="ACCESS_BACKGROUND_LOCATION&#xa;granted?" style="rhombus;whiteSpace=wrap;html=1;align=center;fontSize=10;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="760" y="580" width="280" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="ande31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="andn26" target="andn30">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="andn32" value="TrackingService.start()&#xa;tracking resumes" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="520" y="590" width="200" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="andn33" value="ForegroundServiceStartNotAllowedException&#xa;→ emit locationerror, tracking STOPS HERE" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="480" y="672" width="400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ande34" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#82b366;strokeWidth=1.6;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="andn30" target="andn32">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande35" value="no" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#b85450;strokeWidth=1.6;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="andn30" target="andn33">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande36" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.2;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="andn32" target="andn7">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="620" y="460" />
+              <mxPoint x="896" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="andn37" value="Device boot /&#xa;app update" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="70" y="672" width="190" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="andn38" value="BootReceiver&#xa;startOnBoot?" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="300" y="672" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ande39" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="andn37" target="andn38">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ande40" value="runs in the background —&#xa;same gate applies" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="andn38" target="andn30">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="900" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="andn41" value="Consequences to keep in mind&#xa;• Stopping the service while stationary and restarting it on the fence exit is the obvious design and it is a trap: without background-location permission the restart is refused and tracking dies silently.&#xa;• Battery saving comes from removeLocationUpdates(), not from stopping the service. An idle foreground service with no wakelock and no location request costs almost nothing.&#xa;• Everything on the wake path must work with eventSink == null. Persist first, emit second.&#xa;• START_STICKY + stopWithTask=false lets the OS recreate the service; the controller rebuilds from persisted state, so nothing needs to travel in the Intent." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="40" y="768" width="1090" height="120" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-4" name="iOS tiered strategy">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="880" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="iosn1" value="iOS — tier by deployment target" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="18" width="700" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn2" value="Apple moved most of the stationary/moving problem into the platform. On iOS 17+ the state machine should stop driving the hardware and become a policy engine." style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="44" width="1060" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn3" value="" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="86" width="1090" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn4" value="Hardware control" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="132" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn5" value="Authorization" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="224" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn6" value="Region monitoring" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="316" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn7" value="Stop detection owned by" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;fontStyle=1;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="408" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn8" value="iOS 18+" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="235" y="90" width="290" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn9" value="CLLocationUpdate.liveUpdates&#xa;(self-pausing)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="235" y="128" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn10" value="CLServiceSession(.always)&#xa;— must be started in the FOREGROUND" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="235" y="220" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn11" value="CLMonitor" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="235" y="312" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn12" value="the platform" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="235" y="404" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn13" value="iOS 17" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="545" y="90" width="290" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn14" value="CLLocationUpdate.liveUpdates&#xa;+ CLBackgroundActivitySession" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="545" y="128" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn15" value="implicit session" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="545" y="220" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn16" value="CLMonitor" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="545" y="312" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn17" value="the platform" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="545" y="404" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn18" value="iOS 15 – 16" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="855" y="90" width="290" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn19" value="CLLocationManager&#xa;.startUpdatingLocation()" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="855" y="128" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn20" value="requestAlwaysAuthorization()" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="855" y="220" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn21" value="CLCircularRegion" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="855" y="312" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn22" value="MotionStateMachine  (this repo today)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="855" y="404" width="290" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn23" value="CLServiceSession (iOS 18+) — the constraint that bites&#xa;It is the authorization mechanism, not a location API: `always` requires holding one, and you can only START holding one while the app is in the foreground. Apps that worked on iOS 17 and below saw geofence entry/exit become unreliable the moment iOS 18 shipped, with no code change." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="40" y="510" width="530" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn24" value="CLMonitor gotchas — all learned the hard way&#xa;• 20 monitored regions per app; past that you get `unmonitored` events.&#xa;• Keep ONE long-lived named monitor. Recreating the same name too soon crashes:&#xa;  “Monitor named … is already in use.”&#xa;• Subscribe to CLMonitor.events exactly once per instance.&#xa;• Notification latency is typically 3–5 minutes. The simulator is worse than a device." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="600" y="510" width="530" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn25" value="Force-quit is out of scope — and may be impossible now&#xa;Only `Always` authorization lets iOS launch a terminated app, and only for the significant-change, visits and region-monitoring services. With `WhenInUse` the user must reopen the app. If Background App Refresh is off for the app, those events are not delivered at all.&#xa;&#xa;On iOS 26 there are credible developer reports that relaunch of a terminated app no longer happens at all — for significant-change and region monitoring alike. VERIFY THIS ON A REAL iOS 26 DEVICE before promising anything. The only remaining route is a CLLocationPushServiceExtension (APNs location push → separate extension process), which needs the com.apple.developer.location.push entitlement, an App Group, `Always`, and your own server. It is a pull model: no server, no location." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="40" y="638" width="1090" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="iosn26" value="Migration note: on the first two tiers the policy half of MotionStateMachine stays identical to Android (elastic filter, accuracy gate, odometer, persistence, sync). Only the effect EXECUTION is tiered. Keep the policy code shared in shape so the twin-file rule still holds." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="40" y="820" width="1090" height="46" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-5" name="Sync pipeline">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="780" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="synn1" value="Location → persistence → upload" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="18" width="700" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="synn2" value="Persistence happens before emission, and unconditionally. If no JS is listening the record is still queued — which is why the unimplemented headless dispatcher is a cosmetic gap, not data loss." style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="44" width="1060" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="synn3" value="fix from&#xa;LocationEngine" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="60" y="110" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="synn4" value="accuracy gate" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="240" y="110" width="130" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="synn5" value="odometer&#xa;(jitter-rejected)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="400" y="110" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="synn6" value="MotionStateMachine&#xa;→ RecordLocation effect" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="580" y="104" width="220" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="syne7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="synn3" target="synn4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="syne8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="synn4" target="synn5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="syne9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="synn5" target="synn6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="synn10" value="SQLite  locations&#xa;uuid · timestamp · coords · locked" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="300" y="220" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="synn11" value="emit “location” to JS&#xa;(or HeadlessDispatcher)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="680" y="222" width="240" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="syne12" value="insert + prune(config)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn6" target="synn10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="syne13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn6" target="synn11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="synn14" value="maybeSync()&#xa;url set?  ·  autoSync?  ·  count ≥ autoSyncThreshold?" style="rhombus;whiteSpace=wrap;html=1;align=center;fontSize=10;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="280" y="316" width="340" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="syne15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn10" target="synn14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="synn16" value="Android&#xa;WorkManager unique work&#xa;(NetworkType.CONNECTED)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="100" y="416" width="240" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="synn17" value="iOS&#xa;SyncService + beginBackgroundTask&#xa;assertion (~30 s)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="560" y="416" width="260" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="syne18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn14" target="synn16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="syne19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn14" target="synn17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="synn20" value="claimBatch(limit)&#xa;SELECT … WHERE locked = 0&#xa;UPDATE … SET locked = 1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="320" y="520" width="280" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="syne21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn16" target="synn20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="syne22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn17" target="synn20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="synn23" value="POST  config.url" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="380" y="614" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="syne24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="synn20" target="synn23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="synn25" value="2xx&#xa;→ delete(uuids)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="100" y="690" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="synn26" value="status ∈ httpDropStatuses&#xa;→ delete(uuids)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="320" y="690" width="220" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="synn27" value="anything else&#xa;→ release(uuids), retry later" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="580" y="690" width="240" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="syne28" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#82b366;strokeWidth=1.6;exitX=0.2;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn23" target="synn25">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="syne29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#b85450;strokeWidth=1.6;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn23" target="synn26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="syne30" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn23" target="synn27">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="syne31" value="loop until the queue drains" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="synn25" target="synn20">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="60" y="715" />
+              <mxPoint x="60" y="588" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="synn32" value="Why the claim/release protocol&#xa;A crash at any point must lose nothing and duplicate nothing. Rows are claimed in one transaction before upload and deleted only on success. releaseAll() on init reclaims anything a crash left locked.&#xa;&#xa;Why drop statuses exist&#xa;Default 401, 403, 404, 410, 422 are treated as permanent FOR THAT PAYLOAD. Without this one poisoned record wedges the entire queue behind it forever.&#xa;&#xa;Deferred: iOS URLSessionConfiguration.background, so a large backlog survives suspension. TODO(background-session)." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="860" y="420" width="270" height="330" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-6" name="Geofence paging">
+    <mxGraphModel dx="2293" dy="1202" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="720" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="geon1" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;" value="Geofence paging  (“infinite geofencing”)  —  TODO(paging)" vertex="1">
+          <mxGeometry height="28" width="760" x="40" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="geon2" parent="1" style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" value="The largest missing feature, and the main reason people pay for the commercial SDK. Fully achievable on open APIs." vertex="1">
+          <mxGeometry height="20" width="1000" x="40" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="geon3" parent="1" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontSize=11;fillColor=#fff2cc;strokeColor=#d6b656;" value="SQLite  geofences&#xa;unbounded — thousands is fine" vertex="1">
+          <mxGeometry height="60" width="260" x="60" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="geon4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" value="current position" vertex="1">
+          <mxGeometry height="40" width="260" x="60" y="206" as="geometry" />
+        </mxCell>
+        <mxCell id="geon5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="compute the N nearest&#xa;N = platform cap − 1&#xa;(one slot reserved for the stationary fence)" vertex="1">
+          <mxGeometry height="86" width="290" x="390" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="geoe6" edge="1" parent="1" source="geon3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="geon5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="geoe7" edge="1" parent="1" source="geon4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.8;entryDx=0;entryDy=0;" target="geon5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="geon8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#e1d5e7;strokeColor=#9673a6;" value="register with the OS&#xa;N nearest  +  ONE large proximity fence enclosing them" vertex="1">
+          <mxGeometry height="86" width="330" x="750" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="geoe9" edge="1" parent="1" source="geon5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" target="geon8" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="geon10" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#f8cecc;strokeColor=#b85450;" value="Platform caps&#xa;iOS      20 regions&#xa;Android  100 regions" vertex="1">
+          <mxGeometry height="70" width="330" x="750" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="geon11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" value="device EXITS the&#xa;proximity fence" vertex="1">
+          <mxGeometry height="50" width="330" x="750" y="334" as="geometry" />
+        </mxCell>
+        <mxCell id="geoe12" edge="1" parent="1" source="geon8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="geon11" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1110" y="220" />
+              <mxPoint x="1110" y="320" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="geoe13" edge="1" parent="1" source="geon11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#b85450;strokeWidth=1.6;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.75;entryY=1;entryDx=0;entryDy=0;" target="geon5" value="re-page">
+          <mxGeometry relative="1" x="-0.1638" as="geometry" />
+        </mxCell>
+        <mxCell id="geon14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="emit geofenceschange { on: [...], off: [...] }&#xa;so JS mirrors what the OS is actually watching" vertex="1">
+          <mxGeometry height="56" width="420" x="390" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="geoe15" edge="1" parent="1" source="geon5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.375;entryY=-0.048;entryDx=0;entryDy=0;entryPerimeter=0;" target="geon14" value="">
+          <mxGeometry relative="1" x="-0.1476" as="geometry">
+            <Array as="points">
+              <mxPoint x="535" y="350" />
+              <mxPoint x="547.5" y="350" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="geon16" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#ffe6cc;strokeColor=#d79b00;" value="geofenceProximityRadius&#xa;The commercial SDK&#39;s equivalent knob; its default and minimum is 1000 m. Smaller radii re-page more often (battery, churn); larger radii risk the device crossing a geofence that is not currently monitored." vertex="1">
+          <mxGeometry height="110" width="300" x="60" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="geon17" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;" value="Until this lands&#xa;Geofences past the cap are simply not monitored. iOS logs a warning in GeofenceEngine.sync(); Android truncates silently in syncUserGeofences(). Both carry a TODO(paging) marker at the right spot. Build this BEFORE the batch of cheap config options in docs/parity.md — it is the differentiator." vertex="1">
+          <mxGeometry height="76" width="1020" x="60" y="560" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="page-7" name="Permission flow">
+    <mxGraphModel dx="1422" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="pern1" value="Permission flow — and why the order is a store requirement" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="18" width="800" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="pern2" value="Google Play rejects background location when the disclosure is missing, late, or hidden. The library has to make the compliant order the easy order." style="text;html=1;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="40" y="44" width="1060" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="pern3" value="Android — two prompts, fixed order" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="86" width="1090" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="pern4" value="in-app PROMINENT DISCLOSURE&#xa;• before the runtime prompt&#xa;• during normal use, not behind settings&#xa;• contains the word “location”&#xa;• plus one of: “background” / “when the app is closed” /&#xa;   “always in use” / “when the app is not in use”" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="70" y="122" width="340" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="pern5" value="ACCESS_FINE_LOCATION /&#xa;ACCESS_COARSE_LOCATION prompt" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="450" y="140" width="250" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="pern6" value="granted?" style="rhombus;whiteSpace=wrap;html=1;align=center;fontSize=10;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="740" y="142" width="130" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="pere7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="pern4" target="pern5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pere8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="pern5" target="pern6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pern9" value="API 29+?" style="rhombus;whiteSpace=wrap;html=1;align=center;fontSize=10;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="740" y="240" width="130" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="pere10" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#82b366;strokeWidth=1.6;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pern6" target="pern9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pern11" value="resolve Denied" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="920" y="150" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="pere12" value="no" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;strokeColor=#b85450;strokeWidth=1.6;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="pern6" target="pern11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pern13" value="SEPARATE prompt:&#xa;ACCESS_BACKGROUND_LOCATION&#xa;(asking for both at once silently drops it)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="380" y="236" width="320" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="pere14" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="pern9" target="pern13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pern15" value="resolve Always" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="920" y="248" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="pere16" value="no — pre-29" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;dashed=1;strokeColor=#999999;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="pern9" target="pern15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pern17" value="resolve Always  (background granted)&#xa;or WhenInUse  (foreground only)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="380" y="330" width="320" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="pere18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pern13" target="pern17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pern19" value="iOS — one call, resolved immediately" style="swimlane;html=1;startSize=26;horizontal=1;fontSize=11;fontStyle=1;swimlaneFillColor=none;strokeColor=#b0b0b0;dashed=1;fillColor=none;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="40" y="436" width="1090" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="pern20" value="requestAuthorization(always:)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="70" y="472" width="230" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="pern21" value="resolve with the CURRENT status&#xa;(iOS does not re-prompt once answered;&#xa;awaiting the delegate would deadlock)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="340" y="466" width="320" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="pern22" value="app observes the real transition&#xa;via the providerchange event" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;align=center;verticalAlign=middle;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="700" y="466" width="290" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="pere23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="pern20" target="pern21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pere24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.4;fontSize=10;" edge="1" parent="1" source="pern21" target="pern22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pern25" value="WhenInUse → Always can be presented ONCE per install. requestAuthorization(always:) is deliberate about when it escalates: asking for Always before the user has context is the most common way to lose it permanently." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="40" y="600" width="540" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="pern26" value="Library obligations (both currently incomplete — see docs/platform-compliance.md)&#xa;• requestPermission() must support a disclosure step before the prompt — that is what the commercial SDK&#39;s backgroundPermissionRationale is for. Treat it as a compliance feature.&#xa;• NOT declaring ACCESS_BACKGROUND_LOCATION must be a documented first-class path, not a hidden opt-out: Play rejects background location where a foreground service would do." style="shape=note;whiteSpace=wrap;html=1;size=14;verticalAlign=top;align=left;fontSize=10;spacingLeft=6;spacingTop=2;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="600" y="600" width="530" height="110" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

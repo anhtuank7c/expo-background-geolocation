@@ -1,0 +1,251 @@
+# CLAUDE.md
+
+Guidance for Claude Code working in this repository.
+
+## What this project is
+
+`expo-background-geolocation` — an MIT-licensed, **Expo Modules**-based background
+location tracking library for Android and iOS. It is a from-scratch
+reimplementation of the feature category served commercially by
+`react-native-background-geolocation` (Transistorsoft), with **no proprietary
+binary dependency**: everything runs on open platform APIs
+(FusedLocationProvider / CoreLocation).
+
+Scope target is **Tier 1+2**: reliable tracking while the app is foregrounded,
+backgrounded or suspended, with battery-conscious motion-based stop detection.
+Surviving force-quit is explicitly **out of scope** — see `docs/platform-compliance.md`.
+
+## Current status — read before claiming anything works
+
+| Layer | Status |
+|---|---|
+| `src/`, `plugin/` TypeScript | compiles clean under `tsc --strict` |
+| `android/` Kotlin | **never compiled.** No Gradle run has happened |
+| `ios/` Swift | **never compiled.** No Xcode run has happened |
+| Device testing | none |
+
+Expect compile errors on the first `expo run:android` / `expo run:ios`. API-surface
+mistakes against `expo-modules-core`, `play-services-location` and CoreLocation are
+likely and are the point of the first build pass.
+
+**Never describe this library as working, tested, feature-complete or production-ready
+in README, docs, commit messages or npm metadata until the corresponding native target
+has actually built and been exercised on a device.** The open-source prior art in this
+category is full of repos whose READMEs claim parity over code that never met a
+compiler; the single biggest differentiator available to this project is not doing that.
+If asked to write marketing-style copy about capabilities, state what is verified and
+what is not.
+
+## Architecture invariants
+
+These are not style preferences. Breaking any of them causes field failures that are
+expensive to diagnose.
+
+### 1. No tracking logic in the Expo module files
+
+`BackgroundGeolocationModule.kt` / `.swift` are declarative façades only. They are
+constructed and destroyed with the React context — on reload, on configuration change,
+on JS teardown. Tracking must not be interrupted by that.
+
+All orchestration lives in the `TrackingController` singleton. All state that must
+survive process death lives in SharedPreferences/UserDefaults (config, enabled flag,
+motion state, odometer) or SQLite (location queue, geofence registry). **Never hold
+durable state in a field on the module.**
+
+### 2. The two state machines are twins
+
+`android/.../MotionStateMachine.kt` and `ios/MotionStateMachine.swift` are deliberately
+line-for-line comparable. When they drift, the platforms behave differently and the
+library stops being trustworthy. **Change both in the same commit, or neither.**
+
+Both take an injectable clock and touch zero platform APIs. That is on purpose: the
+entire decision layer is unit-testable without a device. Add tests there first.
+
+### 3. The Android foreground service stays up for the whole session
+
+The intuitive design is to stop the service when the device goes stationary and restart
+it on the geofence exit. **Do not.** Apps targeting Android 12+ cannot start a foreground
+service from the background, and a `location`-type foreground service specifically cannot
+be *created* while the app is backgrounded unless `ACCESS_BACKGROUND_LOCATION` is granted.
+Relying on that restart path is how tracking silently dies on real devices.
+
+Battery saving comes from `LocationEngine.stopUpdates()` — the location hardware is off
+while stationary — not from killing the service.
+
+### 4. The wake-up path runs without JS
+
+`TransitionReceiver` (geofence/activity broadcast) and `BootReceiver` can be started by
+the OS into a process where the JS bundle has never loaded. Anything they need must come
+from SharedPreferences and SQLite. Same on iOS via
+`BackgroundGeolocationAppDelegate` handling `launchOptions[.location]`.
+
+Code on this path must not assume `appContext.reactContext`, an Activity, or an event
+sink exists. `TrackingController.eventSink` is nullable for this reason — check it.
+
+### 5. Events are persisted before they are emitted
+
+A location is written to SQLite and only then sent to JS. If JS is absent, the record is
+still queued and will sync. Never make persistence conditional on a listener existing.
+
+## Layout
+
+```
+src/                     TypeScript — the only layer apps import
+  types.ts               Config, Location, Geofence, event payloads
+  index.ts               BackgroundGeolocation facade
+  BackgroundGeolocationModule.ts   requireNativeModule binding
+
+android/src/main/java/expo/modules/backgroundgeolocation/
+  BackgroundGeolocationModule.kt   Expo DSL façade. No logic.
+  TrackingController.kt            Process-wide orchestrator (object/singleton)
+  MotionStateMachine.kt            ★ core algorithm. Pure, JVM-testable
+  TrackingService.kt               Foreground service + notification
+  LocationEngine.kt                FusedLocationProvider + activity transitions
+  GeofenceEngine.kt                GeofencingClient
+  LocationStore.kt                 SQLite: queue + geofence registry
+  SyncWorker.kt                    WorkManager HTTP upload
+  TransitionReceiver.kt            Geofence/activity broadcasts (wake path)
+  BootReceiver.kt                  startOnBoot
+  HeadlessDispatcher.kt            unimplemented — see Roadmap
+  Config.kt, Serialization.kt
+
+ios/
+  BackgroundGeolocationModule.swift        Expo DSL façade. No logic.
+  TrackingController.swift                 Process-wide orchestrator (singleton)
+  MotionStateMachine.swift                 ★ twin of the Kotlin one
+  LocationEngine.swift                     CLLocationManager + CMMotionActivityManager
+  GeofenceEngine.swift                     Region monitoring
+  LocationStore.swift                      SQLite: queue + geofence registry
+  SyncService.swift                        URLSession upload
+  BackgroundGeolocationAppDelegate.swift   background-relaunch entry point
+  Config.swift, Serialization.swift
+
+plugin/src/            Expo config plugin (AndroidManifest, Info.plist)
+docs/                  Architecture, module reference, parity, compliance
+diagrams/              .drawio source for every diagram in docs/
+example/               Dev-build harness for on-device testing
+```
+
+## Commands
+
+```sh
+npm install                 # root deps
+npm run typecheck           # tsc --noEmit on src/ and plugin/
+npm run build               # expo-module build (needs expo-module-scripts)
+npm run build:plugin        # tsc --build plugin
+
+cd example && npm install
+npx expo run:android        # first real Kotlin compile
+npx expo run:ios            # first real Swift compile
+```
+
+There is no Android SDK or Xcode in every environment this repo is worked on from. If
+the native toolchain is unavailable, say so rather than claiming a build passed.
+
+## Roadmap, in priority order
+
+### 1. Rewrite the iOS layer onto the modern CoreLocation API
+
+The current iOS implementation uses `CLLocationManager` + `startUpdatingLocation` +
+`CLCircularRegion`. That is the iOS 15-era approach. Apple has since moved most of this
+into the platform:
+
+- `CLLocationUpdate.liveUpdates` (iOS 17+) pauses itself while stationary and resumes on
+  its own, and can relaunch a terminated app in the background when updates are ready.
+  This overlaps heavily with our stationary-geofence trick — and the OS does it better,
+  because it has sensor data we do not.
+- `CLBackgroundActivitySession` (iOS 17+) is the WWDC-recommended way to keep background
+  location running with `liveUpdates`.
+- `CLServiceSession` (iOS 18+) is the authorization mechanism; `always` requires holding
+  one, and **it can only be started while the app is in the foreground**.
+- `CLMonitor` replaces `CLCircularRegion` monitoring.
+
+Target shape: tier by deployment target, keep the existing `CLLocationManager` path as the
+iOS 15–16 fallback. On iOS 17+ the state machine demotes from *hardware controller* to
+*policy* (elastic distanceFilter, odometer, persistence, sync). See
+`docs/architecture.md` and `diagrams/` page "iOS tiered strategy".
+
+`CLMonitor` gotchas to respect: 20-region cap with `unmonitored` events past it; keep one
+long-lived named monitor (recreating the same name too soon crashes with "Monitor named …
+is already in use"); subscribe to `CLMonitor.events` exactly once per instance; expect
+3–5 minute notification latency, and worse on the simulator.
+
+### 2. Geofence paging ("infinite geofencing")
+
+The largest missing feature, and the main reason people pay for the commercial SDK. Both
+platforms cap monitored regions — iOS 20, Android 100 — but an app may want thousands.
+
+Design: keep every geofence in SQLite; monitor the N nearest plus one large "proximity"
+fence enclosing them; on exiting the proximity fence, re-page to the new nearest N and
+emit `geofenceschange` with the on/off split. `TODO(paging)` markers are already in
+`GeofenceEngine.kt` and `GeofenceEngine.swift` at the right spot.
+
+### 3. Android headless JS
+
+`HeadlessDispatcher.kt` is a stub. Events are persisted and sync regardless, so no data
+is lost — only the `registerHeadlessTask` JS callback does not fire. The integration
+point is expo-modules-core's `AppLoaderProvider` / `HeadlessAppLoader`, which is what
+`expo-task-manager`'s `TaskService` uses internally. Do **not** hand-roll React Native's
+`HeadlessJsTaskContext` reflection; it breaks on every architecture change.
+
+Two hazards to settle against the installed expo-modules-core version before wiring it:
+`AppLoaderProvider.getLoader()` can return null (it logs and swallows the cause), and
+`invalidateApp` can tear down a shared ReactHost while JS is still live.
+
+### 4. Cheap parity wins
+
+See `docs/parity.md`. Roughly 18 config options are a few lines each —
+`desiredOdometerAccuracy`, `stopAfterElapsedMinutes`, `stopOnStationary`, `authorization`
+(JWT refresh), `locationTemplate`, `persistMode`, `speedJumpFilter`,
+`disableAutoSyncOnCellular`, `triggerActivities`, and similar. Batch them.
+
+### 5. Deferred
+
+`watchPosition` (stub), GMS-free Android `LocationManager` fallback, iOS background
+`URLSession`, built-in logger with `getLog`/`uploadLog`.
+
+## Anti-goals — do not implement these
+
+Documented in full in `docs/parity.md`. Summary:
+
+- **`preventSuspend`** (iOS) — keeping the app alive by abusing a heartbeat. Works against
+  the platform, drains battery, and is the kind of thing App Review looks for. Deliberately
+  absent; say so in docs rather than quietly omitting it.
+- **`forceReloadOnLocationChange` / `OnMotionChange` / `OnGeofence` / `OnBoot` /
+  `OnHeartbeat` / `OnSchedule`** (Android) — relaunching the app on each event. Largely
+  blocked by background-activity-launch restrictions and unpredictable on Chinese OEM ROMs.
+  Headless tasks cover the need.
+- **`locationAuthorizationAlert`** (iOS) — a library should not build UI. Expose
+  `providerchange` and let the app decide.
+- **Transistorsoft demo-server / `transistorAuthorizationToken`** — tied to their
+  infrastructure.
+
+## Platform compliance is part of the API surface
+
+Full checklist in `docs/platform-compliance.md`. Two consequences for code:
+
+- `requestPermission()` must support a **prominent disclosure before the runtime prompt**,
+  because Google Play requires the disclosure to appear in normal use, before the location
+  permission prompt, containing the word "location" plus one of "background" / "when the
+  app is closed" / "always in use" / "when the app is not in use".
+- The config plugin must make it easy to **not** declare `ACCESS_BACKGROUND_LOCATION`
+  (`enableBackgroundLocation: false`). Play rejects background location for features that
+  a foreground service could serve, so foreground-service-only must be a documented
+  first-class path, not a hidden flag.
+
+Background modes are opt-in for the same reason: there are credible reports that adding
+`BGProcessingTask` destabilised `CLServiceSession(.always)` delivery on iOS 18. Do not
+enable `fetch`/`processing` by default, and re-measure location delivery after any change
+to the background-mode set.
+
+## Conventions
+
+- Kotlin and Swift: explain *why*, not *what*, in comments. The non-obvious platform
+  constraints are the valuable part; `// increment counter` is not.
+- Every unimplemented path carries a `TODO(topic):` marker with enough context to act on,
+  and the corresponding doc entry says it is unimplemented. No silent stubs.
+- TypeScript is `strict`. No `any` in the public surface.
+- Config options are additive and persisted; adding one means touching `types.ts`,
+  `Config.kt`, `Config.swift` and `docs/parity.md`.
+- Diagrams live in `diagrams/*.drawio` (draw.io / diagrams.net, multi-page). Edit the
+  `.drawio`, do not hand-edit exported images.

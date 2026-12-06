@@ -1,0 +1,220 @@
+# expo-background-geolocation
+
+Battery-conscious background location tracking for Expo, built on **Expo Modules**
+(Kotlin + Swift, no TurboModule codegen). MIT licensed, no proprietary binary
+dependency.
+
+## ⚠️ Build status — read this first
+
+| | Status |
+|---|---|
+| TypeScript (`src/`, `plugin/`) | ✅ compiles clean (`tsc`, strict) |
+| Kotlin (`android/`) | ⚠️ **never compiled.** No Gradle/Android SDK run yet |
+| Swift (`ios/`) | ⚠️ **never compiled.** No Xcode run yet |
+| On-device testing | ❌ none |
+
+This is a scaffold with the architecture and the core algorithm written out, not
+a shipping library. Expect compile errors on the first `expo run:android` /
+`expo run:ios` — API-surface mistakes in `expo-modules-core`, `play-services-location`
+and CoreLocation are near-certain and are the point of the first build pass.
+
+**Do not publish this to npm or ship it to users until both native targets build
+and you have driven a real device around with it.** Prior art in this space is
+littered with repos whose READMEs claim feature parity over code that has never
+been through a compiler; don't add another.
+
+## What works by design, and what doesn't
+
+Implemented:
+
+- Two-state motion machine with stop detection and an elastic distance filter
+  ([docs/state-machine.md](docs/state-machine.md)) — the core battery mechanism
+- Android foreground service (`foregroundServiceType="location"`), persistent
+  notification with a stop action
+- iOS continuous updates + `CLCircularRegion` stationary region +
+  significant-change backstop, with background relaunch handling via an
+  `ExpoAppDelegateSubscriber`
+- Activity recognition on both platforms (Play Services activity transitions /
+  `CMMotionActivityManager`)
+- SQLite upload queue with claim/release semantics so a crash mid-upload loses
+  nothing, plus pruning by age and count
+- HTTP sync — `WorkManager` on Android, `URLSession` + background-task assertion
+  on iOS
+- Geofencing API persisted across reboots
+- Odometer with jitter rejection
+- Two-step Android 10+ background-location permission flow
+- Expo config plugin for both platforms, with opt-outs
+
+Explicitly **not** done (each marked `TODO` at its site):
+
+- **Android headless JS** (`HeadlessDispatcher.kt`) — events are persisted and
+  will sync, but the `registerHeadlessTask` callback does not fire yet. The
+  integration point is expo-modules-core's `AppLoaderProvider`; see the file for
+  the two version-specific hazards to settle first.
+- **Geofence paging** — Android monitors 100 regions, iOS only 20. Beyond that
+  limit extra geofences are silently inactive (iOS logs a warning). Needs
+  nearest-N monitoring re-evaluated on each `motionchange`.
+- **`watchPosition`** — returns a stub; callers get the normal `location` stream.
+- **GMS-free Android** — no `LocationManager` fallback for devices without Play
+  Services.
+- **iOS background `URLSession`** — uploads currently need the app to be awake.
+- **Force-quit survival** — see below.
+
+## The iOS force-quit problem
+
+Apple documents relaunch of a terminated app only for the significant-change,
+visits and region-monitoring services, and only with `Always` authorization.
+As of iOS 26 there are credible developer reports that **this relaunch no longer
+happens at all**, for significant-change and region monitoring alike.
+
+Verify this on a real iOS 26 device before building anything on top of it. If it
+holds, the only remaining route for force-quit delivery is a
+`CLLocationPushServiceExtension` — a separate extension process woken by an APNs
+location push — which needs the `com.apple.developer.location.push` entitlement,
+a shared App Group, `Always` authorization, *and* server infrastructure to send
+the pushes. It is a pull model: no server, no location.
+
+This library targets "works while backgrounded or suspended", not "survives
+force-quit". That is a deliberate scope decision.
+
+## Install
+
+```sh
+npx expo install expo-background-geolocation
+```
+
+Add the plugin to `app.json`:
+
+```json
+{
+  "expo": {
+    "plugins": [
+      ["expo-background-geolocation", {
+        "locationAlwaysAndWhenInUsePermission": "We record your route in the background so your trips are complete even when the app is closed.",
+        "motionPermission": "Motion data lets us detect when you stop moving, which saves a lot of battery."
+      }]
+    ]
+  }
+}
+```
+
+Requires a development build — this cannot work in Expo Go.
+
+## Usage
+
+```ts
+import BackgroundGeolocation from 'expo-background-geolocation';
+
+// Module scope, once.
+const sub = BackgroundGeolocation.onLocation(
+  (location) => console.log('[location]', location.coords),
+  (error) => console.warn('[location error]', error)
+);
+
+BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
+  console.log(isMoving ? 'started moving' : 'went stationary', location.coords);
+});
+
+await BackgroundGeolocation.ready({
+  desiredAccuracy: -1,
+  distanceFilter: 10,
+  stopTimeout: 5,
+  stationaryRadius: 150,
+  url: 'https://api.example.com/locations',
+  autoSync: true,
+  stopOnTerminate: false,
+  startOnBoot: true,
+  notification: { title: 'Trip in progress', text: 'Recording your route' },
+});
+
+const status = await BackgroundGeolocation.requestPermission();
+await BackgroundGeolocation.start();
+```
+
+## Documentation
+
+| Document | Covers |
+|---|---|
+| [`CLAUDE.md`](CLAUDE.md) | Working agreement for Claude Code: invariants, roadmap, anti-goals |
+| [`docs/architecture.md`](docs/architecture.md) | The six layers, why the controller is a singleton, durable state, queue semantics |
+| [`docs/modules.md`](docs/modules.md) | Every module and function, with what is unimplemented marked |
+| [`docs/flows.md`](docs/flows.md) | Cold start, start/stop, going stationary, waking, sync, geofences, permissions |
+| [`docs/state-machine.md`](docs/state-machine.md) | The algorithm, the elasticity curve, and the iOS 17+ tiering |
+| [`docs/parity.md`](docs/parity.md) | All 81 commercial-SDK config options with a verdict, plus anti-goals |
+| [`docs/platform-compliance.md`](docs/platform-compliance.md) | Play Console and App Review requirements, version timeline, release checklist |
+| [`diagrams/`](diagrams/) | Multi-page draw.io source for every diagram |
+
+## Architecture
+
+```
+src/                      TypeScript API — the only layer apps touch
+  types.ts                Config, Location, Geofence, events
+  index.ts                BackgroundGeolocation facade
+  BackgroundGeolocationModule.ts    requireNativeModule binding
+
+android/.../
+  BackgroundGeolocationModule.kt    Expo DSL façade. No logic.
+  TrackingController.kt             Process-wide orchestrator (singleton)
+  MotionStateMachine.kt             ★ the core algorithm. Pure, JVM-testable
+  TrackingService.kt                Foreground service + notification
+  LocationEngine.kt                 FusedLocationProvider + activity transitions
+  GeofenceEngine.kt                 GeofencingClient
+  LocationStore.kt                  SQLite queue + geofence registry
+  SyncWorker.kt                     WorkManager HTTP upload
+  TransitionReceiver.kt             Geofence/activity broadcasts (wake path)
+  BootReceiver.kt                   startOnBoot
+
+ios/
+  BackgroundGeolocationModule.swift Expo DSL façade. No logic.
+  TrackingController.swift          Process-wide orchestrator (singleton)
+  MotionStateMachine.swift          ★ twin of the Kotlin one — change together
+  LocationEngine.swift              CLLocationManager + CMMotionActivityManager
+  GeofenceEngine.swift              Region monitoring
+  LocationStore.swift               SQLite queue + geofence registry
+  SyncService.swift                 URLSession upload
+  BackgroundGeolocationAppDelegate.swift   background-relaunch entry point
+
+plugin/                   Expo config plugin (manifest, Info.plist)
+```
+
+Two invariants worth preserving:
+
+1. **No tracking logic in the module files.** The Expo module is created and
+   destroyed with the React context; tracking must not be. Everything lives in
+   the `TrackingController` singleton, with durable state in
+   SharedPreferences/UserDefaults and SQLite.
+2. **The two state machines are twins.** They are deliberately line-for-line
+   comparable. When they drift, the platforms behave differently and the library
+   stops being trustworthy.
+
+## First build checklist
+
+1. `cd example && npx expo run:android` — fix Kotlin compile errors
+2. `npx expo run:ios` — fix Swift compile errors
+3. Grant permissions, `start()`, walk 200m, confirm `location` events
+4. Sit still 6 minutes, confirm `motionchange isMoving:false` and that GPS stops
+5. Walk out of the stationary radius, confirm it wakes
+6. Background the app, repeat 3–5
+7. Android: `adb shell am kill <pkg>`, walk, confirm the geofence wakes the process
+8. iOS 26: force-quit, walk 1km, see whether anything arrives (see above)
+9. Then, and only then, worry about tuning
+
+## Writing tests
+
+`MotionStateMachine` on both platforms takes an injectable clock and touches no
+platform APIs, so the whole decision layer is unit-testable without a device:
+
+```kotlin
+val machine = MotionStateMachine(Config(stopTimeout = 1f), clock = { fakeNow })
+machine.start()
+machine.onLocation(fix(speed = 0f, at = fakeNow))
+fakeNow += 61_000
+assertTrue(machine.onTick().any { it is Effect.SetStationaryGeofence })
+```
+
+Start there. It is the cheapest place to catch the bugs that otherwise require
+a car and an afternoon.
+
+## License
+
+MIT

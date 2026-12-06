@@ -1,0 +1,366 @@
+package expo.modules.backgroundgeolocation
+
+import android.content.Context
+import android.content.Intent
+import android.location.Location as AndroidLocation
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import expo.modules.backgroundgeolocation.Config.Companion.isEnabled
+import expo.modules.backgroundgeolocation.Config.Companion.motionState
+import expo.modules.backgroundgeolocation.Config.Companion.odometer
+import expo.modules.backgroundgeolocation.Config.Companion.trackingMode
+import org.json.JSONObject
+
+/**
+ * Process-wide orchestrator.
+ *
+ * This is a singleton rather than state on the Expo module because it must
+ * outlive the React context. The foreground service, the geofence receiver and
+ * the boot receiver can all run in a process where JS has never been loaded;
+ * they drive this object directly, and it only *forwards* to JS if a module
+ * happens to be attached.
+ *
+ * Anything that must survive process death lives in SharedPreferences (config,
+ * enabled flag, motion state, odometer) or SQLite (queue, geofences) — never
+ * in a field here.
+ */
+object TrackingController : LocationEngine.Listener {
+
+    private const val TAG = "ExpoBgGeo"
+
+    /** Attached when a React context exists. Null in headless/boot contexts. */
+    @Volatile
+    var eventSink: ((String, Map<String, Any?>) -> Unit)? = null
+
+    private lateinit var appContext: Context
+    private lateinit var machine: MotionStateMachine
+    private lateinit var locationEngine: LocationEngine
+    private lateinit var geofenceEngine: GeofenceEngine
+    private lateinit var store: LocationStore
+
+    private var config: Config = Config()
+    private var initialized = false
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (!initialized) return
+            apply(machine.onTick())
+            handler.postDelayed(this, TICK_INTERVAL_MS)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Setup
+    // -----------------------------------------------------------------------
+
+    @Synchronized
+    fun initialize(context: Context) {
+        if (initialized) return
+        appContext = context.applicationContext
+        config = Config.load(appContext)
+        store = LocationStore.get(appContext)
+        // Any batch left in-flight by a crash during upload is ours again.
+        store.releaseAll()
+        locationEngine = LocationEngine(appContext).also { it.listener = this }
+        geofenceEngine = GeofenceEngine(appContext)
+        machine = MotionStateMachine(config)
+        machine.restore(
+            state = when (appContext.motionState) {
+                "moving" -> MotionStateMachine.State.MOVING
+                "stationary" -> MotionStateMachine.State.STATIONARY
+                else -> MotionStateMachine.State.STOPPED
+            },
+            odometer = appContext.odometer,
+        )
+        initialized = true
+        log("initialized; restored state=${machine.state} odometer=${machine.odometer}")
+    }
+
+    fun requireInit(context: Context) {
+        if (!initialized) initialize(context)
+    }
+
+    // -----------------------------------------------------------------------
+    // Public control surface (called from the Expo module and from receivers)
+    // -----------------------------------------------------------------------
+
+    fun applyConfig(patch: Map<String, Any?>): Config {
+        config = if (patch["reset"] == true) {
+            Config.merge(Config(), patch - "reset")
+        } else {
+            Config.merge(config, patch)
+        }
+        Config.save(appContext, config)
+        machine.updateConfig(config)
+        return config
+    }
+
+    fun resetConfig(patch: Map<String, Any?>): Config {
+        Config.clear(appContext)
+        config = Config.merge(Config(), patch)
+        Config.save(appContext, config)
+        machine.updateConfig(config)
+        return config
+    }
+
+    fun currentConfig(): Config = config
+
+    fun start(trackingMode: Int = 1) {
+        appContext.isEnabled = true
+        appContext.trackingMode = trackingMode
+
+        if (trackingMode == 1) {
+            if (!locationEngine.hasForegroundPermission) {
+                emit("locationerror", mapOf("code" to 1, "message" to "Location permission denied"))
+                return
+            }
+            TrackingService.start(appContext)
+            apply(machine.start())
+            locationEngine.startActivityUpdates(config)
+            handler.removeCallbacks(ticker)
+            handler.postDelayed(ticker, TICK_INTERVAL_MS)
+        }
+
+        geofenceEngine.syncUserGeofences(store.geofences())
+        emit("enabledchange", mapOf("enabled" to true))
+    }
+
+    fun stop() {
+        appContext.isEnabled = false
+        apply(machine.stop())
+        locationEngine.stopActivityUpdates()
+        geofenceEngine.removeAll()
+        handler.removeCallbacks(ticker)
+        TrackingService.stop(appContext)
+        persistState()
+        emit("enabledchange", mapOf("enabled" to false))
+    }
+
+    fun changePace(isMoving: Boolean) = apply(machine.changePace(isMoving))
+
+    fun onStationaryExit() {
+        apply(machine.onStationaryExit(null))
+        // The service may not be running if the process was just started by the
+        // geofence broadcast. See TrackingService.start for the Android 12+
+        // background-start caveat.
+        if (appContext.isEnabled) TrackingService.start(appContext)
+    }
+
+    fun onUserGeofence(identifier: String, transition: String, location: AndroidLocation?) {
+        val record = store.geofence(identifier) ?: return
+        val fix = location?.toRecord(isMoving = machine.state == MotionStateMachine.State.MOVING)
+            ?.copy(geofenceIdentifier = identifier, geofenceAction = transition)
+        if (fix != null) {
+            store.insert(fix)
+            store.prune(config)
+            maybeSync()
+        }
+        emit(
+            "geofence",
+            mapOf(
+                "identifier" to identifier,
+                "action" to transition,
+                "location" to fix?.let { Serialization.locationToMap(it) },
+                "extras" to Serialization.jsonToMap(record.extras?.let { JSONObject(it) }),
+            )
+        )
+    }
+
+    fun state(): Map<String, Any?> = buildMap {
+        putAll(Serialization.jsonToMap(config.toJson()))
+        put("enabled", appContext.isEnabled)
+        put("trackingMode", appContext.trackingMode)
+        put("motionState", machine.state.name.lowercase())
+        put("odometer", machine.odometer)
+        put("pendingCount", store.count())
+    }
+
+    fun odometer(): Float = machine.odometer
+
+    fun setOdometer(value: Float): Float {
+        machine.setOdometer(value)
+        appContext.odometer = value
+        return value
+    }
+
+    val locations get() = store
+    val geofences get() = geofenceEngine
+
+    fun requestSingleFix(timeoutMs: Long, persist: Boolean, onResult: (LocationRecord?) -> Unit) {
+        locationEngine.requestSingleFix(config, timeoutMs) { location ->
+            val record = location?.toRecord(isMoving = false)?.copy(isSample = !persist)
+            if (record != null && persist) {
+                store.insert(record)
+                store.prune(config)
+                maybeSync()
+            }
+            onResult(record)
+        }
+    }
+
+    fun providerState(): Map<String, Any?> = mapOf(
+        "enabled" to locationEngine.providersEnabled,
+        "gps" to locationEngine.providersEnabled,
+        "network" to locationEngine.providersEnabled,
+        "status" to when {
+            !locationEngine.hasForegroundPermission -> 2 // Denied
+            locationEngine.hasBackgroundPermission -> 3  // Always
+            else -> 4                                     // WhenInUse
+        },
+        // Android has no per-app accuracy toggle equivalent to iOS's reduced
+        // accuracy; COARSE-only is the nearest analogue.
+        "accuracyAuthorization" to if (locationEngine.hasForegroundPermission) 0 else 1,
+    )
+
+    // -----------------------------------------------------------------------
+    // LocationEngine.Listener
+    // -----------------------------------------------------------------------
+
+    override fun onLocation(location: AndroidLocation) {
+        apply(
+            machine.onLocation(
+                MotionStateMachine.Fix(
+                    timestamp = location.time,
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    accuracy = location.accuracy,
+                    speed = if (location.hasSpeed()) location.speed else null,
+                    altitude = if (location.hasAltitude()) location.altitude else null,
+                    heading = if (location.hasBearing()) location.bearing else null,
+                )
+            )
+        )
+    }
+
+    override fun onLocationError(code: Int, message: String) {
+        emit("locationerror", mapOf("code" to code, "message" to message))
+    }
+
+    override fun onActivity(type: String, confidence: Int) {
+        emit("activitychange", mapOf("type" to type, "confidence" to confidence))
+        apply(machine.onActivityChange(type, confidence))
+    }
+
+    // -----------------------------------------------------------------------
+    // Effect execution
+    // -----------------------------------------------------------------------
+
+    private fun apply(effects: List<MotionStateMachine.Effect>) {
+        for (effect in effects) {
+            when (effect) {
+                is MotionStateMachine.Effect.StartLocationUpdates ->
+                    locationEngine.startUpdates(config, effect.distanceFilter, effect.intervalMs)
+
+                MotionStateMachine.Effect.StopLocationUpdates ->
+                    locationEngine.stopUpdates()
+
+                is MotionStateMachine.Effect.SetStationaryGeofence ->
+                    geofenceEngine.setStationaryGeofence(
+                        effect.latitude, effect.longitude, effect.radius
+                    )
+
+                MotionStateMachine.Effect.ClearStationaryGeofence ->
+                    geofenceEngine.clearStationaryGeofence()
+
+                is MotionStateMachine.Effect.EmitMotionChange -> {
+                    val record = effect.fix.toRecord(effect.isMoving)
+                    emit(
+                        "motionchange",
+                        mapOf(
+                            "isMoving" to effect.isMoving,
+                            "location" to Serialization.locationToMap(record)
+                        )
+                    )
+                    TrackingService.updateNotification(appContext, effect.isMoving)
+                }
+
+                is MotionStateMachine.Effect.RecordLocation -> {
+                    val record = effect.fix.toRecord(effect.isMoving)
+                    store.insert(record)
+                    store.prune(config)
+                    emit("location", Serialization.locationToMap(record))
+                    maybeSync()
+                }
+
+                is MotionStateMachine.Effect.Log -> log(effect.message)
+            }
+        }
+        if (effects.isNotEmpty()) persistState()
+    }
+
+    private fun persistState() {
+        appContext.motionState = machine.state.name.lowercase()
+        appContext.odometer = machine.odometer
+    }
+
+    private fun maybeSync() {
+        if (config.url == null || !config.autoSync) return
+        val pending = store.count()
+        if (pending >= maxOf(1, config.autoSyncThreshold)) {
+            SyncWorker.enqueue(appContext)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Helpers
+    // -----------------------------------------------------------------------
+
+    private fun MotionStateMachine.Fix.toRecord(isMoving: Boolean) = LocationRecord(
+        timestamp = timestamp,
+        latitude = latitude,
+        longitude = longitude,
+        accuracy = accuracy,
+        altitude = altitude,
+        speed = speed,
+        heading = heading,
+        activityType = "unknown",
+        odometer = machine.odometer,
+        isMoving = isMoving,
+        batteryIsCharging = batteryCharging(),
+        batteryLevel = batteryLevel(),
+    )
+
+    private fun AndroidLocation.toRecord(isMoving: Boolean) = LocationRecord(
+        timestamp = time,
+        latitude = latitude,
+        longitude = longitude,
+        accuracy = accuracy,
+        altitude = if (hasAltitude()) altitude else null,
+        speed = if (hasSpeed()) speed else null,
+        heading = if (hasBearing()) bearing else null,
+        odometer = machine.odometer,
+        isMoving = isMoving,
+        batteryIsCharging = batteryCharging(),
+        batteryLevel = batteryLevel(),
+    )
+
+    private fun batteryLevel(): Float {
+        val bm = appContext.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            ?: return -1f
+        val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return if (pct in 0..100) pct / 100f else -1f
+    }
+
+    private fun batteryCharging(): Boolean {
+        val bm = appContext.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            ?: return false
+        return if (Build.VERSION.SDK_INT >= 23) bm.isCharging else false
+    }
+
+    fun emit(event: String, payload: Map<String, Any?>) {
+        eventSink?.invoke(event, payload)
+        if (config.enableHeadless && eventSink == null) {
+            HeadlessDispatcher.dispatch(appContext, event, payload)
+        }
+    }
+
+    private fun log(message: String) {
+        if (config.logLevel >= 3) Log.d(TAG, message)
+    }
+
+    private const val TICK_INTERVAL_MS = 30_000L
+}

@@ -1,0 +1,9 @@
+node_modules/
+build/
+*.tsbuildinfo
+.expo/
+android/.gradle/
+android/build/
+ios/Pods/
+*.log
+__pycache__/

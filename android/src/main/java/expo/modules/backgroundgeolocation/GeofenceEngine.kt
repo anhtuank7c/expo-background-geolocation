@@ -1,0 +1,107 @@
+package expo.modules.backgroundgeolocation
+
+import android.annotation.SuppressLint
+import android.content.Context
+import com.google.android.gms.location.Geofence
+import com.google.android.gms.location.GeofencingClient
+import com.google.android.gms.location.GeofencingRequest
+import com.google.android.gms.location.LocationServices
+
+/**
+ * OS geofence registration.
+ *
+ * Two distinct uses, kept separate on purpose:
+ *
+ *  1. **The stationary geofence** — one internal fence, id [STATIONARY_ID],
+ *     placed around the last known fix while STATIONARY. Its exit is what wakes
+ *     tracking back up.
+ *  2. **User geofences** — the public addGeofence API.
+ *
+ * Android caps an app at 100 simultaneously-monitored geofences. Beyond that,
+ * the usual approach is to monitor only the N nearest and re-evaluate as the
+ * device moves ("geofence paging"). That is not implemented yet — see the TODO
+ * in [syncUserGeofences] — so for now we register up to the cap and warn.
+ */
+class GeofenceEngine(private val context: Context) {
+
+    private val client: GeofencingClient by lazy {
+        LocationServices.getGeofencingClient(context)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun setStationaryGeofence(latitude: Double, longitude: Double, radius: Float) {
+        clearStationaryGeofence()
+        val fence = Geofence.Builder()
+            .setRequestId(STATIONARY_ID)
+            .setCircularRegion(latitude, longitude, radius)
+            .setExpirationDuration(Geofence.NEVER_EXPIRE)
+            // EXIT only: entering our own stationary fence is meaningless.
+            .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_EXIT)
+            // Suppress the initial-state callback; we know we are inside it.
+            .setLoiteringDelay(0)
+            .build()
+
+        val request = GeofencingRequest.Builder()
+            .setInitialTrigger(0)
+            .addGeofence(fence)
+            .build()
+
+        client.addGeofences(request, TransitionReceiver.geofencePendingIntent(context))
+    }
+
+    fun clearStationaryGeofence() {
+        runCatching { client.removeGeofences(listOf(STATIONARY_ID)) }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun syncUserGeofences(records: List<GeofenceRecord>) {
+        if (records.isEmpty()) return
+        // TODO(paging): when records.size > MAX_OS_GEOFENCES, register only the
+        // nearest MAX_OS_GEOFENCES - 1 (leaving a slot for the stationary
+        // fence) and re-sync on each motionchange. Emit geofenceschange with
+        // the on/off split so JS can mirror what the OS is actually watching.
+        val fences = records.take(MAX_OS_GEOFENCES - 1).map { record ->
+            var transitions = 0
+            if (record.notifyOnEntry) transitions = transitions or Geofence.GEOFENCE_TRANSITION_ENTER
+            if (record.notifyOnExit) transitions = transitions or Geofence.GEOFENCE_TRANSITION_EXIT
+            if (record.notifyOnDwell) transitions = transitions or Geofence.GEOFENCE_TRANSITION_DWELL
+            if (transitions == 0) transitions = Geofence.GEOFENCE_TRANSITION_ENTER
+
+            Geofence.Builder()
+                .setRequestId(record.identifier)
+                .setCircularRegion(record.latitude, record.longitude, record.radius)
+                .setExpirationDuration(Geofence.NEVER_EXPIRE)
+                .setTransitionTypes(transitions)
+                .setLoiteringDelay(record.loiteringDelay)
+                .build()
+        }
+
+        val request = GeofencingRequest.Builder()
+            .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
+            .addGeofences(fences)
+            .build()
+
+        client.addGeofences(request, TransitionReceiver.geofencePendingIntent(context))
+    }
+
+    fun removeUserGeofences(identifiers: List<String>) {
+        if (identifiers.isEmpty()) return
+        runCatching { client.removeGeofences(identifiers) }
+    }
+
+    fun removeAll() {
+        runCatching { client.removeGeofences(TransitionReceiver.geofencePendingIntent(context)) }
+    }
+
+    companion object {
+        const val STATIONARY_ID = "__expo_bg_geo_stationary__"
+        const val MAX_OS_GEOFENCES = 100
+
+        fun transitionName(transition: Int): String = when (transition) {
+            Geofence.GEOFENCE_TRANSITION_ENTER -> "ENTER"
+            Geofence.GEOFENCE_TRANSITION_EXIT -> "EXIT"
+            Geofence.GEOFENCE_TRANSITION_DWELL -> "DWELL"
+            else -> "UNKNOWN"
+        }
+    }
+}
