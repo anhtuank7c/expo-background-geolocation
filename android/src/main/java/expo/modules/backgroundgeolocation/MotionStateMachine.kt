@@ -239,6 +239,29 @@ class MotionStateMachine(
         } else emptyList()
     }
 
+    /**
+     * The platform told us whether the device is stationary.
+     *
+     * **Android never calls this.** FusedLocationProvider gives no "the OS is
+     * confident you have stopped" signal, so Android stop detection stays with
+     * [onLocation] / [onTick]. The input exists on this machine only so the two
+     * stay line-for-line twins (see the class KDoc): on iOS 17+,
+     * `CLLocationUpdate.liveUpdates` pauses itself when the device stops and
+     * resumes on its own, and that tier calls this input in place of the
+     * software [stopTimeout] countdown — the OS has motion-sensor data we do
+     * not. If a future Android API offers the same confirmation, wire it here.
+     *
+     * Idempotent: a confirmation matching the current state is a no-op.
+     */
+    fun onPlatformStationary(isStationary: Boolean): List<Effect> {
+        if (state == State.STOPPED) return emptyList()
+        return if (isStationary) {
+            toStationary("platform reported stationary")
+        } else {
+            toMoving("platform reported moving")
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Internals
     // -----------------------------------------------------------------------
