@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 39 · 🟢 0 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 41 · 🟢 0 · 🟡 7 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -56,13 +56,13 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 
 | Option | Trạng thái | Ghi chú |
 |---|---|---|
-| `isMoving` | 🟡 | Bắt đầu thẳng ở trạng thái moving. Hiện `changePace` phủ việc này theo kiểu mệnh lệnh; một flag trạng-thái-khởi-đầu thực sự cần đường first-fix-rồi-arm trong `start()` (cả hai twin), không phải một dòng |
+| `isMoving` | ✅ | Trạng thái khởi đầu: `true` (mặc định) stream tới khi stop-detection lắng; `false` arm stationary geofence ngay ở fix hợp lệ đầu tiên (first-fix-rồi-arm trong `start()`/`onLocation`, cả hai twin). Có test JVM. Lớp quyết định đã verify; đường geofence nó arm thì CHƯA verify trên thiết bị |
 | `stopTimeout` | ✅ | |
 | `stopDetectionDelay` | ✅ | |
 | `disableStopDetection` | ✅ | |
 | `stopOnStationary` | ✅ | Khi đứng yên thì kết thúc cả phiên (qua effect `RequestStop` → `stop()` của host) thay vì gắn geofence. Cả hai nền tảng (twin) |
 | `stopAfterElapsedMinutes` | ✅ | Kết thúc phiên sau N phút kể từ khi bắt đầu, kiểm tra ở mỗi tick. Đồng hồ trong bộ nhớ (reset khi tiến trình khởi động lại). Cả hai nền tảng (twin) |
-| `motionTriggerDelay` | 🟡 | Debounce trước `toMoving` — một chuyển trạng thái trễ có thể hủy ở cả hai state machine, kèm test riêng; việc thực sự, không phải flag |
+| `motionTriggerDelay` | ✅ | Debounce (ms) trước khi một wake trigger tự động engage moving; một `still` đủ tin cậy sẽ hủy nó. Chuyển trạng thái trễ có thể hủy ở cả hai twin, xác nhận trên tick nội bộ (nên độ phân giải thô, ~khoảng tick). Có test JVM |
 | `triggerActivities` | ✅ | Khi được đặt, chỉ các loại hoạt động này mới đánh thức theo dõi khỏi trạng thái đứng yên; rỗng = bất kỳ. Cả hai nền tảng (twin) |
 | `activityRecognitionInterval` | ✅ | |
 | `minimumActivityRecognitionConfidence` | ✅ | `minimumActivityConfidence` |

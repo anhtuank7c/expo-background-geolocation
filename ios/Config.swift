@@ -25,6 +25,11 @@ struct Config: Codable {
   var heartbeatInterval: Double = 0
 
   // Motion / stop detection
+  /// Start directly in the moving state (true, default) vs. take a first fix and
+  /// arm the stationary geofence immediately (false). Twin of the Kotlin field.
+  var isMoving: Bool = true
+  /// Debounce in ms before an automatic wake trigger engages moving; 0 disables.
+  var motionTriggerDelay: Int = 0
   var stationaryRadius: Double = 150
   var stopTimeout: Double = 5
   var stopDetectionDelay: Double = 0

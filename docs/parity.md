@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 39 · 🟢 0 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 41 · 🟢 0 · 🟡 7 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -56,13 +56,13 @@ decade of device-level tuning, not an algorithm.
 
 | Option | Status | Notes |
 |---|---|---|
-| `isMoving` | 🟡 | Start directly in moving. `changePace` covers it imperatively today; a true initial-state flag needs a first-fix-then-arm path in `start()` (both twins), not a one-liner |
+| `isMoving` | ✅ | Initial state: `true` (default) streams until stop-detection settles; `false` arms the stationary geofence on the first usable fix (first-fix-then-arm in `start()`/`onLocation`, both twins). JVM-tested. Decision layer verified; the geofence path it arms is device-UNVERIFIED |
 | `stopTimeout` | ✅ | |
 | `stopDetectionDelay` | ✅ | |
 | `disableStopDetection` | ✅ | |
 | `stopOnStationary` | ✅ | Parking ends the whole session (via the `RequestStop` effect → host `stop()`) instead of arming a geofence. Both platforms (twin) |
 | `stopAfterElapsedMinutes` | ✅ | Ends the session N minutes after it starts, checked on the tick. In-memory clock (resets on process relaunch). Both platforms (twin) |
-| `motionTriggerDelay` | 🟡 | Debounce before `toMoving` — a cancellable delayed transition in both state machines, with its own tests; real work, not a flag |
+| `motionTriggerDelay` | ✅ | Debounce (ms) before an automatic wake trigger engages moving; a confident `still` cancels it. Cancellable delayed transition in both twins, confirmed on the internal tick (so resolution is coarse, ~tick interval). JVM-tested |
 | `triggerActivities` | ✅ | When set, only these activity types wake tracking from stationary; empty = any. Both platforms (twin) |
 | `activityRecognitionInterval` | ✅ | |
 | `minimumActivityRecognitionConfidence` | ✅ | `minimumActivityConfidence` |
