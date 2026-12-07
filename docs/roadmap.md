@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started. **Update this table in 
 | Milestone | Status | Notes |
 |---|---|---|
 | Phase 0 — prerequisites | ✅ done | TS compiles; Android builds + runs on a real device; iOS builds + runs on a simulator; `example/` runs; JVM unit-test harness for `MotionStateMachine` now in place (`:expo-background-geolocation:testDebugUnitTest`) |
-| M1 — Tiered iOS rewrite (modern CoreLocation) | 🟡 in progress | Sliced into 4 PRs. ✅ **1a**: `onPlatformStationary()` twin input + Kotlin unit-test harness (9 tests green). ✅ **1b**: `LocationDriver`/`RegionMonitor` seam — the controller drives effects through protocols; `LocationEngine`/`GeofenceEngine` are the Legacy conformers (behavior identical, sim-compiles). Left: **2** `LiveUpdatesDriver` + `CLMonitor` (iOS 17+), **3** `CLServiceSession` + relaunch + `@MainActor` + Store/Config fixes (iOS 18+), **4** docs/diagram. Also resolves `TODO(oem-wake)`. Tiers 17/18 need a **physical iPhone** to verify |
+| M1 — Tiered iOS rewrite (modern CoreLocation) | 🟡 in progress | Sliced into 4 PRs. ✅ **1a**: `onPlatformStationary()` twin input + Kotlin unit-test harness (9 tests green). ✅ **1b**: `LocationDriver`/`RegionMonitor` seam — controller drives effects through protocols; `LocationEngine`/`GeofenceEngine` are the Legacy conformers. 🟡 **2a** (⚠️ compiles on sim, **UNVERIFIED on device**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + iOS-17 tiering — machine demoted to policy via `platformManagesMotion` (twin flag), `onPlatformStationary` wired to the platform's pause/resume, `apply()` ignores hardware effects on the managed tier. Left: **2b** `CLMonitor`-backed region monitor, **3** `CLServiceSession` + relaunch (`TODO(live-relaunch)`) + `@MainActor` + Store/Config fixes (iOS 18+), **4** docs/diagram. Also resolves `TODO(oem-wake)`. Tiers 17/18 need a **physical iPhone** to verify (`TODO(live-verify)`) |
 | M2 — Geofence paging ("infinite geofencing") | ⬜ not started | `TODO(paging)` ×2 |
 | M3 — Android headless JS | ⬜ not started | `HeadlessDispatcher` stub; `TODO(headless)` ×2 |
 | M4 — Cheap parity wins | 🟡 in progress | ✅ `isAutoStartEnabled()`. Left: ~18 config options, `requestPermission` disclosure step, `enableBackgroundLocation:false` primary-path docs, speed-jump filter (`TODO(speed-jump)` ×2) |
@@ -20,6 +20,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started. **Update this table in 
 **Verification gaps** (not milestones — honesty-tracked, see [CLAUDE.md status](../CLAUDE.md)):
 
 - ⬜ iOS background/suspended delivery on a **physical iPhone** (iOS has only run on a simulator)
+- ⬜ iOS 17+ `liveUpdates` path (slice 2a) — written, compiles on the sim, **never run on a device**; the self-pause/resume and background session can't be exercised on a simulator (`TODO(live-verify)`, `TODO(live-relaunch)`)
 - ⬜ iOS `CMMotionActivityManager → onActivity` **delivery** (needs a device; persistence twin is sim-verified)
 - ⬜ **HTTP sync** end to end (no server wired)
 

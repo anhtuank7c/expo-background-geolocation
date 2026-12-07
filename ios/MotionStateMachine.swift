@@ -82,6 +82,13 @@ final class MotionStateMachine {
   private var exitSeenAt: Date?
   private var currentDistanceFilter: Double = 0
 
+  /// iOS 17+ only: when the platform owns pause/resume (`liveUpdates`), the
+  /// machine demotes to policy — it stops running the software stop-timer and
+  /// lets `onPlatformStationary` be the sole moving↔stationary trigger, because
+  /// the OS has sensor data we do not. Never set on the Legacy tier; the Android
+  /// twin never sets it (FusedLocationProvider has no equivalent signal).
+  private var platformManagesMotion = false
+
   /// ~5 m/s ≈ 18 km/h. Below this, no elasticity is applied.
   private static let referenceSpeed: Double = 5
   private static let maxElasticitySteps: Double = 20
@@ -102,6 +109,11 @@ final class MotionStateMachine {
 
   func setOdometer(_ value: Double) {
     odometer = value
+  }
+
+  /// See `platformManagesMotion`. Set true only on the iOS 17+ tier.
+  func setPlatformManagesMotion(_ enabled: Bool) {
+    platformManagesMotion = enabled
   }
 
   // MARK: - Transitions
@@ -152,6 +164,11 @@ final class MotionStateMachine {
 
     guard !config.disableStopDetection else { return effects }
 
+    // On the platform-managed tier the OS decides when we have stopped
+    // (onPlatformStationary); running the software stop-timer too would race it
+    // and could tear down the liveUpdates session. Still record + odometer above.
+    guard !platformManagesMotion else { return effects }
+
     let speed = fix.speed ?? inferredSpeed(fix)
 
     if speed < config.stopSpeedThreshold {
@@ -193,7 +210,8 @@ final class MotionStateMachine {
   }
 
   func onTick() -> [Effect] {
-    guard state == .moving, !config.disableStopDetection, let since = slowSince else { return [] }
+    guard state == .moving, !config.disableStopDetection, !platformManagesMotion,
+          let since = slowSince else { return [] }
     guard now().timeIntervalSince(since) >= config.stopTimeout * 60 else { return [] }
     return toStationary("stop timer elapsed with no further movement")
   }

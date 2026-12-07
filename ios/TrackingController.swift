@@ -9,7 +9,7 @@ import UIKit
  relaunch the app straight into the background for a region event: the module
  may be constructed long after tracking has already resumed, or never.
  */
-final class TrackingController: NSObject, LocationEngine.Listener {
+final class TrackingController: NSObject, LocationEngine.Listener, LocationDriverDelegate {
 
   static let shared = TrackingController()
 
@@ -22,14 +22,30 @@ final class TrackingController: NSObject, LocationEngine.Listener {
   private lazy var geofenceEngine = GeofenceEngine(manager: locationEngine.manager)
 
   // The tiering seam (roadmap M1). Effect application drives location and region
-  // work through these protocols, never the concrete engines, so slice 2 can
-  // assign a LiveUpdatesDriver / CLMonitor-backed monitor here behind
-  // `#available` without touching `apply(_:)`. On iOS 16.4– both point at the
-  // CLLocationManager-backed engines above. `locationEngine` / `geofenceEngine`
+  // work through these protocols, never the concrete engines. On iOS 17+ the
+  // location driver is the liveUpdates-backed one; on 16.4– it is the
+  // CLLocationManager-backed LocationEngine. `locationEngine` / `geofenceEngine`
   // stay for the host concerns the protocols deliberately exclude: the shared
   // manager, authorization, activity updates and boundary-event delivery.
-  private lazy var locationDriver: LocationDriver = locationEngine
+  private lazy var locationDriver: LocationDriver = makeLocationDriver()
   private lazy var regionMonitor: RegionMonitor = geofenceEngine
+
+  /// True on the platform-managed tier (iOS 17+): `liveUpdates` owns pause and
+  /// resume, so the machine is policy-only and `apply(_:)` ignores its
+  /// start/stop/stationary hardware effects.
+  private var isPlatformManaged: Bool {
+    if #available(iOS 17.0, *) { return true }
+    return false
+  }
+
+  private func makeLocationDriver() -> LocationDriver {
+    if #available(iOS 17.0, *) {
+      let driver = LiveUpdatesDriver()
+      driver.driverDelegate = self
+      return driver
+    }
+    return locationEngine  // Legacy: delivers fixes through LocationEngine.Listener
+  }
 
   private lazy var machine = MotionStateMachine(config: config)
   private let store = LocationStore.shared
@@ -54,6 +70,10 @@ final class TrackingController: NSObject, LocationEngine.Listener {
       state: MotionStateMachine.State(rawValue: Config.motionState) ?? .stopped,
       odometer: Config.odometer
     )
+    // On iOS 17+ the platform owns pause/resume; demote the machine to policy so
+    // it does not run the software stop-timer against liveUpdates (see
+    // LiveUpdatesDriver). No-op (false) on Legacy.
+    machine.setPlatformManagesMotion(isPlatformManaged)
     UIDevice.current.isBatteryMonitoringEnabled = true
     log("initialized; restored state=\(machine.state.rawValue) odometer=\(machine.odometer)")
 
@@ -66,15 +86,28 @@ final class TrackingController: NSObject, LocationEngine.Listener {
 
   private func resumeAfterRelaunch() {
     log("resuming after relaunch in state \(machine.state.rawValue)")
-    switch machine.state {
-    case .moving:
-      apply(machine.start())
-    case .stationary:
-      // The region survives relaunch in CoreLocation's own store, but
-      // re-registering is cheap and guards against it having been evicted.
-      locationDriver.startSignificantChangeMonitoring()
-    case .stopped:
-      break
+    if isPlatformManaged {
+      // TODO(live-relaunch): slice 3 rebuilds the liveUpdates loop + background
+      // session (+ iOS 18 CLServiceSession) from the AppDelegate's
+      // didFinishLaunching, which Apple requires to happen early, before JS.
+      // Until then, best-effort restart when the module first initializes:
+      // liveUpdates self-manages pause/resume, so one start covers both states.
+      if machine.state != .stopped {
+        locationDriver.startUpdates(
+          config: config, distanceFilter: machine.effectiveDistanceFilter(speed: nil)
+        )
+      }
+    } else {
+      switch machine.state {
+      case .moving:
+        apply(machine.start())
+      case .stationary:
+        // The region survives relaunch in CoreLocation's own store, but
+        // re-registering is cheap and guards against it having been evicted.
+        locationDriver.startSignificantChangeMonitoring()
+      case .stopped:
+        break
+      }
     }
     locationEngine.startActivityUpdates(config: config)
     regionMonitor.sync(store.geofences())
@@ -129,6 +162,9 @@ final class TrackingController: NSObject, LocationEngine.Listener {
     apply(machine.stop())
     locationEngine.stopActivityUpdates()
     locationDriver.stopSignificantChangeMonitoring()
+    // Explicit, because apply(machine.stop())'s stopLocationUpdates is skipped on
+    // the managed tier; idempotent on Legacy (already stopped by that effect).
+    locationDriver.stopUpdates()
     regionMonitor.removeAll()
     stopTicker()
     persistState()
@@ -165,7 +201,9 @@ final class TrackingController: NSObject, LocationEngine.Listener {
   func requestSingleFix(
     timeout: TimeInterval, persist: Bool, completion: @escaping (LocationRecord?) -> Void
   ) {
-    locationDriver.requestSingleFix(timeout: timeout) { [weak self] location in
+    // One-shot fixes always go through the shared CLLocationManager (a host
+    // concern on every tier), never the continuous driver — see LocationDriver.
+    locationEngine.requestSingleFix(timeout: timeout) { [weak self] location in
       guard let self, let location else { return completion(nil) }
       var record = self.record(from: MotionStateMachine.Fix(from: location), isMoving: false)
       record.isSample = !persist
@@ -214,8 +252,15 @@ final class TrackingController: NSObject, LocationEngine.Listener {
   // MARK: - LocationEngine.Listener
 
   func onLocation(_ location: CLLocation) {
-    // Kept so an activitychange arriving while stationary (no fresh fix) can be
-    // persisted as an audit row anchored to the last known position.
+    ingest(location: location)
+  }
+
+  /// Shared location sink for both delivery paths: the Legacy
+  /// `CLLocationManagerDelegate` (`onLocation`) and the modern
+  /// `LocationDriverDelegate` (`locationDriver(_:didUpdate:)`).
+  private func ingest(location: CLLocation) {
+    // lastLocation is kept so an activitychange arriving while stationary (no
+    // fresh fix) can be persisted as an audit row anchored to the last position.
     lastLocation = location
     apply(machine.onLocation(MotionStateMachine.Fix(from: location)))
   }
@@ -258,6 +303,22 @@ final class TrackingController: NSObject, LocationEngine.Listener {
     emit("providerchange", providerState())
   }
 
+  // MARK: - LocationDriverDelegate (modern / platform-managed tier)
+
+  func locationDriver(_ driver: LocationDriver, didUpdate location: CLLocation) {
+    ingest(location: location)
+  }
+
+  func locationDriver(_ driver: LocationDriver, didFailWithCode code: Int, message: String) {
+    onLocationError(code: code, message: message)
+  }
+
+  func locationDriver(_ driver: LocationDriver, didObservePlatformStationary isStationary: Bool) {
+    // liveUpdates paused (stationary) or resumed (moving) itself: this is the
+    // sole stop/resume trigger on this tier, in place of the software stop-timer.
+    apply(machine.onPlatformStationary(isStationary: isStationary))
+  }
+
   private func handleUserGeofence(identifier: String, action: String) {
     guard let geofence = store.geofence(identifier: identifier) else { return }
     requestSingleFix(timeout: 10, persist: false) { [weak self] fix in
@@ -289,19 +350,28 @@ final class TrackingController: NSObject, LocationEngine.Listener {
     for effect in effects {
       switch effect {
       case .startLocationUpdates(let distanceFilter):
+        // Idempotent on the managed tier: starts the liveUpdates session once,
+        // then only updates the software filter.
         locationDriver.startUpdates(config: config, distanceFilter: distanceFilter)
 
       case .stopLocationUpdates:
-        locationDriver.stopUpdates()
+        // On the managed tier liveUpdates pauses itself while stationary, so a
+        // motion-transition stop must not tear the session down — only stop()
+        // does. On Legacy this is the real hardware off-switch.
+        if !isPlatformManaged { locationDriver.stopUpdates() }
 
       case .setStationaryRegion(let latitude, let longitude, let radius):
-        regionMonitor.setStationaryRegion(
-          latitude: latitude, longitude: longitude, radius: radius
-        )
-        locationDriver.startSignificantChangeMonitoring()
+        // The managed tier self-pauses, so the stationary CLCircularRegion and
+        // its significant-change backstop are redundant there; skip them.
+        if !isPlatformManaged {
+          regionMonitor.setStationaryRegion(
+            latitude: latitude, longitude: longitude, radius: radius
+          )
+          locationDriver.startSignificantChangeMonitoring()
+        }
 
       case .clearStationaryRegion:
-        regionMonitor.clearStationaryRegion()
+        if !isPlatformManaged { regionMonitor.clearStationaryRegion() }
 
       case .emitMotionChange(let isMoving, let fix):
         var record = self.record(from: fix, isMoving: isMoving)
