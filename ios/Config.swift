@@ -13,6 +13,7 @@ struct Config: Codable {
   var desiredAccuracy: Int = -1
   var distanceFilter: Double = 10
   var elasticityMultiplier: Double = 1
+  var speedJumpFilter: Double = 300
   var locationAccuracyFilter: Double = 100
   var heartbeatInterval: Double = 0
 

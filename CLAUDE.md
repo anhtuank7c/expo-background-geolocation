@@ -44,9 +44,14 @@ from the filtered data (`is_moving` stayed 1); delivery resumed cleanly after.
 (`RUN_ANY_IN_BACKGROUND=ignore`), the FGS is demoted (`isForeground=false`) the instant the app
 backgrounds — background delivery breaks there. That is an opt-in user setting, not the default.
 
-The odometer is accurate for real movement (~10–13 m per 3 s fix) but over-counts badly at session
-start (first fixes summed stale/cached FusedLocationProvider positions: 0 → ~22 km in ~84 s with
-speed 0); there is no `speedJumpFilter` yet — see `TODO(speed-jump)`.
+The odometer is accurate for real movement (~10–13 m per 3 s fix) but was observed to over-count
+badly at session start (first fixes summed stale/cached FusedLocationProvider positions: 0 → ~22 km
+in ~84 s with speed 0). A `speedJumpFilter` (default 300 m/s, 0 disables) now excludes any odometer
+segment whose implied speed is physically impossible — the guard both twins apply in
+`accumulateOdometer`. It is implemented and unit-tested on the JVM (the decision layer now computes
+distance with a pure Haversine, so the odometer/speed logic is device-independent and testable), but
+**not yet re-verified on the device against the original 22 km trace** — don't call the field bug
+closed until that run is repeated.
 
 **Stop-detection, deep Doze and the wake path (2026-12-06, same device):** Verified — motion-based stop
 detection fires: after ~5.5 min stationary (`stopTimeout` 5 min) the machine demoted to STATIONARY

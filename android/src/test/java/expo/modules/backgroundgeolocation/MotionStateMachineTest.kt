@@ -148,6 +148,43 @@ class MotionStateMachineTest {
         assertEquals(State.STATIONARY, m.state)
     }
 
+    // --- speedJumpFilter (odometer guard; pure Haversine, JVM-testable) ------
+
+    @Test
+    fun `speedJumpFilter rejects a GPS-jump segment from the odometer`() {
+        val m = machine(Config(speedJumpFilter = 300f))
+        m.start()
+        now = 1_000
+        m.onLocation(fix(lat = 10.0, lon = 20.0, accuracy = 5f, at = now)) // anchor; no prior
+        now = 3_000 // 2s later
+        // ~1.5 km north in 2s ⇒ ~750 m/s, far above 300 ⇒ excluded.
+        m.onLocation(fix(lat = 10.0135, lon = 20.0, accuracy = 5f, at = now))
+        assertEquals(0f, m.odometer, 1f)
+    }
+
+    @Test
+    fun `speedJumpFilter disabled (0) lets the jump through`() {
+        val m = machine(Config(speedJumpFilter = 0f))
+        m.start()
+        now = 1_000
+        m.onLocation(fix(lat = 10.0, lon = 20.0, accuracy = 5f, at = now))
+        now = 3_000
+        m.onLocation(fix(lat = 10.0135, lon = 20.0, accuracy = 5f, at = now))
+        assertTrue("expected the ~1.5km jump to count", m.odometer > 1_000f)
+    }
+
+    @Test
+    fun `normal movement still accumulates with speedJumpFilter on`() {
+        val m = machine(Config(speedJumpFilter = 300f))
+        m.start()
+        now = 1_000
+        m.onLocation(fix(lat = 10.0, lon = 20.0, accuracy = 5f, at = now))
+        now = 11_000 // 10s later
+        // ~11 m north (0.0001°) ⇒ ~1.1 m/s walking ⇒ accepted.
+        m.onLocation(fix(lat = 10.0001, lon = 20.0, accuracy = 5f, at = now))
+        assertTrue("expected ~11m accumulated, got ${m.odometer}", m.odometer in 8f..15f)
+    }
+
     @Test
     fun `onPlatformStationary(true) cannot park without a fix to anchor`() {
         val m = machine()

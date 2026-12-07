@@ -304,18 +304,33 @@ final class MotionStateMachine {
     let metres = distance(from: previous, to: fix)
     // Jitter rejection: without this, a phone on a desk accrues kilometres.
     let noiseFloor = (previous.accuracy + fix.accuracy) / 2
-    // TODO(speed-jump): this floor only rejects jumps that are too SMALL. It has no
-    // upper bound, so a stale/cached first fix from the previous location sails through:
-    // a device-verified Android run (2026-12-06) over-counted 0 -> ~22 km in ~84 s right
-    // after start(), with reported speed 0. Add a speedJumpFilter — reject (or cap) a
-    // segment whose implied speed (metres / elapsedSeconds, see instantSpeed above)
-    // exceeds a sane threshold, and prefer discarding the first post-start fix until
-    // accuracy settles. Keep this identical in MotionStateMachine.kt.
-    if metres > noiseFloor { odometer += metres }
+    guard metres > noiseFloor else { return }
+    // Upper bound: reject a segment whose implied speed is physically impossible.
+    // A stale/cached fix — often with *good* accuracy, so the noise floor above
+    // misses it — teleports the position and would otherwise inflate the odometer.
+    // Device-verified bug (2026-12-06, Android): 0 -> ~22 km in ~84 s right after
+    // start(), reported speed 0. Keep identical to MotionStateMachine.kt.
+    if config.speedJumpFilter > 0 {
+      let elapsedSeconds = fix.timestamp.timeIntervalSince(previous.timestamp)
+      if elapsedSeconds > 0, metres / elapsedSeconds > config.speedJumpFilter { return }
+    }
+    odometer += metres
   }
 
+  /// Great-circle distance in metres (Haversine). Pure maths on purpose: it keeps
+  /// this class free of CoreLocation for its odometer/speed logic, so it unit-tests
+  /// on its own, and makes the two state-machine twins compute distance identically
+  /// (the Swift side used `CLLocation` and the Kotlin side Android's helper, which
+  /// drifted). Spherical, so it differs from WGS84 by well under 1% — negligible
+  /// beside GPS noise. Keep identical to MotionStateMachine.kt.
   private func distance(from a: Fix, to b: Fix) -> Double {
-    CLLocation(latitude: a.latitude, longitude: a.longitude)
-      .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
+    let earthRadius = 6_371_000.0
+    let dLat = (b.latitude - a.latitude) * .pi / 180
+    let dLon = (b.longitude - a.longitude) * .pi / 180
+    let sinLat = sin(dLat / 2)
+    let sinLon = sin(dLon / 2)
+    let h = sinLat * sinLat
+      + cos(a.latitude * .pi / 180) * cos(b.latitude * .pi / 180) * sinLon * sinLon
+    return earthRadius * 2 * atan2(sqrt(h), sqrt(1 - h))
   }
 }

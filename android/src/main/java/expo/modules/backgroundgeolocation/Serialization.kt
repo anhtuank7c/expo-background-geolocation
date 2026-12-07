@@ -1,6 +1,5 @@
 package expo.modules.backgroundgeolocation
 
-import android.location.Location as AndroidLocation
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -138,14 +137,5 @@ object Serialization {
         put("notifyOnDwell", g.notifyOnDwell)
         put("loiteringDelay", g.loiteringDelay)
         put("extras", jsonToMap(g.extras?.let { JSONObject(it) }))
-    }
-
-    /** Distance in metres between two coordinates, via Android's own helper. */
-    fun distanceBetween(
-        lat1: Double, lon1: Double, lat2: Double, lon2: Double,
-    ): Float {
-        val results = FloatArray(1)
-        AndroidLocation.distanceBetween(lat1, lon1, lat2, lon2, results)
-        return results[0]
     }
 }

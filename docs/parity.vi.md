@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 21 · 🟢 18 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 22 · 🟢 17 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -35,7 +35,7 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `fastestLocationUpdateInterval` | 🟢 | Android; hiện hardcode thành `interval / 2` |
 | `deferTime` | 🟡 | Android, giao hàng theo lô qua FusedLocationProvider |
 | `allowIdenticalLocations` | 🟢 | Android; so sánh với fix trước đó |
-| `speedJumpFilter` | 🟢 | Android; kiểm tra tốc độ biểu kiến bên cạnh `inferredSpeed` |
+| `speedJumpFilter` | ✅ | Bảo vệ odometer — loại một đoạn có tốc độ suy ra (khoảng cách/thời gian) vượt ngưỡng m/s này, nên một fix cũ/cache không thể thổi phồng odometer. Mặc định 300, 0 là tắt. Cả hai nền tảng (twin) |
 | `enableTimestampMeta` | 🟢 | Thêm field vào bản ghi |
 | `useSignificantChangesOnly` | 🟢 | iOS; đường SLC đã có, nâng nó thành một chế độ chính |
 | `pausesLocationUpdatesAutomatically` | ✅ | Mặc định false — state machine làm việc này tốt hơn |

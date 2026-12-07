@@ -16,6 +16,7 @@ data class Config(
     val desiredAccuracy: Int = -1,
     val distanceFilter: Float = 10f,
     val elasticityMultiplier: Float = 1f,
+    val speedJumpFilter: Float = 300f,
     val locationAccuracyFilter: Float = 100f,
     val heartbeatInterval: Long = 0L,
 
@@ -79,6 +80,7 @@ data class Config(
         put("desiredAccuracy", desiredAccuracy)
         put("distanceFilter", distanceFilter.toDouble())
         put("elasticityMultiplier", elasticityMultiplier.toDouble())
+        put("speedJumpFilter", speedJumpFilter.toDouble())
         put("locationAccuracyFilter", locationAccuracyFilter.toDouble())
         put("heartbeatInterval", heartbeatInterval)
         put("stationaryRadius", stationaryRadius.toDouble())
@@ -185,6 +187,7 @@ data class Config(
                 desiredAccuracy = json.optInt("desiredAccuracy", d.desiredAccuracy),
                 distanceFilter = json.optDouble("distanceFilter", d.distanceFilter.toDouble()).toFloat(),
                 elasticityMultiplier = json.optDouble("elasticityMultiplier", d.elasticityMultiplier.toDouble()).toFloat(),
+                speedJumpFilter = json.optDouble("speedJumpFilter", d.speedJumpFilter.toDouble()).toFloat(),
                 locationAccuracyFilter = json.optDouble("locationAccuracyFilter", d.locationAccuracyFilter.toDouble()).toFloat(),
                 heartbeatInterval = json.optLong("heartbeatInterval", d.heartbeatInterval),
                 stationaryRadius = json.optDouble("stationaryRadius", d.stationaryRadius.toDouble()).toFloat(),
