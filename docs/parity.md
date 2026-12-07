@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 25 · 🟢 14 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 27 · 🟢 12 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -60,8 +60,8 @@ decade of device-level tuning, not an algorithm.
 | `stopTimeout` | ✅ | |
 | `stopDetectionDelay` | ✅ | |
 | `disableStopDetection` | ✅ | |
-| `stopOnStationary` | 🟢 | One branch in `toStationary()` |
-| `stopAfterElapsedMinutes` | 🟢 | Timer in the controller |
+| `stopOnStationary` | ✅ | Parking ends the whole session (via the `RequestStop` effect → host `stop()`) instead of arming a geofence. Both platforms (twin) |
+| `stopAfterElapsedMinutes` | ✅ | Ends the session N minutes after it starts, checked on the tick. In-memory clock (resets on process relaunch). Both platforms (twin) |
 | `motionTriggerDelay` | 🟢 | Debounce before `toMoving` |
 | `triggerActivities` | ✅ | When set, only these activity types wake tracking from stationary; empty = any. Both platforms (twin) |
 | `activityRecognitionInterval` | ✅ | |

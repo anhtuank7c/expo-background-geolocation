@@ -27,6 +27,8 @@ data class Config(
     val stopTimeout: Float = 5f,
     val stopDetectionDelay: Float = 0f,
     val stopSpeedThreshold: Float = 0.8f,
+    val stopOnStationary: Boolean = false,
+    val stopAfterElapsedMinutes: Int = 0,
     val disableStopDetection: Boolean = false,
     val disableMotionActivityUpdates: Boolean = false,
     val minimumActivityConfidence: Int = 50,
@@ -92,6 +94,8 @@ data class Config(
         put("stopTimeout", stopTimeout.toDouble())
         put("stopDetectionDelay", stopDetectionDelay.toDouble())
         put("stopSpeedThreshold", stopSpeedThreshold.toDouble())
+        put("stopOnStationary", stopOnStationary)
+        put("stopAfterElapsedMinutes", stopAfterElapsedMinutes)
         put("disableStopDetection", disableStopDetection)
         put("disableMotionActivityUpdates", disableMotionActivityUpdates)
         put("minimumActivityConfidence", minimumActivityConfidence)
@@ -202,6 +206,8 @@ data class Config(
                 stopTimeout = json.optDouble("stopTimeout", d.stopTimeout.toDouble()).toFloat(),
                 stopDetectionDelay = json.optDouble("stopDetectionDelay", d.stopDetectionDelay.toDouble()).toFloat(),
                 stopSpeedThreshold = json.optDouble("stopSpeedThreshold", d.stopSpeedThreshold.toDouble()).toFloat(),
+                stopOnStationary = json.optBoolean("stopOnStationary", d.stopOnStationary),
+                stopAfterElapsedMinutes = json.optInt("stopAfterElapsedMinutes", d.stopAfterElapsedMinutes),
                 disableStopDetection = json.optBoolean("disableStopDetection", d.disableStopDetection),
                 disableMotionActivityUpdates = json.optBoolean("disableMotionActivityUpdates", d.disableMotionActivityUpdates),
                 minimumActivityConfidence = json.optInt("minimumActivityConfidence", d.minimumActivityConfidence),

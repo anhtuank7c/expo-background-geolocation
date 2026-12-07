@@ -313,6 +313,12 @@ object TrackingController : LocationEngine.Listener {
                 }
 
                 is MotionStateMachine.Effect.Log -> log(effect.message)
+
+                // The machine ended its own session (stopOnStationary /
+                // stopAfterElapsedMinutes). Tear down via the host stop() path;
+                // it is re-entrant-safe because the machine is already STOPPED, so
+                // the stop() → apply(machine.stop()) inside does nothing.
+                MotionStateMachine.Effect.RequestStop -> stop()
             }
         }
         if (effects.isNotEmpty()) persistState()

@@ -437,6 +437,13 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
 
       case .log(let message):
         log(message)
+
+      case .requestStop:
+        // The machine ended its own session (stopOnStationary /
+        // stopAfterElapsedMinutes). Tear down via the host stop() path; it is
+        // re-entrant-safe because the machine is already .stopped, so the
+        // stop() → apply(machine.stop()) inside does nothing.
+        stop()
       }
     }
     if !effects.isEmpty { persistState() }

@@ -34,6 +34,10 @@ final class MotionStateMachine {
     case emitMotionChange(isMoving: Bool, fix: Fix)
     case recordLocation(fix: Fix, isMoving: Bool)
     case log(String)
+    /// The machine ended its own session (stopOnStationary / stopAfterElapsed
+    /// Minutes). The host must tear the session down as if `stop()` were called;
+    /// the machine is already in `.stopped` when this is emitted.
+    case requestStop
   }
 
   struct Fix {
@@ -82,6 +86,11 @@ final class MotionStateMachine {
   private var exitSeenAt: Date?
   private var currentDistanceFilter: Double = 0
 
+  /// When the current tracking session began, for stopAfterElapsedMinutes.
+  /// In-memory only: a process relaunch restarts it (we do not persist the
+  /// original session start), so the elapsed clock resets on relaunch.
+  private var startedAt: Date?
+
   /// iOS 17+ only: when the platform owns pause/resume (`liveUpdates`), the
   /// machine demotes to policy — it stops running the software stop-timer and
   /// lets `onPlatformStationary` be the sole moving↔stationary trigger, because
@@ -105,6 +114,9 @@ final class MotionStateMachine {
   func restore(state: State, odometer: Double) {
     self.state = state
     self.odometer = odometer
+    // We don't persist the original session start, so measure the elapsed
+    // timeout from this relaunch when restoring into an active session.
+    startedAt = state != .stopped ? now() : nil
   }
 
   func setOdometer(_ value: Double) {
@@ -122,6 +134,7 @@ final class MotionStateMachine {
     guard state == .stopped else { return [] }
     state = .moving
     slowSince = nil
+    startedAt = now()
     currentDistanceFilter = effectiveDistanceFilter(speed: nil)
     return [
       .log("start → moving (awaiting first fix)"),
@@ -134,6 +147,7 @@ final class MotionStateMachine {
     state = .stopped
     slowSince = nil
     exitSeenAt = nil
+    startedAt = nil
     return [.log("stop → stopped"), .stopLocationUpdates, .clearStationaryRegion]
   }
 
@@ -216,6 +230,10 @@ final class MotionStateMachine {
   }
 
   func onTick() -> [Effect] {
+    guard state != .stopped else { return [] }
+    // Session timeout is checked in any active state (it must fire while
+    // stationary too, not only while moving).
+    if let ended = stopAfterElapsedCheck() { return ended }
     guard state == .moving, !config.disableStopDetection, !platformManagesMotion,
           let since = slowSince else { return [] }
     guard now().timeIntervalSince(since) >= config.stopTimeout * 60 else { return [] }
@@ -269,11 +287,40 @@ final class MotionStateMachine {
     return effects
   }
 
+  /// stopAfterElapsedMinutes: end the whole session once the configured minutes
+  /// have passed since it started. Returns the stop effects when due, else nil.
+  private func stopAfterElapsedCheck() -> [Effect]? {
+    guard config.stopAfterElapsedMinutes > 0, let since = startedAt else { return nil }
+    guard now().timeIntervalSince(since) >= Double(config.stopAfterElapsedMinutes) * 60 else {
+      return nil
+    }
+    return endSession("stopAfterElapsedMinutes")
+  }
+
+  /// End the session from within the machine (stopOnStationary / stopAfterElapsed
+  /// Minutes). Transitions to `.stopped` and asks the host to tear down via
+  /// `.requestStop`; `stop()` stays the host-initiated path. Keep twin with Kotlin.
+  private func endSession(_ reason: String) -> [Effect] {
+    let anchor = lastFix
+    state = .stopped
+    slowSince = nil
+    exitSeenAt = nil
+    startedAt = nil
+    var effects: [Effect] = [
+      .log("→ stopped (\(reason))"), .stopLocationUpdates, .clearStationaryRegion,
+    ]
+    if let anchor { effects.append(.emitMotionChange(isMoving: false, fix: anchor)) }
+    effects.append(.requestStop)
+    return effects
+  }
+
   private func toStationary(_ reason: String) -> [Effect] {
     guard state != .stationary else { return [] }
     guard let anchor = lastFix else {
       return [.log("cannot go stationary without a fix; staying moving")]
     }
+    // stopOnStationary: parking ends the session instead of arming a region.
+    if config.stopOnStationary { return endSession("stopOnStationary: \(reason)") }
     state = .stationary
     slowSince = nil
     exitSeenAt = nil

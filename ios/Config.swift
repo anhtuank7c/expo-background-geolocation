@@ -24,6 +24,8 @@ struct Config: Codable {
   var stopTimeout: Double = 5
   var stopDetectionDelay: Double = 0
   var stopSpeedThreshold: Double = 0.8
+  var stopOnStationary: Bool = false
+  var stopAfterElapsedMinutes: Int = 0
   var disableStopDetection: Bool = false
   var disableMotionActivityUpdates: Bool = false
   var minimumActivityConfidence: Int = 50
