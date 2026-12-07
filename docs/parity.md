@@ -40,7 +40,17 @@ decade of device-level tuning, not an algorithm.
 | `useSignificantChangesOnly` | 🟢 | iOS; the SLC path exists, promote it to a primary mode |
 | `pausesLocationUpdatesAutomatically` | ✅ | Defaults false — the state machine does this better |
 | `showsBackgroundLocationIndicator` | 🟢 | iOS; one CLLocationManager property |
-| `activityType` | ✅ | iOS `CLActivityType` hint |
+| `activityType` | ✅ | iOS `CLActivityType` hint (Legacy tier); maps to `CLLocationUpdate.LiveConfiguration` on the iOS 17+ tier |
+
+> **iOS tiers (see `architecture.md` → "iOS: the platform now does part of our job").** iOS
+> tracking tiers by version. On **16.4–16.x** everything above runs on `CLLocationManager` +
+> `CLCircularRegion`, exactly as the table reads. On **iOS 17+** the continuous path is
+> `CLLocationUpdate.liveUpdates` and regions are `CLMonitor`, which shifts a few semantics:
+> the platform owns pause/resume (so `pausesLocationUpdatesAutomatically` and software
+> stop-detection defer to it), `useSignificantChangesOnly` is a no-op backstop (liveUpdates
+> relaunches the app itself), and the stationary `stationaryRadius` fence is replaced by the
+> platform's own stationary detection. **This tier is written and compiles but is UNVERIFIED
+> on device** — do not read its ✅/🟢 verdicts as device-confirmed on iOS 17+.
 
 ## Motion / stop detection
 

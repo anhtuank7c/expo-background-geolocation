@@ -206,24 +206,25 @@ pages.append(p)
 # ───────────────────────────────── 4. iOS tiered strategy
 p = Page("iOS tiered strategy", 1169, 880)
 p.text("iOS — tier by deployment target", 40, 18, 700, 28)
-p.text("Apple moved most of the stationary/moving problem into the platform. On iOS 17+ the state machine should "
-       "stop driving the hardware and become a policy engine.", 40, 44, 1060, 32, SUB)
+p.text("Apple moved most of the stationary/moving problem into the platform. The tiering seam (LocationDriver / "
+       "RegionMonitor) is implemented in slices 1a–2b: on iOS 17+ the state machine demotes from hardware controller "
+       "to policy engine. The iOS 17/18 paths compile but are UNVERIFIED on device — see roadmap M1.", 40, 44, 1060, 32, SUB)
 
-cols = [("iOS 18+", 235, GREEN), ("iOS 17", 545, BLUE), ("iOS 15 – 16", 855, GREY)]
+cols = [("iOS 18+", 235, GREEN), ("iOS 17", 545, BLUE), ("iOS 16.4 – 16.x", 855, GREY)]
 rows = ["Hardware control", "Authorization", "Region monitoring", "Stop detection owned by"]
 cells = [
-    ["CLLocationUpdate.liveUpdates\n(self-pausing)",
-     "CLServiceSession(.always)\n— must be started in the FOREGROUND",
-     "CLMonitor",
+    ["CLLocationUpdate.liveUpdates (self-pausing)\n→ LiveUpdatesDriver\n(written; UNVERIFIED on device)",
+     "CLServiceSession(.always)\n— started in the FOREGROUND\nNOT YET WIRED (slice 3)",
+     "CLMonitor → CLMonitorRegionMonitor\n(written; UNVERIFIED on device)",
      "the platform"],
-    ["CLLocationUpdate.liveUpdates\n+ CLBackgroundActivitySession",
-     "implicit session",
-     "CLMonitor",
+    ["CLLocationUpdate.liveUpdates\n+ CLBackgroundActivitySession\n→ LiveUpdatesDriver (written; UNVERIFIED)",
+     "implicit session\n(no CLServiceSession needed)",
+     "CLMonitor → CLMonitorRegionMonitor\n(written; UNVERIFIED on device)",
      "the platform"],
-    ["CLLocationManager\n.startUpdatingLocation()",
+    ["CLLocationManager\n.startUpdatingLocation()\n→ LocationEngine",
      "requestAlwaysAuthorization()",
-     "CLCircularRegion",
-     "MotionStateMachine  (this repo today)"],
+     "CLCircularRegion\n→ GeofenceEngine",
+     "MotionStateMachine"],
 ]
 p.text("", 40, 86, 1090, 1, SUB)
 for ri, rname in enumerate(rows):
@@ -259,8 +260,9 @@ p.node("Force-quit is out of scope — and may be impossible now\n"
        40, 638, 1090, 170, NOTE + RED)
 
 p.node("Migration note: on the first two tiers the policy half of MotionStateMachine stays identical to Android "
-       "(elastic filter, accuracy gate, odometer, persistence, sync). Only the effect EXECUTION is tiered. Keep the "
-       "policy code shared in shape so the twin-file rule still holds.",
+       "(elastic filter, accuracy gate, odometer, persistence, sync). Only the effect EXECUTION is tiered. The twin "
+       "input onPlatformStationary(isStationary:) carries the platform's pause/resume into that shared policy "
+       "(set via platformManagesMotion); Android never calls it. Keep the twin-file rule holding.",
        40, 820, 1090, 46, NOTE + YELLOW)
 pages.append(p)
 

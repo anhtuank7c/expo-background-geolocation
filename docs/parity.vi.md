@@ -40,7 +40,17 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `useSignificantChangesOnly` | 🟢 | iOS; đường SLC đã có, nâng nó thành một chế độ chính |
 | `pausesLocationUpdatesAutomatically` | ✅ | Mặc định false — state machine làm việc này tốt hơn |
 | `showsBackgroundLocationIndicator` | 🟢 | iOS; chỉ một property của CLLocationManager |
-| `activityType` | ✅ | Gợi ý `CLActivityType` của iOS |
+| `activityType` | ✅ | Gợi ý `CLActivityType` của iOS (tier Legacy); ánh xạ sang `CLLocationUpdate.LiveConfiguration` ở tier iOS 17+ |
+
+> **Các tier iOS (xem `architecture.md` → "iOS: nền tảng giờ đã làm một phần công việc của chúng ta").**
+> Việc theo dõi trên iOS chia tier theo phiên bản. Trên **16.4–16.x** mọi thứ ở trên chạy bằng
+> `CLLocationManager` + `CLCircularRegion`, đúng như bảng ghi. Trên **iOS 17+** đường liên tục là
+> `CLLocationUpdate.liveUpdates` và region là `CLMonitor`, làm dịch chuyển một số ngữ nghĩa: nền tảng
+> sở hữu pause/resume (nên `pausesLocationUpdatesAutomatically` và phát hiện dừng bằng phần mềm nhường
+> cho nó), `useSignificantChangesOnly` là backstop no-op (liveUpdates tự relaunch app), và hàng rào
+> đứng yên `stationaryRadius` được thay bằng cơ chế phát hiện đứng yên của chính nền tảng. **Tier này
+> đã viết và compile nhưng CHƯA xác minh trên thiết bị** — đừng đọc các dấu ✅/🟢 của nó là đã xác nhận
+> trên thiết bị iOS 17+.
 
 ## Motion / phát hiện dừng
 

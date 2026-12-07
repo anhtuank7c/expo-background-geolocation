@@ -164,25 +164,35 @@ gần như không gì.
 
 ### iOS: nền tảng giờ đã làm một phần công việc của chúng ta
 
-Bản hiện thực hiện tại dùng `CLLocationManager` + `startUpdatingLocation` +
-`CLCircularRegion` — đúng cho iOS 15, không còn là best practice nữa.
-
 `CLLocationUpdate.liveUpdates` (iOS 17+) tự pause khi đứng yên và tự resume trở lại,
 và có thể relaunch một app đã bị terminate ở background khi đã có update sẵn sàng. Điều đó
 chồng lấn trực tiếp với cơ chế stationary-geofence của chúng ta, và hệ điều hành làm tốt hơn
 vì nó thấy dữ liệu cảm biến mà ta không thấy.
 
-Hình dạng dự kiến chia tầng theo deployment target:
+Vì vậy bản hiện thực chia tầng theo deployment target (sàn là **16.4**). Seam là hai protocol —
+`LocationDriver` (fix liên tục) và `RegionMonitor` (geofence) — do `TrackingController` điều khiển
+qua `#available`, nên API bên dưới được tráo theo từng tier mà state machine không cần biết cái nào
+đang chạy:
 
 | Target | Điều khiển phần cứng | Authorization | Region |
 |---|---|---|---|
-| iOS 18+ | `CLLocationUpdate.liveUpdates` | `CLServiceSession(.always)`, khởi động ở foreground | `CLMonitor` |
-| iOS 17 | `liveUpdates` + `CLBackgroundActivitySession` | ngầm | `CLMonitor` |
-| iOS 15–16 | `CLLocationManager` (code hiện tại) | `requestAlwaysAuthorization` | `CLCircularRegion` |
+| iOS 18+ | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | `CLServiceSession(.always)`, khởi động ở foreground — **chưa nối** | `CLMonitor` (`CLMonitorRegionMonitor`) |
+| iOS 17 | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | ngầm | `CLMonitor` (`CLMonitorRegionMonitor`) |
+| iOS 16.4–16.x | `CLLocationManager.startUpdatingLocation()` (`LocationEngine`) | `requestAlwaysAuthorization()` | `CLCircularRegion` (`GeofenceEngine`) |
 
 Trên iOS 17+ state machine hạ cấp từ bộ điều khiển phần cứng xuống thành policy engine: elastic
-`distanceFilter`, odometer, lọc theo độ chính xác, persistence, sync. Việc phát hiện dừng phần lớn
-trở thành việc của nền tảng.
+`distanceFilter`, odometer, lọc theo độ chính xác, persistence, sync. Việc phát hiện dừng trở thành
+việc của nền tảng, và pause/resume của nền tảng đi vào policy dùng chung qua input twin
+`onPlatformStationary(isStationary:)`, điều khiển bởi cờ `platformManagesMotion` — cờ mà Android
+không bao giờ set, nên hai bản twin vẫn so sánh được từng dòng.
+
+**Trạng thái — đọc trước khi tuyên bố bất cứ thứ gì chạy được.** Tier Legacy (16.4) là đường
+foreground đã xác minh trên simulator ban đầu. Tier iOS 17 (`LiveUpdatesDriver`,
+`CLMonitorRegionMonitor`) **đã viết và compile trên simulator nhưng CHƯA xác minh trên thiết bị**:
+self-pause/resume, background session, và độ trễ hàng phút của biên `CLMonitor` chỉ có thể thử trên
+iPhone thật. Authorization `CLServiceSession(.always)` của iOS 18 và việc rebuild relaunch trong
+`AppDelegate` **chưa được hiện thực** (roadmap M1 slice 3; `TODO(live-relaunch)`). Cho tới khi tier
+hiện đại chạy trên phần cứng, nó là code đã viết, không phải một tính năng chạy được.
 
 > Trang diagram: **"iOS tiered strategy"**.
 
