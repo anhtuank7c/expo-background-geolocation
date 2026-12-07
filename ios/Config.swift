@@ -16,6 +16,7 @@ struct Config: Codable {
   var speedJumpFilter: Double = 300
   var desiredOdometerAccuracy: Double = 0
   var allowIdenticalLocations: Bool = false
+  var enableTimestampMeta: Bool = false
   var locationAccuracyFilter: Double = 100
   /// Default timeout for getCurrentPosition when the call omits one, in ms.
   var locationTimeout: Double = 30000
@@ -44,6 +45,7 @@ struct Config: Codable {
   var method: String = "POST"
   var headers: [String: String] = [:]
   var params: [String: AnyCodable] = [:]
+  var extras: [String: AnyCodable] = [:]
   var autoSync: Bool = true
   var autoSyncThreshold: Int = 0
   var batchSync: Bool = false

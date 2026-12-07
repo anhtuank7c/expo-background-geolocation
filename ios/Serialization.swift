@@ -48,7 +48,19 @@ enum Serialization {
         "extras": record.extras ?? [:],
       ]
     }
-    if let extras = record.extras { out["extras"] = extras }
+    // Config-level extras (constant metadata on every location) are the base;
+    // per-record extras win on key conflicts. Read from the live config so no
+    // serializer call site changes. enableTimestampMeta adds raw clocks.
+    let config = TrackingController.shared.config
+    let merged = config.extras.mapValues(\.value)
+      .merging(record.extras ?? [:]) { _, record in record }
+    if !merged.isEmpty { out["extras"] = merged }
+    if config.enableTimestampMeta {
+      out["timestampMeta"] = [
+        "time": Int(record.timestamp.timeIntervalSince1970 * 1000),
+        "systemTime": Int(Date().timeIntervalSince1970 * 1000),
+      ]
+    }
     return out
   }
 

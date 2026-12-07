@@ -19,6 +19,7 @@ data class Config(
     val speedJumpFilter: Float = 300f,
     val desiredOdometerAccuracy: Float = 0f,
     val allowIdenticalLocations: Boolean = false,
+    val enableTimestampMeta: Boolean = false,
     val locationAccuracyFilter: Float = 100f,
     val locationTimeout: Long = 30_000L,
     val locationUpdateInterval: Long = 0L,
@@ -48,6 +49,7 @@ data class Config(
     val method: String = "POST",
     val headers: Map<String, String> = emptyMap(),
     val params: Map<String, Any?> = emptyMap(),
+    val extras: Map<String, Any?> = emptyMap(),
     val autoSync: Boolean = true,
     val autoSyncThreshold: Int = 0,
     val batchSync: Boolean = false,
@@ -112,6 +114,7 @@ data class Config(
         put("speedJumpFilter", speedJumpFilter.toDouble())
         put("desiredOdometerAccuracy", desiredOdometerAccuracy.toDouble())
         put("allowIdenticalLocations", allowIdenticalLocations)
+        put("enableTimestampMeta", enableTimestampMeta)
         put("locationAccuracyFilter", locationAccuracyFilter.toDouble())
         put("locationTimeout", locationTimeout)
         put("locationUpdateInterval", locationUpdateInterval)
@@ -135,6 +138,7 @@ data class Config(
         put("method", method)
         put("headers", JSONObject(headers as Map<*, *>))
         put("params", Serialization.mapToJson(params))
+        put("extras", Serialization.mapToJson(extras))
         put("autoSync", autoSync)
         put("autoSyncThreshold", autoSyncThreshold)
         put("batchSync", batchSync)
@@ -232,6 +236,7 @@ data class Config(
                 speedJumpFilter = json.optDouble("speedJumpFilter", d.speedJumpFilter.toDouble()).toFloat(),
                 desiredOdometerAccuracy = json.optDouble("desiredOdometerAccuracy", d.desiredOdometerAccuracy.toDouble()).toFloat(),
                 allowIdenticalLocations = json.optBoolean("allowIdenticalLocations", d.allowIdenticalLocations),
+                enableTimestampMeta = json.optBoolean("enableTimestampMeta", d.enableTimestampMeta),
                 locationAccuracyFilter = json.optDouble("locationAccuracyFilter", d.locationAccuracyFilter.toDouble()).toFloat(),
                 locationTimeout = json.optLong("locationTimeout", d.locationTimeout),
                 locationUpdateInterval = json.optLong("locationUpdateInterval", d.locationUpdateInterval),
@@ -256,6 +261,7 @@ data class Config(
                 method = json.optString("method", d.method),
                 headers = Serialization.jsonToStringMap(json.optJSONObject("headers")),
                 params = Serialization.jsonToMap(json.optJSONObject("params")),
+                extras = Serialization.jsonToMap(json.optJSONObject("extras")),
                 autoSync = json.optBoolean("autoSync", d.autoSync),
                 autoSyncThreshold = json.optInt("autoSyncThreshold", d.autoSyncThreshold),
                 batchSync = json.optBoolean("batchSync", d.batchSync),

@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 36 · 🟢 3 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 38 · 🟢 1 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -36,7 +36,7 @@ decade of device-level tuning, not an algorithm.
 | `deferTime` | 🟡 | Android batched delivery via FusedLocationProvider |
 | `allowIdenticalLocations` | ✅ | Default false drops a fix identical to the previous position from the record (stop detection still sees it). Both platforms (twin) |
 | `speedJumpFilter` | ✅ | Odometer guard — excludes a segment whose implied speed (distance/elapsed) exceeds this m/s, so a stale/cached fix can't inflate the odometer. Default 300, 0 disables. Both platforms (twin) |
-| `enableTimestampMeta` | 🟢 | Extra fields on the record |
+| `enableTimestampMeta` | ✅ | Adds a `timestampMeta` block ({ time, systemTime } in ms) to every location payload. In the serializer, so emitted + uploaded rows both carry it. Both platforms |
 | `useSignificantChangesOnly` | 🟢 | iOS; the SLC path exists, promote it to a primary mode |
 | `pausesLocationUpdatesAutomatically` | ✅ | Defaults false — the state machine does this better |
 | `showsBackgroundLocationIndicator` | ✅ | iOS only — sets the `CLLocationManager` property on `startUpdates`. No-op on Android (no field) |
@@ -99,7 +99,7 @@ Fully achievable on open APIs. Should be built before any of the 🟢 batch.
 |---|---|---|
 | `url`, `method`, `headers`, `params` | ✅ | |
 | `httpRootProperty` | ✅ | |
-| `extras` | 🟢 | Per-record extras exist; config-level merge does not |
+| `extras` | ✅ | Config-level extras merged under each location's extras (per-record wins on conflicts), in the serializer. Appears in emitted + uploaded payloads. Both platforms |
 | `autoSync`, `autoSyncThreshold` | ✅ | |
 | `batchSync`, `maxBatchSize` | ✅ | |
 | `httpTimeout` | ✅ | Per-request upload timeout (ms); 0 keeps the built-in default. Android connect/read timeouts, iOS `URLRequest.timeoutInterval`. Both platforms (⚠️ sync path not yet exercised against a server) |

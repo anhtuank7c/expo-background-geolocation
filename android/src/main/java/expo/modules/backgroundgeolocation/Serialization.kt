@@ -59,7 +59,19 @@ object Serialization {
                 put("extras", jsonToMap(record.extras?.let { JSONObject(it) }))
             })
         }
-        record.extras?.let { put("extras", jsonToMap(JSONObject(it))) }
+        // Config-level extras (constant metadata on every location) are the base;
+        // per-record extras win on key conflicts. Read from the live config so no
+        // serializer call site changes. enableTimestampMeta adds raw clocks.
+        val config = TrackingController.currentConfig()
+        val recordExtras = record.extras?.let { jsonToMap(JSONObject(it)) } ?: emptyMap()
+        val mergedExtras = config.extras + recordExtras
+        if (mergedExtras.isNotEmpty()) put("extras", mergedExtras)
+        if (config.enableTimestampMeta) {
+            put("timestampMeta", buildMap {
+                put("time", record.timestamp)
+                put("systemTime", System.currentTimeMillis())
+            })
+        }
     }
 
     fun locationToJson(record: LocationRecord): JSONObject =
