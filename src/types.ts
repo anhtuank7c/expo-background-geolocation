@@ -349,6 +349,11 @@ export interface Config {
   allowIdenticalLocations?: boolean;
   /** Hard ceiling on reported accuracy; worse fixes are discarded. metres. */
   locationAccuracyFilter?: number;
+  /**
+   * Default timeout for `getCurrentPosition()` when the call omits one, in ms.
+   * Default 30000.
+   */
+  locationTimeout?: number;
   /** Fall back to a timed interval when distance-based updates go quiet. ms. */
   heartbeatInterval?: number;
 
@@ -433,6 +438,11 @@ export interface Config {
    * state machine does this better and iOS gives no resume signal.
    */
   pausesLocationUpdatesAutomatically?: boolean;
+  /**
+   * iOS only. Show the blue background-location status bar indicator while the
+   * app is tracking in the background. Default false.
+   */
+  showsBackgroundLocationIndicator?: boolean;
   /** Purpose key from Info.plist for a temporary full-accuracy request. */
   locationAuthorizationRequest?: 'Always' | 'WhenInUse' | 'Any';
 

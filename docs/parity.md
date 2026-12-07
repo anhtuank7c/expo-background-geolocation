@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 27 · 🟢 12 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 29 · 🟢 10 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -27,7 +27,7 @@ decade of device-level tuning, not an algorithm.
 | `desiredAccuracy` | ✅ | Mapped to `Priority` / `kCLLocationAccuracy*` |
 | `distanceFilter` | ✅ | |
 | `stationaryRadius` | ✅ | Warn below 25m; clamped to `maximumRegionMonitoringDistance` on iOS |
-| `locationTimeout` | 🟢 | Already a parameter of `requestSingleFix`; expose as config |
+| `locationTimeout` | ✅ | Default timeout for `getCurrentPosition()` when the call omits one (ms). The default is resolved in the controller, not the façade. Both platforms |
 | `disableElasticity` | ✅ | `elasticityMultiplier: 0` |
 | `elasticityMultiplier` | ✅ | See `state-machine.md` for the curve |
 | `desiredOdometerAccuracy` | ✅ | Odometer-only accuracy gate; a fix worse than this does not contribute to the odometer. 0 disables. Both platforms (twin) |
@@ -39,7 +39,7 @@ decade of device-level tuning, not an algorithm.
 | `enableTimestampMeta` | 🟢 | Extra fields on the record |
 | `useSignificantChangesOnly` | 🟢 | iOS; the SLC path exists, promote it to a primary mode |
 | `pausesLocationUpdatesAutomatically` | ✅ | Defaults false — the state machine does this better |
-| `showsBackgroundLocationIndicator` | 🟢 | iOS; one CLLocationManager property |
+| `showsBackgroundLocationIndicator` | ✅ | iOS only — sets the `CLLocationManager` property on `startUpdates`. No-op on Android (no field) |
 | `activityType` | ✅ | iOS `CLActivityType` hint (Legacy tier); maps to `CLLocationUpdate.LiveConfiguration` on the iOS 17+ tier |
 
 > **iOS tiers (see `architecture.md` → "iOS: the platform now does part of our job").** iOS

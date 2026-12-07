@@ -229,11 +229,14 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   }
 
   func requestSingleFix(
-    timeout: TimeInterval, persist: Bool, completion: @escaping (LocationRecord?) -> Void
+    timeout: TimeInterval?, persist: Bool, completion: @escaping (LocationRecord?) -> Void
   ) {
+    // Default the timeout from config.locationTimeout (ms) when the call omits
+    // one, so the fallback lives here rather than in the façade (invariant #1).
+    let effective = timeout ?? config.locationTimeout / 1000
     // One-shot fixes always go through the shared CLLocationManager (a host
     // concern on every tier), never the continuous driver — see LocationDriver.
-    locationEngine.requestSingleFix(timeout: timeout) { [weak self] location in
+    locationEngine.requestSingleFix(timeout: effective) { [weak self] location in
       guard let self, let location else { return completion(nil) }
       var record = self.record(from: MotionStateMachine.Fix(from: location), isMoving: false)
       record.isSample = !persist

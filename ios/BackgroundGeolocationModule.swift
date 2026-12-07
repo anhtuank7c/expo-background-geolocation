@@ -82,7 +82,7 @@ public class BackgroundGeolocationModule: Module {
     // MARK: Geolocation
 
     AsyncFunction("getCurrentPosition") { (options: [String: Any], promise: Promise) in
-      let timeout = (options["timeout"] as? Double).map { $0 / 1000 } ?? 30
+      let timeout = (options["timeout"] as? Double).map { $0 / 1000 }
       let persist = options["persist"] as? Bool ?? true
       TrackingController.shared.requestSingleFix(timeout: timeout, persist: persist) { record in
         guard let record else {

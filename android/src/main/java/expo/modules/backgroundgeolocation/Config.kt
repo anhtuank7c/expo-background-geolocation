@@ -20,6 +20,7 @@ data class Config(
     val desiredOdometerAccuracy: Float = 0f,
     val allowIdenticalLocations: Boolean = false,
     val locationAccuracyFilter: Float = 100f,
+    val locationTimeout: Long = 30_000L,
     val heartbeatInterval: Long = 0L,
 
     // Motion / stop detection
@@ -89,6 +90,7 @@ data class Config(
         put("desiredOdometerAccuracy", desiredOdometerAccuracy.toDouble())
         put("allowIdenticalLocations", allowIdenticalLocations)
         put("locationAccuracyFilter", locationAccuracyFilter.toDouble())
+        put("locationTimeout", locationTimeout)
         put("heartbeatInterval", heartbeatInterval)
         put("stationaryRadius", stationaryRadius.toDouble())
         put("stopTimeout", stopTimeout.toDouble())
@@ -201,6 +203,7 @@ data class Config(
                 desiredOdometerAccuracy = json.optDouble("desiredOdometerAccuracy", d.desiredOdometerAccuracy.toDouble()).toFloat(),
                 allowIdenticalLocations = json.optBoolean("allowIdenticalLocations", d.allowIdenticalLocations),
                 locationAccuracyFilter = json.optDouble("locationAccuracyFilter", d.locationAccuracyFilter.toDouble()).toFloat(),
+                locationTimeout = json.optLong("locationTimeout", d.locationTimeout),
                 heartbeatInterval = json.optLong("heartbeatInterval", d.heartbeatInterval),
                 stationaryRadius = json.optDouble("stationaryRadius", d.stationaryRadius.toDouble()).toFloat(),
                 stopTimeout = json.optDouble("stopTimeout", d.stopTimeout.toDouble()).toFloat(),

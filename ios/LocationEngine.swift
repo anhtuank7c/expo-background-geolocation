@@ -86,6 +86,7 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
     manager.distanceFilter = distanceFilter > 0 ? distanceFilter : kCLDistanceFilterNone
     manager.activityType = clActivityType(for: config.activityType)
     manager.pausesLocationUpdatesAutomatically = config.pausesLocationUpdatesAutomatically
+    manager.showsBackgroundLocationIndicator = config.showsBackgroundLocationIndicator
 
     // Only legal with Always authorization, and only when the app declares the
     // `location` UIBackgroundMode. Setting it otherwise throws at runtime.

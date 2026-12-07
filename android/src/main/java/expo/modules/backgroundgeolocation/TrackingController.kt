@@ -193,8 +193,11 @@ object TrackingController : LocationEngine.Listener {
     val locations get() = store
     val geofences get() = geofenceEngine
 
-    fun requestSingleFix(timeoutMs: Long, persist: Boolean, onResult: (LocationRecord?) -> Unit) {
-        locationEngine.requestSingleFix(config, timeoutMs) { location ->
+    fun requestSingleFix(timeoutMs: Long?, persist: Boolean, onResult: (LocationRecord?) -> Unit) {
+        // Default the timeout from config.locationTimeout when the call omits one,
+        // so the fallback lives here and not in the façade (invariant #1).
+        val effective = timeoutMs ?: config.locationTimeout
+        locationEngine.requestSingleFix(config, effective) { location ->
             val record = location?.toRecord(isMoving = false)?.copy(isSample = !persist)
             if (record != null && persist) {
                 store.insert(record)
