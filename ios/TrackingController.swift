@@ -9,7 +9,9 @@ import UIKit
  relaunch the app straight into the background for a region event: the module
  may be constructed long after tracking has already resumed, or never.
  */
-final class TrackingController: NSObject, LocationEngine.Listener, LocationDriverDelegate {
+final class TrackingController: NSObject, LocationEngine.Listener, LocationDriverDelegate,
+  RegionMonitorDelegate
+{
 
   static let shared = TrackingController()
 
@@ -28,7 +30,7 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   // stay for the host concerns the protocols deliberately exclude: the shared
   // manager, authorization, activity updates and boundary-event delivery.
   private lazy var locationDriver: LocationDriver = makeLocationDriver()
-  private lazy var regionMonitor: RegionMonitor = geofenceEngine
+  private lazy var regionMonitor: RegionMonitor = makeRegionMonitor()
 
   /// True on the platform-managed tier (iOS 17+): `liveUpdates` owns pause and
   /// resume, so the machine is policy-only and `apply(_:)` ignores its
@@ -45,6 +47,15 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
       return driver
     }
     return locationEngine  // Legacy: delivers fixes through LocationEngine.Listener
+  }
+
+  private func makeRegionMonitor() -> RegionMonitor {
+    if #available(iOS 17.0, *) {
+      let monitor = CLMonitorRegionMonitor()
+      monitor.delegate = self
+      return monitor  // Modern: delivers boundaries through RegionMonitorDelegate
+    }
+    return geofenceEngine  // Legacy: boundaries arrive on LocationEngine.Listener
   }
 
   private lazy var machine = MotionStateMachine(config: config)
@@ -195,8 +206,27 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   }
 
   var locations: LocationStore { store }
-  var geofences: GeofenceEngine { geofenceEngine }
   var engine: LocationEngine { locationEngine }
+
+  // Geofence mutation lives here, not in the module façade (invariant #1), so it
+  // always goes through the tiered `regionMonitor` — CLMonitor on iOS 17+,
+  // CLCircularRegion on Legacy — never the concrete engine. Persist first, then
+  // monitor (invariant #5-adjacent: the registry survives even if monitoring is
+  // reset on relaunch).
+  func addGeofences(_ records: [GeofenceRecord]) {
+    store.upsert(geofences: records)
+    regionMonitor.sync(store.geofences())
+  }
+
+  /// Remove the named geofences, or every geofence when `identifiers` is empty.
+  func removeGeofences(identifiers: [String]) {
+    store.removeGeofences(identifiers: identifiers)
+    if identifiers.isEmpty {
+      regionMonitor.removeAll()
+    } else {
+      regionMonitor.remove(identifiers: identifiers)
+    }
+  }
 
   func requestSingleFix(
     timeout: TimeInterval, persist: Bool, completion: @escaping (LocationRecord?) -> Void
@@ -317,6 +347,18 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     // liveUpdates paused (stationary) or resumed (moving) itself: this is the
     // sole stop/resume trigger on this tier, in place of the software stop-timer.
     apply(machine.onPlatformStationary(isStationary: isStationary))
+  }
+
+  // MARK: - RegionMonitorDelegate (modern / CLMonitor tier)
+
+  // CLMonitor boundaries route to the same handlers as the Legacy
+  // CLLocationManagerDelegate path, so stationary-vs-user routing lives in one place.
+  func regionMonitor(_ monitor: RegionMonitor, didEnter identifier: String) {
+    onRegionEnter(identifier: identifier)
+  }
+
+  func regionMonitor(_ monitor: RegionMonitor, didExit identifier: String) {
+    onRegionExit(identifier: identifier)
   }
 
   private func handleUserGeofence(identifier: String, action: String) {
