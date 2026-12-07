@@ -366,6 +366,12 @@ export interface Config {
    * `LocationRequest.setMinUpdateIntervalMillis`.
    */
   fastestLocationUpdateInterval?: number;
+  /**
+   * Android only. Fire a geofence immediately if the device is already inside
+   * it when it is registered. Default true. Maps to
+   * `GeofencingRequest.setInitialTrigger`.
+   */
+  geofenceInitialTriggerEntry?: boolean;
   /** Fall back to a timed interval when distance-based updates go quiet. ms. */
   heartbeatInterval?: number;
 

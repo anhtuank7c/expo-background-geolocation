@@ -89,8 +89,14 @@ class GeofenceEngine(private val context: Context) {
                 .build()
         }
 
+        // geofenceInitialTriggerEntry: whether a fence fires immediately if the
+        // device is already inside it when registered (default true).
+        val initialTrigger =
+            if (TrackingController.currentConfig().geofenceInitialTriggerEntry)
+                GeofencingRequest.INITIAL_TRIGGER_ENTER
+            else 0
         val request = GeofencingRequest.Builder()
-            .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
+            .setInitialTrigger(initialTrigger)
             .addGeofences(fences)
             .build()
 

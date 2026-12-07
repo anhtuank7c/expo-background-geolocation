@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Build
 import android.os.IBinder
@@ -142,6 +144,7 @@ class TrackingService : Service() {
                 .setContentTitle(title)
                 .setContentText(config.notificationText)
                 .setSmallIcon(resolveSmallIcon(context, config))
+                .apply { resolveLargeIcon(context, config)?.let { setLargeIcon(it) } }
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setPriority(config.notificationPriority)
@@ -197,6 +200,21 @@ class TrackingService : Service() {
                 Log.w("ExpoBgGeo", "notification.smallIcon '$name' not found; using app icon")
             }
             return context.applicationInfo.icon
+        }
+
+        /**
+         * Large icon for the notification, decoded from a drawable/mipmap named
+         * by config. Null (the default) leaves the notification without one.
+         */
+        private fun resolveLargeIcon(context: Context, config: Config): Bitmap? {
+            val name = config.notificationLargeIcon ?: return null
+            var id = context.resources.getIdentifier(name, "drawable", context.packageName)
+            if (id == 0) id = context.resources.getIdentifier(name, "mipmap", context.packageName)
+            if (id == 0) {
+                Log.w("ExpoBgGeo", "notification.largeIcon '$name' not found; ignoring")
+                return null
+            }
+            return runCatching { BitmapFactory.decodeResource(context.resources, id) }.getOrNull()
         }
 
         private fun applicationLabel(context: Context): String =
