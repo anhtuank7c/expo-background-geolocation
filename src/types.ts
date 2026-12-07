@@ -218,6 +218,21 @@ export interface ProviderState {
   accuracyAuthorization: AccuracyAuthorization;
 }
 
+/**
+ * Result of {@link BackgroundGeolocation.getSensors}: which motion sensors the
+ * device exposes. `platform` is `'android'` or `'ios'`; the remaining keys are
+ * presence flags. `motionHardware` is iOS-only (the M-series motion
+ * coprocessor); `significantMotion` is Android-only.
+ */
+export interface Sensors {
+  platform: 'android' | 'ios';
+  accelerometer: boolean;
+  gyroscope: boolean;
+  magnetometer: boolean;
+  motionHardware?: boolean;
+  significantMotion?: boolean;
+}
+
 export interface State extends Config {
   /** True once ready() has resolved. */
   enabled: boolean;
@@ -460,6 +475,12 @@ export interface Config {
    * payload. Default false.
    */
   enableTimestampMeta?: boolean;
+  /**
+   * Accepted for config compatibility but inert: this library never persists a
+   * `providerchange` record (it only emits the event), so there is nothing to
+   * disable.
+   */
+  disableProviderChangeRecord?: boolean;
 
   // --- Application / lifecycle -------------------------------------------
   /** Stop tracking when the app is terminated. */

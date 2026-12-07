@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 38 · 🟢 1 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 39 · 🟢 0 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -37,7 +37,7 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `allowIdenticalLocations` | ✅ | Mặc định false loại một fix trùng vị trí với fix trước khỏi bản ghi (phát hiện dừng vẫn thấy nó). Cả hai nền tảng (twin) |
 | `speedJumpFilter` | ✅ | Bảo vệ odometer — loại một đoạn có tốc độ suy ra (khoảng cách/thời gian) vượt ngưỡng m/s này, nên một fix cũ/cache không thể thổi phồng odometer. Mặc định 300, 0 là tắt. Cả hai nền tảng (twin) |
 | `enableTimestampMeta` | ✅ | Thêm block `timestampMeta` ({ time, systemTime } tính bằng ms) vào mọi payload location. Ở serializer nên cả bản ghi phát ra lẫn upload đều có. Cả hai nền tảng |
-| `useSignificantChangesOnly` | 🟢 | iOS; đường SLC đã có, nâng nó thành một chế độ chính |
+| `useSignificantChangesOnly` | 🟡 | iOS; đường SLC đã có nhưng nâng thành chế độ tracking chính là việc thực sự (một mode, không phải flag) |
 | `pausesLocationUpdatesAutomatically` | ✅ | Mặc định false — state machine làm việc này tốt hơn |
 | `showsBackgroundLocationIndicator` | ✅ | Chỉ iOS — đặt property `CLLocationManager` khi `startUpdates`. Không áp dụng trên Android (không có field) |
 | `activityType` | ✅ | Gợi ý `CLActivityType` của iOS (tier Legacy); ánh xạ sang `CLLocationUpdate.LiveConfiguration` ở tier iOS 17+ |
@@ -56,13 +56,13 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 
 | Option | Trạng thái | Ghi chú |
 |---|---|---|
-| `isMoving` | 🟢 | Bắt đầu thẳng ở trạng thái moving; hiện `changePace` phủ việc này theo kiểu mệnh lệnh |
+| `isMoving` | 🟡 | Bắt đầu thẳng ở trạng thái moving. Hiện `changePace` phủ việc này theo kiểu mệnh lệnh; một flag trạng-thái-khởi-đầu thực sự cần đường first-fix-rồi-arm trong `start()` (cả hai twin), không phải một dòng |
 | `stopTimeout` | ✅ | |
 | `stopDetectionDelay` | ✅ | |
 | `disableStopDetection` | ✅ | |
 | `stopOnStationary` | ✅ | Khi đứng yên thì kết thúc cả phiên (qua effect `RequestStop` → `stop()` của host) thay vì gắn geofence. Cả hai nền tảng (twin) |
 | `stopAfterElapsedMinutes` | ✅ | Kết thúc phiên sau N phút kể từ khi bắt đầu, kiểm tra ở mỗi tick. Đồng hồ trong bộ nhớ (reset khi tiến trình khởi động lại). Cả hai nền tảng (twin) |
-| `motionTriggerDelay` | 🟢 | Debounce trước `toMoving` |
+| `motionTriggerDelay` | 🟡 | Debounce trước `toMoving` — một chuyển trạng thái trễ có thể hủy ở cả hai state machine, kèm test riêng; việc thực sự, không phải flag |
 | `triggerActivities` | ✅ | Khi được đặt, chỉ các loại hoạt động này mới đánh thức theo dõi khỏi trạng thái đứng yên; rỗng = bất kỳ. Cả hai nền tảng (twin) |
 | `activityRecognitionInterval` | ✅ | |
 | `minimumActivityRecognitionConfidence` | ✅ | `minimumActivityConfidence` |
@@ -106,7 +106,7 @@ Hoàn toàn khả thi trên API mở. Nên được xây trước bất kỳ bat
 | `maxDaysToPersist`, `maxRecordsToPersist` | ✅ | `prune()` |
 | `persistMode` | ✅ | ALL(2)/LOCATION(1)/GEOFENCE(0)/NONE(-1). `Config.shouldPersist` thuần kiểm soát bốn điểm auto-insert ở mỗi controller; sự kiện vẫn luôn phát, và các insert API tường minh bỏ qua nó. Cả hai nền tảng (twin), có unit test |
 | `disableAutoSyncOnCellular` | ✅ | Chỉ WiFi/unmetered. Android ràng buộc WorkManager `NetworkType.UNMETERED`; iOS `URLRequest.allowsCellularAccess`. Cả hai nền tảng (⚠️ đường sync chưa chạy thật với server) |
-| `disableProviderChangeRecord` | 🟢 | Dù sao thì hiện ta cũng chưa ghi lại các thay đổi provider |
+| `disableProviderChangeRecord` | ✅ | Thỏa mãn theo thiết kế — ta không bao giờ lưu bản ghi `providerchange` (chỉ phát event), nên không có gì để tắt. Chấp nhận trong TS để tương thích config; inert ở native |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
 | Tag kiểm toán `Location.event` | ✅ | Các row được gắn tag `motionchange` / `activitychange` / `geofence` và lưu ở native, nên một trace nền (gồm cả kênh nào đã đánh thức thiết bị đứng yên) có thể kiểm toán mà không cần JS listener |
 | `locationTemplate` | 🟡 | Thay thế `{tag}` trước khi serialize |
@@ -225,7 +225,7 @@ gắn với các tính năng ở nhóm 🟡/🔴) và các method còn thiếu s
 | `getLog` / `emailLog` / `uploadLog` / `destroyLog` | đi kèm logger 🟡 |
 | `playSound` | 🔴 — hiệu ứng âm thanh debug |
 | `registerPlugin` | ⚪ — telemetry giấy phép của nhà cung cấp |
-| `getSensors` | 🟢 |
+| `getSensors` | ✅ — trả về `{ platform, accelerometer, gyroscope, magnetometer, … }`; Android qua `SensorManager` (+ `significantMotion`), iOS qua `CMMotionManager`/`CMMotionActivityManager` (+ `motionHardware`) |
 | `requestSettings` / `showSettings` | được phủ một phần bởi `openSettings(target)` — `target` có thêm `'autostart'` cho trình quản lý auto-start của OEM |
 | `requestIgnoreBatteryOptimizations` | ✅ — hộp thoại miễn trừ Doze một chạm (plugin `enableBatteryOptimizationExemption`) hoặc fallback mở danh sách cài đặt; chính là bản vá đánh thức thực địa trên các OEM tối ưu pin |
 | `isAutoStartEnabled` | ➕ vượt ngoài bộ API thương mại — đọc công tắc auto-start của OEM dưới dạng tri-state `enabled`/`disabled`/`unknown` (chỉ MIUI, qua app-op reflection); giúp onboarding xác nhận nửa còn lại của bản vá Doze thay vì đẩy người dùng vào mù |

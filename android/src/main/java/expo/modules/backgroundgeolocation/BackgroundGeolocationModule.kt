@@ -6,6 +6,8 @@ import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -254,6 +256,18 @@ class BackgroundGeolocationModule : Module() {
         }
 
         AsyncFunction("getProviderState") { TrackingController.providerState() }
+
+        AsyncFunction("getSensors") {
+            val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            fun has(type: Int) = sm?.getDefaultSensor(type) != null
+            mapOf(
+                "platform" to "android",
+                "accelerometer" to has(Sensor.TYPE_ACCELEROMETER),
+                "gyroscope" to has(Sensor.TYPE_GYROSCOPE),
+                "magnetometer" to has(Sensor.TYPE_MAGNETIC_FIELD),
+                "significantMotion" to has(Sensor.TYPE_SIGNIFICANT_MOTION),
+            )
+        }
 
         AsyncFunction("isPowerSaveMode") {
             val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
