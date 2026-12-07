@@ -335,6 +335,18 @@ export interface Config {
    * (~1080 km/h: faster than any ground or air travel, so only true jumps hit it).
    */
   speedJumpFilter?: number;
+  /**
+   * Accuracy threshold, in metres, for the odometer specifically. A fix worse
+   * than this does not contribute to the odometer, even if it is accurate
+   * enough to record (locationAccuracyFilter). 0 disables the extra gate.
+   */
+  desiredOdometerAccuracy?: number;
+  /**
+   * Record a fix even when its coordinates are identical to the previous one.
+   * Default false: duplicates are dropped from the recorded track (stop
+   * detection still sees them).
+   */
+  allowIdenticalLocations?: boolean;
   /** Hard ceiling on reported accuracy; worse fixes are discarded. metres. */
   locationAccuracyFilter?: number;
   /** Fall back to a timed interval when distance-based updates go quiet. ms. */
@@ -358,6 +370,12 @@ export interface Config {
   disableMotionActivityUpdates?: boolean;
   /** 0-100. Activity transitions below this are ignored. */
   minimumActivityConfidence?: number;
+  /**
+   * Which detected activities may wake tracking from stationary, e.g.
+   * ["walking", "running", "on_bicycle", "in_vehicle"]. Empty = any moving
+   * activity wakes it (the default).
+   */
+  triggerActivities?: string[];
 
   // --- Persistence --------------------------------------------------------
   /** Keep records this many days. 0 = forever (bounded by maxRecordsToPersist). */

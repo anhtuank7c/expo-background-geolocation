@@ -177,12 +177,17 @@ class MotionStateMachine(
             )
         }
 
+        val previous = lastFix
         accumulateOdometer(fix)
         lastFix = fix
 
         if (state == State.STOPPED) return effects
 
-        effects += Effect.RecordLocation(fix, state == State.MOVING)
+        // Suppress a fix identical to the previous position unless explicitly
+        // allowed. Stop detection below still runs on it.
+        val identical = !config.allowIdenticalLocations && previous != null &&
+            previous.latitude == fix.latitude && previous.longitude == fix.longitude
+        if (!identical) effects += Effect.RecordLocation(fix, state == State.MOVING)
 
         if (state == State.STATIONARY) {
             // A fix while stationary means something woke us — treat it as a
@@ -240,6 +245,10 @@ class MotionStateMachine(
         if (confidence < config.minimumActivityConfidence) return emptyList()
         if (state != State.STATIONARY) return emptyList()
         if (type == "still" || type == "unknown") return emptyList()
+        // Only the configured activities may wake us, when the list is set.
+        if (config.triggerActivities.isNotEmpty() && type !in config.triggerActivities) {
+            return emptyList()
+        }
         // Moving activity while stationary: wake up without waiting for the
         // geofence, which can lag by minutes.
         return toMoving("activity=$type confidence=$confidence")
@@ -370,6 +379,9 @@ class MotionStateMachine(
 
     private fun accumulateOdometer(fix: Fix) {
         val previous = lastFix ?: return
+        // Odometer-specific accuracy gate: a fix too coarse for distance maths is
+        // skipped here even when it passed locationAccuracyFilter for recording.
+        if (config.desiredOdometerAccuracy > 0f && fix.accuracy > config.desiredOdometerAccuracy) return
         val metres = distanceMetres(
             previous.latitude, previous.longitude, fix.latitude, fix.longitude
         )

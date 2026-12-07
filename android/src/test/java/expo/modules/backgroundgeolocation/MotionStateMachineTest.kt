@@ -185,6 +185,57 @@ class MotionStateMachineTest {
         assertTrue("expected ~11m accumulated, got ${m.odometer}", m.odometer in 8f..15f)
     }
 
+    // --- fix & activity filtering (M4 batch 1) -------------------------------
+
+    @Test
+    fun `triggerActivities limits which activities wake the machine`() {
+        val m = machine(Config(triggerActivities = listOf("in_vehicle")))
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        assertEquals(State.STATIONARY, m.state)
+        // Not in the list → ignored.
+        assertTrue(m.onActivityChange("walking", 90).isEmpty())
+        assertEquals(State.STATIONARY, m.state)
+        // In the list → wakes.
+        m.onActivityChange("in_vehicle", 90)
+        assertEquals(State.MOVING, m.state)
+    }
+
+    @Test
+    fun `desiredOdometerAccuracy excludes coarse fixes from the odometer`() {
+        val m = machine(Config(desiredOdometerAccuracy = 20f))
+        m.start()
+        now = 1_000
+        m.onLocation(fix(lat = 10.0, lon = 20.0, accuracy = 5f, at = now))
+        now = 11_000
+        // ~11 m away but accuracy 50 m (> 20) ⇒ too coarse for the odometer.
+        m.onLocation(fix(lat = 10.0001, lon = 20.0, accuracy = 50f, at = now))
+        assertEquals(0f, m.odometer, 0.5f)
+    }
+
+    @Test
+    fun `identical locations are dropped from the record by default`() {
+        val m = machine()
+        m.start()
+        now = 1_000
+        m.onLocation(fix(lat = 10.0, lon = 20.0, at = now))
+        now = 2_000
+        val effects = m.onLocation(fix(lat = 10.0, lon = 20.0, at = now))
+        assertTrue(effects.none { it is Effect.RecordLocation })
+    }
+
+    @Test
+    fun `allowIdenticalLocations keeps duplicate records`() {
+        val m = machine(Config(allowIdenticalLocations = true))
+        m.start()
+        now = 1_000
+        m.onLocation(fix(lat = 10.0, lon = 20.0, at = now))
+        now = 2_000
+        val effects = m.onLocation(fix(lat = 10.0, lon = 20.0, at = now))
+        assertTrue(effects.any { it is Effect.RecordLocation })
+    }
+
     @Test
     fun `onPlatformStationary(true) cannot park without a fix to anchor`() {
         val m = machine()

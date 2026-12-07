@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 22 · 🟢 17 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 25 · 🟢 14 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -30,11 +30,11 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `locationTimeout` | 🟢 | Đã là tham số của `requestSingleFix`; expose ra config |
 | `disableElasticity` | ✅ | `elasticityMultiplier: 0` |
 | `elasticityMultiplier` | ✅ | Xem `state-machine.md` để biết đường cong |
-| `desiredOdometerAccuracy` | 🟢 | Hiện ngưỡng nhiễu đang là trung bình của hai độ chính xác; cho phép cấu hình |
+| `desiredOdometerAccuracy` | ✅ | Cổng độ chính xác riêng cho odometer; fix tệ hơn ngưỡng này không cộng vào odometer. 0 là tắt. Cả hai nền tảng (twin) |
 | `locationUpdateInterval` | 🟢 | Android; hiện suy ra từ `desiredAccuracy` |
 | `fastestLocationUpdateInterval` | 🟢 | Android; hiện hardcode thành `interval / 2` |
 | `deferTime` | 🟡 | Android, giao hàng theo lô qua FusedLocationProvider |
-| `allowIdenticalLocations` | 🟢 | Android; so sánh với fix trước đó |
+| `allowIdenticalLocations` | ✅ | Mặc định false loại một fix trùng vị trí với fix trước khỏi bản ghi (phát hiện dừng vẫn thấy nó). Cả hai nền tảng (twin) |
 | `speedJumpFilter` | ✅ | Bảo vệ odometer — loại một đoạn có tốc độ suy ra (khoảng cách/thời gian) vượt ngưỡng m/s này, nên một fix cũ/cache không thể thổi phồng odometer. Mặc định 300, 0 là tắt. Cả hai nền tảng (twin) |
 | `enableTimestampMeta` | 🟢 | Thêm field vào bản ghi |
 | `useSignificantChangesOnly` | 🟢 | iOS; đường SLC đã có, nâng nó thành một chế độ chính |
@@ -63,7 +63,7 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `stopOnStationary` | 🟢 | Một nhánh trong `toStationary()` |
 | `stopAfterElapsedMinutes` | 🟢 | Timer trong controller |
 | `motionTriggerDelay` | 🟢 | Debounce trước `toMoving` |
-| `triggerActivities` | 🟢 | Lọc trong `onActivityChange` |
+| `triggerActivities` | ✅ | Khi được đặt, chỉ các loại hoạt động này mới đánh thức theo dõi khỏi trạng thái đứng yên; rỗng = bất kỳ. Cả hai nền tảng (twin) |
 | `activityRecognitionInterval` | ✅ | |
 | `minimumActivityRecognitionConfidence` | ✅ | `minimumActivityConfidence` |
 | `disableMotionActivityUpdates` | ✅ | |
