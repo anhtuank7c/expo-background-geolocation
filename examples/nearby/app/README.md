@@ -5,11 +5,28 @@ handle, and see each other move on a live map — sharing your own location
 continuously via `expo-background-geolocation`. State is managed with **Redux
 Toolkit**; live presence arrives over Socket.IO.
 
-> ⚠️ **Device-verified: not yet.** This app **typechecks** against the real
-> toolchain (`tsc` passes with Expo 58 / RN 0.88 / Redux Toolkit /
-> react-native-maps / the library's own types), but it has **not** been built or
-> run on a device/simulator in this repo. Treat the native paths as
-> written-but-unrun until you do `npx expo run:ios` / `run:android`.
+> **Status — iOS Simulator (iPhone 17), run against the live server.** The app's
+> UI and live-server path are **verified running**: sign-in, the friend graph,
+> live presence on the map over Socket.IO, and ghost mode — the screenshots below
+> are real captures driven by a second user streaming location. Two things are
+> **not** yet verified: it has not run on Android or a physical iOS device, and
+> the **device-side *sharing*** path (`startSharing`) is not exercised in these
+> captures because the library's iOS geofence monitor currently **crashes on the
+> simulator** (`NSInternalInconsistencyException: Monitor name is not valid`, in
+> `CLMonitorRegionMonitor`) the moment tracking starts — a known library bug, not
+> an app bug. The viewer path above does not depend on it.
+
+## Screenshots
+
+<p align="center">
+  <img src="../docs/login.png" width="30%" alt="Sign in" />
+  &nbsp;
+  <img src="../docs/map.png" width="30%" alt="A friend live on the map" />
+  &nbsp;
+  <img src="../docs/ghost.png" width="30%" alt="Ghost mode — sharing paused" />
+</p>
+
+<p align="center"><em>Sign in · a friend (Alice) live on the map with battery / moving / last-seen · ghost mode hides the pin and shows "paused"</em></p>
 
 ## Architecture (Redux Toolkit)
 
