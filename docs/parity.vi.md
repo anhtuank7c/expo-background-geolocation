@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 31 · 🟢 8 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 33 · 🟢 6 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -102,10 +102,10 @@ Hoàn toàn khả thi trên API mở. Nên được xây trước bất kỳ bat
 | `extras` | 🟢 | Đã có extras theo từng bản ghi; chưa có merge ở mức config |
 | `autoSync`, `autoSyncThreshold` | ✅ | |
 | `batchSync`, `maxBatchSize` | ✅ | |
-| `httpTimeout` | 🟢 | Đã được đặt, nhưng chưa cho cấu hình |
+| `httpTimeout` | ✅ | Timeout mỗi request (ms); 0 giữ mặc định có sẵn. Android connect/read timeout, iOS `URLRequest.timeoutInterval`. Cả hai nền tảng (⚠️ đường sync chưa chạy thật với server) |
 | `maxDaysToPersist`, `maxRecordsToPersist` | ✅ | `prune()` |
 | `persistMode` | 🟢 | Flag trong `store.insert`; sự kiện vẫn luôn được phát |
-| `disableAutoSyncOnCellular` | 🟢 | `NetworkCapabilities` / `NWPathMonitor` |
+| `disableAutoSyncOnCellular` | ✅ | Chỉ WiFi/unmetered. Android ràng buộc WorkManager `NetworkType.UNMETERED`; iOS `URLRequest.allowsCellularAccess`. Cả hai nền tảng (⚠️ đường sync chưa chạy thật với server) |
 | `disableProviderChangeRecord` | 🟢 | Dù sao thì hiện ta cũng chưa ghi lại các thay đổi provider |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
 | Tag kiểm toán `Location.event` | ✅ | Các row được gắn tag `motionchange` / `activitychange` / `geofence` và lưu ở native, nên một trace nền (gồm cả kênh nào đã đánh thức thiết bị đứng yên) có thể kiểm toán mà không cần JS listener |

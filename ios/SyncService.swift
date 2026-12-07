@@ -99,6 +99,10 @@ final class SyncService {
 
     var request = URLRequest(url: url)
     request.httpMethod = config.method
+    // Per-request overrides so config changes take effect without rebuilding the
+    // shared session. 0 keeps the session's default timeout.
+    if config.httpTimeout > 0 { request.timeoutInterval = config.httpTimeout / 1000 }
+    request.allowsCellularAccess = !config.disableAutoSyncOnCellular
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     config.headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
     request.httpBody = body

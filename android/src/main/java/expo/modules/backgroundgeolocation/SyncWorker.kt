@@ -103,8 +103,10 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = config.method
             doOutput = true
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
+            // An explicit httpTimeout applies to both phases; 0 keeps the
+            // built-in connect/read defaults.
+            connectTimeout = if (config.httpTimeout > 0) config.httpTimeout.toInt() else CONNECT_TIMEOUT_MS
+            readTimeout = if (config.httpTimeout > 0) config.httpTimeout.toInt() else READ_TIMEOUT_MS
             setRequestProperty("Content-Type", "application/json")
             config.headers.forEach { (key, value) -> setRequestProperty(key, value) }
         }
@@ -131,10 +133,16 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         private const val MAX_SINGLE_UPLOADS_PER_RUN = 50
 
         fun enqueue(context: Context) {
+            // disableAutoSyncOnCellular maps to WorkManager's UNMETERED network
+            // constraint, which the OS enforces — no manual reachability checks.
+            TrackingController.requireInit(context)
+            val networkType =
+                if (TrackingController.currentConfig().disableAutoSyncOnCellular) NetworkType.UNMETERED
+                else NetworkType.CONNECTED
             val request = OneTimeWorkRequestBuilder<SyncWorker>()
                 .setConstraints(
                     Constraints.Builder()
-                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .setRequiredNetworkType(networkType)
                         .build()
                 )
                 .build()

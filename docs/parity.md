@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 31 · 🟢 8 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 33 · 🟢 6 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -102,10 +102,10 @@ Fully achievable on open APIs. Should be built before any of the 🟢 batch.
 | `extras` | 🟢 | Per-record extras exist; config-level merge does not |
 | `autoSync`, `autoSyncThreshold` | ✅ | |
 | `batchSync`, `maxBatchSize` | ✅ | |
-| `httpTimeout` | 🟢 | Already set, not configurable |
+| `httpTimeout` | ✅ | Per-request upload timeout (ms); 0 keeps the built-in default. Android connect/read timeouts, iOS `URLRequest.timeoutInterval`. Both platforms (⚠️ sync path not yet exercised against a server) |
 | `maxDaysToPersist`, `maxRecordsToPersist` | ✅ | `prune()` |
 | `persistMode` | 🟢 | Flag in `store.insert`; events still always emit |
-| `disableAutoSyncOnCellular` | 🟢 | `NetworkCapabilities` / `NWPathMonitor` |
+| `disableAutoSyncOnCellular` | ✅ | WiFi/unmetered only. Android WorkManager `NetworkType.UNMETERED` constraint; iOS `URLRequest.allowsCellularAccess`. Both platforms (⚠️ sync path not yet exercised against a server) |
 | `disableProviderChangeRecord` | 🟢 | We do not record provider changes yet anyway |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
 | `Location.event` audit tag | ✅ | Rows are tagged `motionchange` / `activitychange` / `geofence` and persisted natively, so a background trace (incl. which channel woke a stationary device) is auditable with no JS listener attached |
