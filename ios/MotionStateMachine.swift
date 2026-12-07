@@ -86,6 +86,16 @@ final class MotionStateMachine {
   private var exitSeenAt: Date?
   private var currentDistanceFilter: Double = 0
 
+  /// isMoving=false: start() has asked to settle into `.stationary` as soon as
+  /// the first usable fix arrives (needed to place the region), instead of
+  /// streaming until stopTimeout. Consumed once. Twin of the Kotlin field.
+  private var pendingInitialStationary = false
+
+  /// motionTriggerDelay: when an automatic wake trigger is being held, the time
+  /// it was first seen. `onTick` confirms the move once the debounce elapses; a
+  /// confident "still" cancels it. Nil when nothing is held.
+  private var moveTriggerSince: Date?
+
   /// When the current tracking session began, for stopAfterElapsedMinutes.
   /// In-memory only: a process relaunch restarts it (we do not persist the
   /// original session start), so the elapsed clock resets on relaunch.
@@ -132,12 +142,22 @@ final class MotionStateMachine {
 
   func start() -> [Effect] {
     guard state == .stopped else { return [] }
+    // Begin in moving: a stationary region cannot be placed without a fix. With
+    // isMoving=true (default) the first stop-detection cycle settles it within
+    // stopTimeout; with isMoving=false we arm the region on the first fix (see
+    // onLocation). Not on the platform-managed tier, where the OS owns
+    // pause/resume. Keep twin with the Kotlin start().
     state = .moving
     slowSince = nil
+    moveTriggerSince = nil
     startedAt = now()
+    pendingInitialStationary = !config.isMoving && !platformManagesMotion
     currentDistanceFilter = effectiveDistanceFilter(speed: nil)
+    let log = pendingInitialStationary
+      ? "start → moving (awaiting first fix to arm stationary)"
+      : "start → moving (awaiting first fix)"
     return [
-      .log("start → moving (awaiting first fix)"),
+      .log(log),
       .startLocationUpdates(distanceFilter: currentDistanceFilter),
     ]
   }
@@ -147,6 +167,8 @@ final class MotionStateMachine {
     state = .stopped
     slowSince = nil
     exitSeenAt = nil
+    moveTriggerSince = nil
+    pendingInitialStationary = false
     startedAt = nil
     return [.log("stop → stopped"), .stopLocationUpdates, .clearStationaryRegion]
   }
@@ -179,6 +201,12 @@ final class MotionStateMachine {
 
     if state == .stationary {
       return effects + evaluateExit(fix)
+    }
+
+    // isMoving=false: the first usable fix arms the stationary region directly.
+    if pendingInitialStationary {
+      pendingInitialStationary = false
+      return effects + toStationary("isMoving=false: initial stationary")
     }
 
     guard !config.disableStopDetection else { return effects }
@@ -215,18 +243,25 @@ final class MotionStateMachine {
   func onStationaryExit(fix: Fix?) -> [Effect] {
     guard state == .stationary else { return [] }
     exitSeenAt = now()
-    let tail = fix.map { evaluateExit($0) } ?? toMoving("stationary exit (no fix yet)")
+    let tail = fix.map { evaluateExit($0) } ?? armMotionTrigger("stationary exit (no fix yet)")
     return [.log("stationary region exit")] + tail
   }
 
   func onActivityChange(type: String, confidence: Int) -> [Effect] {
     guard !config.disableMotionActivityUpdates,
           confidence >= config.minimumActivityConfidence,
-          state == .stationary,
-          type != "still", type != "unknown",
+          state == .stationary
+    else { return [] }
+    // A confident "still"/"unknown" cancels a motionTriggerDelay still being
+    // held — the motion that armed it did not persist.
+    if moveTriggerSince != nil, type == "still" || type == "unknown" {
+      moveTriggerSince = nil
+      return [.log("motion trigger cancelled (\(type))")]
+    }
+    guard type != "still", type != "unknown",
           config.triggerActivities.isEmpty || config.triggerActivities.contains(type)
     else { return [] }
-    return toMoving("activity=\(type) confidence=\(confidence)")
+    return armMotionTrigger("activity=\(type) confidence=\(confidence)")
   }
 
   func onTick() -> [Effect] {
@@ -234,6 +269,12 @@ final class MotionStateMachine {
     // Session timeout is checked in any active state (it must fire while
     // stationary too, not only while moving).
     if let ended = stopAfterElapsedCheck() { return ended }
+    // motionTriggerDelay: confirm a held wake trigger once the debounce elapses.
+    // Serviced here, so the effective resolution is the host's tick interval.
+    if let armed = moveTriggerSince, state == .stationary,
+       now().timeIntervalSince(armed) * 1000 >= Double(config.motionTriggerDelay) {
+      return toMoving("motion trigger delay elapsed")
+    }
     guard state == .moving, !config.disableStopDetection, !platformManagesMotion,
           let since = slowSince else { return [] }
     guard now().timeIntervalSince(since) >= config.stopTimeout * 60 else { return [] }
@@ -267,7 +308,18 @@ final class MotionStateMachine {
         return [.log("exit held for stopDetectionDelay")]
       }
     }
-    return toMoving("confirmed exit")
+    return armMotionTrigger("confirmed exit")
+  }
+
+  /// Engage moving from an *automatic* wake trigger (region exit, activity),
+  /// honoring motionTriggerDelay. With a delay set, hold in `.stationary` and let
+  /// `onTick` confirm after the debounce, so a brief false trigger does not spin
+  /// GPS up; a confident "still" cancels it. Manual `changePace` and the
+  /// authoritative `onPlatformStationary` bypass this. Keep twin with Kotlin.
+  private func armMotionTrigger(_ reason: String) -> [Effect] {
+    guard config.motionTriggerDelay > 0, state == .stationary else { return toMoving(reason) }
+    if moveTriggerSince == nil { moveTriggerSince = now() }
+    return [.log("motion trigger armed (\(reason)); holding \(config.motionTriggerDelay)ms")]
   }
 
   private func toMoving(_ reason: String) -> [Effect] {
@@ -275,6 +327,8 @@ final class MotionStateMachine {
     state = .moving
     slowSince = nil
     exitSeenAt = nil
+    moveTriggerSince = nil
+    pendingInitialStationary = false
     currentDistanceFilter = effectiveDistanceFilter(speed: lastFix?.speed)
     var effects: [Effect] = [
       .log("→ moving (\(reason))"),
@@ -305,6 +359,8 @@ final class MotionStateMachine {
     state = .stopped
     slowSince = nil
     exitSeenAt = nil
+    moveTriggerSince = nil
+    pendingInitialStationary = false
     startedAt = nil
     var effects: [Effect] = [
       .log("→ stopped (\(reason))"), .stopLocationUpdates, .clearStationaryRegion,
@@ -324,6 +380,7 @@ final class MotionStateMachine {
     state = .stationary
     slowSince = nil
     exitSeenAt = nil
+    moveTriggerSince = nil
     return [
       .log("→ stationary (\(reason))"),
       .stopLocationUpdates,

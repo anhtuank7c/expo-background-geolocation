@@ -28,6 +28,8 @@ data class Config(
     val heartbeatInterval: Long = 0L,
 
     // Motion / stop detection
+    val isMoving: Boolean = true,
+    val motionTriggerDelay: Int = 0,
     val stationaryRadius: Float = 150f,
     val stopTimeout: Float = 5f,
     val stopDetectionDelay: Float = 0f,
@@ -121,6 +123,8 @@ data class Config(
         put("fastestLocationUpdateInterval", fastestLocationUpdateInterval)
         put("geofenceInitialTriggerEntry", geofenceInitialTriggerEntry)
         put("heartbeatInterval", heartbeatInterval)
+        put("isMoving", isMoving)
+        put("motionTriggerDelay", motionTriggerDelay)
         put("stationaryRadius", stationaryRadius.toDouble())
         put("stopTimeout", stopTimeout.toDouble())
         put("stopDetectionDelay", stopDetectionDelay.toDouble())
@@ -254,6 +258,8 @@ data class Config(
                 fastestLocationUpdateInterval = json.optLong("fastestLocationUpdateInterval", d.fastestLocationUpdateInterval),
                 geofenceInitialTriggerEntry = json.optBoolean("geofenceInitialTriggerEntry", d.geofenceInitialTriggerEntry),
                 heartbeatInterval = json.optLong("heartbeatInterval", d.heartbeatInterval),
+                isMoving = json.optBoolean("isMoving", d.isMoving),
+                motionTriggerDelay = json.optInt("motionTriggerDelay", d.motionTriggerDelay),
                 stationaryRadius = json.optDouble("stationaryRadius", d.stationaryRadius.toDouble()).toFloat(),
                 stopTimeout = json.optDouble("stopTimeout", d.stopTimeout.toDouble()).toFloat(),
                 stopDetectionDelay = json.optDouble("stopDetectionDelay", d.stopDetectionDelay.toDouble()).toFloat(),

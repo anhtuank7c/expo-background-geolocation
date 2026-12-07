@@ -286,6 +286,96 @@ class MotionStateMachineTest {
         assertEquals(State.MOVING, m.state)
     }
 
+    // --- isMoving (initial-state flag) ---------------------------------------
+
+    @Test
+    fun `isMoving=false arms the stationary geofence on the first fix`() {
+        val m = machine(Config(isMoving = false))
+        val startEffects = m.start()
+        assertEquals(State.MOVING, m.state) // needs a fix before it can park
+        assertTrue(startEffects.any { it is Effect.StartLocationUpdates })
+        now = 1_000
+        val effects = m.onLocation(fix(speed = 0f, at = now))
+        assertEquals(State.STATIONARY, m.state)
+        assertTrue(effects.any { it is Effect.SetStationaryGeofence })
+        assertTrue(effects.any { it is Effect.StopLocationUpdates })
+    }
+
+    @Test
+    fun `isMoving=true (default) keeps streaming after the first fix`() {
+        val m = machine(Config(stopTimeout = 5f))
+        m.start()
+        now = 1_000
+        m.onLocation(fix(speed = 0f, at = now))
+        assertEquals(State.MOVING, m.state) // settles only once stopTimeout elapses
+    }
+
+    @Test
+    fun `isMoving=false initial arm is one-shot, not repeated after resuming`() {
+        val m = machine(Config(isMoving = false))
+        m.start()
+        now = 1_000
+        m.onLocation(fix(lat = 10.0, speed = 0f, at = now)) // arms stationary
+        assertEquals(State.STATIONARY, m.state)
+        m.onPlatformStationary(false) // resume moving
+        assertEquals(State.MOVING, m.state)
+        now = 2_000
+        // A slow fix must not re-arm instantly; only the normal stop timer may.
+        m.onLocation(fix(lat = 10.0, speed = 0f, at = now))
+        assertEquals(State.MOVING, m.state)
+    }
+
+    // --- motionTriggerDelay (debounced wake) ---------------------------------
+
+    @Test
+    fun `motionTriggerDelay holds a wake trigger until the debounce elapses`() {
+        val m = machine(Config(motionTriggerDelay = 5_000))
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        assertEquals(State.STATIONARY, m.state)
+        // Activity wants to wake us, but the trigger is held, not engaged.
+        val held = m.onActivityChange("walking", 90)
+        assertEquals(State.STATIONARY, m.state)
+        assertTrue(held.none { it is Effect.StartLocationUpdates })
+        // Before the debounce: still held.
+        now += 3_000
+        assertEquals(State.STATIONARY, m.onTick().let { m.state })
+        // After the debounce: confirmed.
+        now += 3_000
+        val confirmed = m.onTick()
+        assertEquals(State.MOVING, m.state)
+        assertTrue(confirmed.any { it is Effect.StartLocationUpdates })
+    }
+
+    @Test
+    fun `a confident still activity cancels a held motion trigger`() {
+        val m = machine(Config(motionTriggerDelay = 5_000))
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        m.onActivityChange("walking", 90) // arm
+        assertEquals(State.STATIONARY, m.state)
+        m.onActivityChange("still", 90) // cancel
+        now += 10_000
+        m.onTick()
+        assertEquals(State.STATIONARY, m.state) // never woke
+    }
+
+    @Test
+    fun `motionTriggerDelay also debounces a stationary-geofence exit`() {
+        val m = machine(Config(motionTriggerDelay = 4_000))
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        m.onPlatformStationary(true)
+        val exit = m.onStationaryExit(fix(lat = 10.01, speed = 1f))
+        assertEquals(State.STATIONARY, m.state) // held, not immediate
+        assertTrue(exit.none { it is Effect.StartLocationUpdates })
+        now += 5_000
+        m.onTick()
+        assertEquals(State.MOVING, m.state)
+    }
+
     @Test
     fun `onPlatformStationary(true) cannot park without a fix to anchor`() {
         val m = machine()

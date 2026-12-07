@@ -109,6 +109,20 @@ class MotionStateMachine(
     private var exitSeenAt: Long? = null
 
     /**
+     * isMoving=false: start() has asked to settle into STATIONARY as soon as the
+     * first usable fix arrives (we need a fix to place the geofence), instead of
+     * streaming until stopTimeout. Consumed once.
+     */
+    private var pendingInitialStationary = false
+
+    /**
+     * motionTriggerDelay: when an automatic wake trigger is being held, the time
+     * it was first seen. [onTick] confirms the move once the debounce elapses; a
+     * confident "still" activity cancels it. Null when nothing is held.
+     */
+    private var moveTriggerSince: Long? = null
+
+    /**
      * When the current tracking session began, for stopAfterElapsedMinutes.
      * In-memory only: a process relaunch restarts it (we do not persist the
      * original session start), so the elapsed clock resets on relaunch.
@@ -145,14 +159,24 @@ class MotionStateMachine(
 
     fun start(): List<Effect> {
         if (state != State.STOPPED) return emptyList()
-        // Always begin in MOVING: we have no idea where the device is yet, and
-        // a stationary geofence cannot be placed without a fix. The first
-        // stop-detection cycle will settle it within stopTimeout.
+        // Begin in MOVING: we have no idea where the device is yet, and a
+        // stationary geofence cannot be placed without a fix. With isMoving=true
+        // (default) the first stop-detection cycle settles it within stopTimeout;
+        // with isMoving=false we instead arm the geofence on the first fix (see
+        // onLocation). Not on the platform-managed tier, where the OS owns
+        // pause/resume — Android always evaluates to just !isMoving.
         state = State.MOVING
         slowSince = null
+        moveTriggerSince = null
         startedAt = clock()
+        pendingInitialStationary = !config.isMoving && !platformManagesMotion
+        val log = if (pendingInitialStationary) {
+            "start → MOVING (awaiting first fix to arm stationary)"
+        } else {
+            "start → MOVING (awaiting first fix)"
+        }
         return listOf(
-            Effect.Log("start → MOVING (awaiting first fix)"),
+            Effect.Log(log),
             Effect.StartLocationUpdates(effectiveDistanceFilter(null), config.locationIntervalMs),
         )
     }
@@ -162,6 +186,8 @@ class MotionStateMachine(
         state = State.STOPPED
         slowSince = null
         exitSeenAt = null
+        moveTriggerSince = null
+        pendingInitialStationary = false
         startedAt = null
         return listOf(
             Effect.Log("stop → STOPPED"),
@@ -213,6 +239,13 @@ class MotionStateMachine(
             return effects + evaluateExit(fix)
         }
 
+        // isMoving=false: the first usable fix arms the stationary geofence
+        // directly, rather than streaming until the stop timer elapses.
+        if (pendingInitialStationary) {
+            pendingInitialStationary = false
+            return effects + toStationary("isMoving=false: initial stationary")
+        }
+
         if (config.disableStopDetection) return effects
 
         // On the platform-managed tier the OS decides when we have stopped
@@ -253,7 +286,7 @@ class MotionStateMachine(
         if (state != State.STATIONARY) return emptyList()
         exitSeenAt = clock()
         return listOf(Effect.Log("stationary geofence exit")) + (fix?.let { evaluateExit(it) }
-            ?: toMoving("stationary exit (no fix yet)"))
+            ?: armMotionTrigger("stationary exit (no fix yet)"))
     }
 
     /** Activity recognition reported a transition. */
@@ -262,14 +295,20 @@ class MotionStateMachine(
         if (config.disableMotionActivityUpdates) return emptyList()
         if (confidence < config.minimumActivityConfidence) return emptyList()
         if (state != State.STATIONARY) return emptyList()
+        // A confident "still"/"unknown" cancels a motionTriggerDelay still being
+        // held — the motion that armed it did not persist.
+        if (moveTriggerSince != null && (type == "still" || type == "unknown")) {
+            moveTriggerSince = null
+            return listOf(Effect.Log("motion trigger cancelled ($type)"))
+        }
         if (type == "still" || type == "unknown") return emptyList()
         // Only the configured activities may wake us, when the list is set.
         if (config.triggerActivities.isNotEmpty() && type !in config.triggerActivities) {
             return emptyList()
         }
         // Moving activity while stationary: wake up without waiting for the
-        // geofence, which can lag by minutes.
-        return toMoving("activity=$type confidence=$confidence")
+        // geofence, which can lag by minutes (subject to motionTriggerDelay).
+        return armMotionTrigger("activity=$type confidence=$confidence")
     }
 
     /**
@@ -282,6 +321,14 @@ class MotionStateMachine(
         // Session timeout is checked in any active state (it must fire while
         // stationary too, not only while moving).
         stopAfterElapsedCheck()?.let { return it }
+        // motionTriggerDelay: confirm a held wake trigger once the debounce has
+        // elapsed. Serviced here, so the effective resolution is the host's tick
+        // interval. Never held unless motionTriggerDelay > 0.
+        moveTriggerSince?.let { since ->
+            if (state == State.STATIONARY && clock() - since >= config.motionTriggerDelay) {
+                return toMoving("motion trigger delay elapsed")
+            }
+        }
         if (state != State.MOVING || config.disableStopDetection || platformManagesMotion) {
             return emptyList()
         }
@@ -329,7 +376,23 @@ class MotionStateMachine(
                 return listOf(Effect.Log("exit held for stopDetectionDelay"))
             }
         }
-        return toMoving("confirmed exit")
+        return armMotionTrigger("confirmed exit")
+    }
+
+    /**
+     * Engage MOVING from an *automatic* wake trigger (geofence exit, activity),
+     * honoring motionTriggerDelay. With a delay set, hold in STATIONARY and let
+     * [onTick] confirm after the debounce, so a brief false trigger (a few steps
+     * to the window and back) does not spin GPS up; a confident "still" cancels
+     * it. Manual [changePace] and the authoritative [onPlatformStationary] bypass
+     * this and move immediately.
+     */
+    private fun armMotionTrigger(reason: String): List<Effect> {
+        if (config.motionTriggerDelay <= 0 || state != State.STATIONARY) return toMoving(reason)
+        if (moveTriggerSince == null) moveTriggerSince = clock()
+        return listOf(
+            Effect.Log("motion trigger armed ($reason); holding ${config.motionTriggerDelay}ms")
+        )
     }
 
     private fun toMoving(reason: String): List<Effect> {
@@ -337,6 +400,8 @@ class MotionStateMachine(
         state = State.MOVING
         slowSince = null
         exitSeenAt = null
+        moveTriggerSince = null
+        pendingInitialStationary = false
         currentDistanceFilter = effectiveDistanceFilter(lastFix?.speed)
         return buildList {
             add(Effect.Log("→ MOVING ($reason)"))
@@ -367,6 +432,8 @@ class MotionStateMachine(
         state = State.STOPPED
         slowSince = null
         exitSeenAt = null
+        moveTriggerSince = null
+        pendingInitialStationary = false
         startedAt = null
         return buildList {
             add(Effect.Log("→ STOPPED ($reason)"))
@@ -387,6 +454,7 @@ class MotionStateMachine(
         state = State.STATIONARY
         slowSince = null
         exitSeenAt = null
+        moveTriggerSince = null
         return listOf(
             Effect.Log("→ STATIONARY ($reason)"),
             Effect.StopLocationUpdates,

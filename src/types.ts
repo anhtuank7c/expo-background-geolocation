@@ -394,6 +394,20 @@ export interface Config {
 
   // --- Motion / stop detection -------------------------------------------
   /**
+   * Whether tracking starts in the moving state (`true`, default) or takes a
+   * first fix and arms the stationary geofence immediately (`false`). With
+   * `false`, no continuous streaming happens until the device actually moves.
+   */
+  isMoving?: boolean;
+  /**
+   * Debounce, in milliseconds, before an automatic wake trigger (geofence exit
+   * or moving activity) engages the moving state. A trigger that does not
+   * persist for this long — e.g. a confident `still` activity arrives first — is
+   * cancelled. 0 (default) engages immediately. Serviced on the internal tick,
+   * so the effective resolution is coarse (seconds), not millisecond-exact.
+   */
+  motionTriggerDelay?: number;
+  /**
    * Radius of the stationary geofence, in metres. Smaller reacts faster but
    * false-triggers on GPS jitter. Below 100m is unreliable on both platforms.
    */
