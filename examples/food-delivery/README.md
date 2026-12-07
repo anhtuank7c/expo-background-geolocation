@@ -36,9 +36,12 @@ The whole backend — PostGIS **and** the server (migrations run on startup) —
 comes up with one command:
 
 ```sh
-docker compose up -d --build        # PostGIS + server on http://localhost:4000
+docker compose up -d --build        # PostGIS + Redis + server on http://localhost:4000
 curl localhost:4000/health          # {"status":"ok"}
 ```
+
+The Docker stack runs in **scale-out mode** (Redis on). To run the single-node
+Postgres/in-memory path instead, comment out `REDIS_URL` in `docker-compose.yml`.
 
 See the whole pipeline without a phone — a simulated driver streams a route and a
 customer socket prints live updates:
@@ -75,5 +78,26 @@ cd server && cp .env.example .env && npm install && npm run dev
   ingest, shared snapshot cache) without touching a use case.
 - **Customer** → Redux Toolkit for server cache + live socket state, a memoised
   live map + ETA, and an iOS Live Activity extension point.
+
+## What this example is not
+
+It is a faithful, runnable example — not a turnkey production backend. The
+architecture is production-shaped (ports make the adapters swappable, and the
+scale-out path is real and verified cross-instance), but a real deployment still
+adds, deliberately left out to keep the example readable:
+
+- **Time-series history** partitioned by time (native partitioning or
+  TimescaleDB) with a retention policy, rather than one ever-growing table.
+- **Dead-letter handling** for the ingest stream — the worker currently drops a
+  poison message after logging it.
+- **Bulk writes** (`COPY` for large backlog flushes) plus statement timeouts and
+  pool tuning.
+- **Real identity** behind `/auth/*` (the demo mints JWTs); pair it with the
+  library's `authorization` auto-refresh via a `refreshUrl`.
+- **A routing-engine ETA** (OSRM / Valhalla / Mapbox) in place of the
+  straight-line `EtaEstimator`.
+
+The [`server/` README](./server/README.md) expands on each. The point of the
+example is to show the shape and the seams, honestly — including where it stops.
 
 See each folder's README for detail.
