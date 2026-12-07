@@ -116,7 +116,7 @@ class BackgroundGeolocationModule : Module() {
         // -------------------------------------------------------------------
 
         AsyncFunction("getCurrentPosition") { options: Map<String, Any?>, promise: Promise ->
-            val timeout = (options["timeout"] as? Number)?.toLong() ?: 30_000L
+            val timeout = (options["timeout"] as? Number)?.toLong()
             val persist = options["persist"] as? Boolean ?: true
             TrackingController.requestSingleFix(timeout, persist) { record ->
                 if (record == null) {

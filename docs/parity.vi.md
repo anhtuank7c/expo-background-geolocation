@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 27 · 🟢 12 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 29 · 🟢 10 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -27,7 +27,7 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `desiredAccuracy` | ✅ | Map sang `Priority` / `kCLLocationAccuracy*` |
 | `distanceFilter` | ✅ | |
 | `stationaryRadius` | ✅ | Cảnh báo nếu dưới 25m; bị clamp về `maximumRegionMonitoringDistance` trên iOS |
-| `locationTimeout` | 🟢 | Đã là tham số của `requestSingleFix`; expose ra config |
+| `locationTimeout` | ✅ | Timeout mặc định cho `getCurrentPosition()` khi lời gọi không truyền (ms). Mặc định được giải quyết ở controller, không phải façade. Cả hai nền tảng |
 | `disableElasticity` | ✅ | `elasticityMultiplier: 0` |
 | `elasticityMultiplier` | ✅ | Xem `state-machine.md` để biết đường cong |
 | `desiredOdometerAccuracy` | ✅ | Cổng độ chính xác riêng cho odometer; fix tệ hơn ngưỡng này không cộng vào odometer. 0 là tắt. Cả hai nền tảng (twin) |
@@ -39,7 +39,7 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `enableTimestampMeta` | 🟢 | Thêm field vào bản ghi |
 | `useSignificantChangesOnly` | 🟢 | iOS; đường SLC đã có, nâng nó thành một chế độ chính |
 | `pausesLocationUpdatesAutomatically` | ✅ | Mặc định false — state machine làm việc này tốt hơn |
-| `showsBackgroundLocationIndicator` | 🟢 | iOS; chỉ một property của CLLocationManager |
+| `showsBackgroundLocationIndicator` | ✅ | Chỉ iOS — đặt property `CLLocationManager` khi `startUpdates`. Không áp dụng trên Android (không có field) |
 | `activityType` | ✅ | Gợi ý `CLActivityType` của iOS (tier Legacy); ánh xạ sang `CLLocationUpdate.LiveConfiguration` ở tier iOS 17+ |
 
 > **Các tier iOS (xem `architecture.md` → "iOS: nền tảng giờ đã làm một phần công việc của chúng ta").**

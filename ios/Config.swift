@@ -17,6 +17,8 @@ struct Config: Codable {
   var desiredOdometerAccuracy: Double = 0
   var allowIdenticalLocations: Bool = false
   var locationAccuracyFilter: Double = 100
+  /// Default timeout for getCurrentPosition when the call omits one, in ms.
+  var locationTimeout: Double = 30000
   var heartbeatInterval: Double = 0
 
   // Motion / stop detection
@@ -55,6 +57,7 @@ struct Config: Codable {
   // iOS
   var activityType: String = "other"
   var pausesLocationUpdatesAutomatically: Bool = false
+  var showsBackgroundLocationIndicator: Bool = false
   var locationAuthorizationRequest: String = "Always"
 
   // Debug
