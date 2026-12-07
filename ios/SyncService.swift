@@ -105,6 +105,11 @@ final class SyncService {
     request.allowsCellularAccess = !config.disableAutoSyncOnCellular
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     config.headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+    // JWT/Bearer authorization. An explicit `headers` entry wins if it sets it.
+    let setsAuth = config.headers.keys.contains { $0.caseInsensitiveCompare("Authorization") == .orderedSame }
+    if !setsAuth, let auth = config.authorizationHeader() {
+      request.setValue(auth, forHTTPHeaderField: "Authorization")
+    }
     request.httpBody = body
 
     session.dataTask(with: request) { data, response, error in
@@ -123,6 +128,11 @@ final class SyncService {
         store.delete(uuids: batch.map(\.uuid))
         self.uploadNextBatch(url: url, config: config, onHttp: onHttp, finish: finish)
       } else {
+        // TODO(auth-refresh): slice 2 — on 401/403 with authorization.refreshUrl
+        // set, POST Authorization.refreshBody, apply Authorization.extractTokens,
+        // persist the new tokens, and retry this batch once before releasing. The
+        // pure Authorization pieces are done and tested; only the async HTTP call
+        // + persistence remain. Needs a server to verify.
         store.release(uuids: batch.map(\.uuid))
         finish()
       }

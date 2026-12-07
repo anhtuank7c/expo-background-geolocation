@@ -63,6 +63,14 @@ data class Config(
     val persistMode: Int = 2,
     val locationTemplate: String = "",
     val geofenceTemplate: String = "",
+    // Authorization (JWT + auto-refresh); see the Authorization decision layer.
+    val authorizationStrategy: String = "",
+    val authorizationAccessToken: String = "",
+    val authorizationRefreshToken: String = "",
+    val authorizationRefreshUrl: String = "",
+    val authorizationRefreshPayload: Map<String, Any?> = emptyMap(),
+    val authorizationRefreshHeaders: Map<String, String> = emptyMap(),
+    val authorizationExpires: Long = -1L,
 
     // Lifecycle
     val stopOnTerminate: Boolean = true,
@@ -114,6 +122,17 @@ data class Config(
      * Whether a prominent background-location disclosure has been configured.
      * The message is the disclosure itself, so its presence is the signal.
      */
+    /**
+     * The `Authorization` header value to attach to HTTP uploads, or null when no
+     * access token is configured. Scheme from [authorizationStrategy].
+     */
+    fun authorizationHeader(): String? =
+        if (authorizationAccessToken.isBlank()) {
+            null
+        } else {
+            Authorization.headerValue(authorizationStrategy, authorizationAccessToken)
+        }
+
     fun hasBackgroundRationale(): Boolean =
         backgroundPermissionRationaleMessage.isNotBlank() ||
             backgroundPermissionRationaleTitle.isNotBlank()
@@ -170,6 +189,15 @@ data class Config(
         put("persistMode", persistMode)
         put("locationTemplate", locationTemplate)
         put("geofenceTemplate", geofenceTemplate)
+        put("authorization", JSONObject().apply {
+            put("strategy", authorizationStrategy)
+            put("accessToken", authorizationAccessToken)
+            put("refreshToken", authorizationRefreshToken)
+            put("refreshUrl", authorizationRefreshUrl)
+            put("refreshPayload", Serialization.mapToJson(authorizationRefreshPayload))
+            put("refreshHeaders", JSONObject(authorizationRefreshHeaders as Map<*, *>))
+            put("expires", authorizationExpires)
+        })
         put("stopOnTerminate", stopOnTerminate)
         put("startOnBoot", startOnBoot)
         put("enableHeadless", enableHeadless)
@@ -255,7 +283,7 @@ data class Config(
             // Shallow-merge, except `notification`, which JS also sends nested.
             // Keys JS also sends as nested objects: shallow-merge them so a
             // partial patch does not drop the other sub-keys.
-            val nestedKeys = setOf("notification", "backgroundPermissionRationale")
+            val nestedKeys = setOf("notification", "backgroundPermissionRationale", "authorization")
             for ((key, value) in patch) {
                 if (key in nestedKeys && value is Map<*, *>) {
                     val existing = json.optJSONObject(key) ?: JSONObject()
@@ -272,6 +300,7 @@ data class Config(
             val d = Config()
             val notification = json.optJSONObject("notification") ?: JSONObject()
             val rationale = json.optJSONObject("backgroundPermissionRationale") ?: JSONObject()
+            val auth = json.optJSONObject("authorization") ?: JSONObject()
             return Config(
                 desiredAccuracy = json.optInt("desiredAccuracy", d.desiredAccuracy),
                 distanceFilter = json.optDouble("distanceFilter", d.distanceFilter.toDouble()).toFloat(),
@@ -319,6 +348,13 @@ data class Config(
                 persistMode = json.optInt("persistMode", d.persistMode),
                 locationTemplate = json.optString("locationTemplate", d.locationTemplate),
                 geofenceTemplate = json.optString("geofenceTemplate", d.geofenceTemplate),
+                authorizationStrategy = auth.optString("strategy", d.authorizationStrategy),
+                authorizationAccessToken = auth.optString("accessToken", d.authorizationAccessToken),
+                authorizationRefreshToken = auth.optString("refreshToken", d.authorizationRefreshToken),
+                authorizationRefreshUrl = auth.optString("refreshUrl", d.authorizationRefreshUrl),
+                authorizationRefreshPayload = Serialization.jsonToMap(auth.optJSONObject("refreshPayload")),
+                authorizationRefreshHeaders = Serialization.jsonToStringMap(auth.optJSONObject("refreshHeaders")),
+                authorizationExpires = auth.optLong("expires", d.authorizationExpires),
                 stopOnTerminate = json.optBoolean("stopOnTerminate", d.stopOnTerminate),
                 startOnBoot = json.optBoolean("startOnBoot", d.startOnBoot),
                 enableHeadless = json.optBoolean("enableHeadless", d.enableHeadless),

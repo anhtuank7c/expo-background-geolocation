@@ -8,6 +8,18 @@ import Foundation
  event with no UI and no JS, and the tracking layer has to recover its settings
  without JavaScript's participation.
  */
+/// JWT / Bearer authorization settings. All fields optional so a partial object
+/// from JS decodes cleanly (synthesized Codable ignores absent optionals).
+struct AuthorizationConfig: Codable {
+  var strategy: String?
+  var accessToken: String?
+  var refreshToken: String?
+  var refreshUrl: String?
+  var refreshPayload: [String: AnyCodable]?
+  var refreshHeaders: [String: String]?
+  var expires: Double?
+}
+
 struct Config: Codable {
   // Geolocation
   var desiredAccuracy: Int = -1
@@ -68,6 +80,9 @@ struct Config: Codable {
   var locationTemplate: String = ""
   /// As `locationTemplate`, but used for rows whose event is `geofence`.
   var geofenceTemplate: String = ""
+  /// JWT / Bearer authorization and its auto-refresh settings. Fields are
+  /// optional so a partial object from JS still decodes. See `Authorization`.
+  var authorization: AuthorizationConfig?
 
   // Lifecycle
   var stopOnTerminate: Bool = true
@@ -89,6 +104,13 @@ struct Config: Codable {
   /// state machine's tick.
   /// persistMode gate; twin of the Kotlin `shouldPersist`. Events still emit
   /// regardless — this only controls what is written to SQLite.
+  /// The `Authorization` header value for HTTP uploads, or nil when no access
+  /// token is configured.
+  func authorizationHeader() -> String? {
+    guard let token = authorization?.accessToken, !token.isEmpty else { return nil }
+    return Authorization.headerValue(strategy: authorization?.strategy ?? "", accessToken: token)
+  }
+
   func shouldPersist(_ event: String?) -> Bool {
     switch persistMode {
     case 2: return true
