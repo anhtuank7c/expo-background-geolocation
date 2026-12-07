@@ -364,6 +364,17 @@ export interface Config {
   stopDetectionDelay?: number;
   /** m/s below which the device is considered not moving. */
   stopSpeedThreshold?: number;
+  /**
+   * Stop the whole tracking session when the device becomes stationary, instead
+   * of parking on a geofence and waiting to resume. Default false. Fires an
+   * `enabledchange` (enabled=false).
+   */
+  stopOnStationary?: boolean;
+  /**
+   * Stop the whole tracking session this many minutes after it started. 0 = off.
+   * The elapsed clock is in-memory, so it restarts if the process is relaunched.
+   */
+  stopAfterElapsedMinutes?: number;
   /** Skip the state machine entirely: track continuously. Costs battery. */
   disableStopDetection?: boolean;
   /** Turn off activity recognition; rely on the stationary geofence alone. */

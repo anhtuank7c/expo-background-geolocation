@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 25 · 🟢 14 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 27 · 🟢 12 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -60,8 +60,8 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `stopTimeout` | ✅ | |
 | `stopDetectionDelay` | ✅ | |
 | `disableStopDetection` | ✅ | |
-| `stopOnStationary` | 🟢 | Một nhánh trong `toStationary()` |
-| `stopAfterElapsedMinutes` | 🟢 | Timer trong controller |
+| `stopOnStationary` | ✅ | Khi đứng yên thì kết thúc cả phiên (qua effect `RequestStop` → `stop()` của host) thay vì gắn geofence. Cả hai nền tảng (twin) |
+| `stopAfterElapsedMinutes` | ✅ | Kết thúc phiên sau N phút kể từ khi bắt đầu, kiểm tra ở mỗi tick. Đồng hồ trong bộ nhớ (reset khi tiến trình khởi động lại). Cả hai nền tảng (twin) |
 | `motionTriggerDelay` | 🟢 | Debounce trước `toMoving` |
 | `triggerActivities` | ✅ | Khi được đặt, chỉ các loại hoạt động này mới đánh thức theo dõi khỏi trạng thái đứng yên; rỗng = bất kỳ. Cả hai nền tảng (twin) |
 | `activityRecognitionInterval` | ✅ | |

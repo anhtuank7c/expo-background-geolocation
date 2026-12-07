@@ -75,6 +75,12 @@ class MotionStateMachine(
         /** Persist + (maybe) upload this fix. */
         data class RecordLocation(val fix: Fix, val isMoving: Boolean) : Effect
         data class Log(val message: String) : Effect
+        /**
+         * The machine ended its own session (stopOnStationary / stopAfterElapsed
+         * Minutes). The host must tear the session down as if `stop()` were called;
+         * the machine is already in STOPPED when this is emitted.
+         */
+        data object RequestStop : Effect
     }
 
     /** A location observation, platform-agnostic. */
@@ -102,6 +108,13 @@ class MotionStateMachine(
     /** When a stationary-exit was observed, for stopDetectionDelay. */
     private var exitSeenAt: Long? = null
 
+    /**
+     * When the current tracking session began, for stopAfterElapsedMinutes.
+     * In-memory only: a process relaunch restarts it (we do not persist the
+     * original session start), so the elapsed clock resets on relaunch.
+     */
+    private var startedAt: Long? = null
+
     private var lastActivity: String = "unknown"
 
     /**
@@ -121,6 +134,9 @@ class MotionStateMachine(
     fun restore(state: State, odometer: Float) {
         this.state = state
         this.odometer = odometer
+        // We don't persist the original session start, so measure the elapsed
+        // timeout from this relaunch when restoring into an active session.
+        startedAt = if (state != State.STOPPED) clock() else null
     }
 
     // -----------------------------------------------------------------------
@@ -134,6 +150,7 @@ class MotionStateMachine(
         // stop-detection cycle will settle it within stopTimeout.
         state = State.MOVING
         slowSince = null
+        startedAt = clock()
         return listOf(
             Effect.Log("start → MOVING (awaiting first fix)"),
             Effect.StartLocationUpdates(effectiveDistanceFilter(null), config.locationIntervalMs),
@@ -145,6 +162,7 @@ class MotionStateMachine(
         state = State.STOPPED
         slowSince = null
         exitSeenAt = null
+        startedAt = null
         return listOf(
             Effect.Log("stop → STOPPED"),
             Effect.StopLocationUpdates,
@@ -260,6 +278,10 @@ class MotionStateMachine(
      * what happens when a device goes still indoors and GPS stops reporting.
      */
     fun onTick(): List<Effect> {
+        if (state == State.STOPPED) return emptyList()
+        // Session timeout is checked in any active state (it must fire while
+        // stationary too, not only while moving).
+        stopAfterElapsedCheck()?.let { return it }
         if (state != State.MOVING || config.disableStopDetection || platformManagesMotion) {
             return emptyList()
         }
@@ -324,11 +346,44 @@ class MotionStateMachine(
         }
     }
 
+    /**
+     * stopAfterElapsedMinutes: end the whole session once the configured minutes
+     * have passed since it started. Returns the stop effects when due, else null.
+     */
+    private fun stopAfterElapsedCheck(): List<Effect>? {
+        if (config.stopAfterElapsedMinutes <= 0) return null
+        val since = startedAt ?: return null
+        val limitMs = config.stopAfterElapsedMinutes * 60_000L
+        return if (clock() - since >= limitMs) endSession("stopAfterElapsedMinutes") else null
+    }
+
+    /**
+     * End the session from within the machine (stopOnStationary / stopAfterElapsed
+     * Minutes). Transitions to STOPPED and asks the host to tear down via
+     * [Effect.RequestStop]; [stop] stays the host-initiated path.
+     */
+    private fun endSession(reason: String): List<Effect> {
+        val anchor = lastFix
+        state = State.STOPPED
+        slowSince = null
+        exitSeenAt = null
+        startedAt = null
+        return buildList {
+            add(Effect.Log("→ STOPPED ($reason)"))
+            add(Effect.StopLocationUpdates)
+            add(Effect.ClearStationaryGeofence)
+            anchor?.let { add(Effect.EmitMotionChange(false, it)) }
+            add(Effect.RequestStop)
+        }
+    }
+
     private fun toStationary(reason: String): List<Effect> {
         if (state == State.STATIONARY) return emptyList()
         val anchor = lastFix ?: return listOf(
             Effect.Log("cannot go stationary without a fix; staying MOVING")
         )
+        // stopOnStationary: parking ends the session instead of arming a geofence.
+        if (config.stopOnStationary) return endSession("stopOnStationary: $reason")
         state = State.STATIONARY
         slowSince = null
         exitSeenAt = null

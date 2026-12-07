@@ -236,6 +236,40 @@ class MotionStateMachineTest {
         assertTrue(effects.any { it is Effect.RecordLocation })
     }
 
+    // --- auto-stop policy (M4 batch 2) ---------------------------------------
+
+    @Test
+    fun `stopOnStationary ends the session instead of parking`() {
+        val m = machine(Config(stopOnStationary = true))
+        m.start()
+        m.onLocation(fix(speed = 1f)) // anchor a fix
+        val effects = m.changePace(false) // would normally park
+        assertEquals(State.STOPPED, m.state)
+        assertTrue(effects.any { it is Effect.RequestStop })
+        assertTrue(effects.none { it is Effect.SetStationaryGeofence })
+    }
+
+    @Test
+    fun `stopAfterElapsedMinutes ends the session after the limit`() {
+        val m = machine(Config(stopAfterElapsedMinutes = 10))
+        m.start() // startedAt = 0
+        m.onLocation(fix(speed = 1f))
+        now = 11 * 60_000L
+        val effects = m.onTick()
+        assertEquals(State.STOPPED, m.state)
+        assertTrue(effects.any { it is Effect.RequestStop })
+    }
+
+    @Test
+    fun `stopAfterElapsedMinutes does not stop before the limit`() {
+        val m = machine(Config(stopAfterElapsedMinutes = 10))
+        m.start()
+        m.onLocation(fix(speed = 1f))
+        now = 5 * 60_000L
+        m.onTick()
+        assertEquals(State.MOVING, m.state)
+    }
+
     @Test
     fun `onPlatformStationary(true) cannot park without a fix to anchor`() {
         val m = machine()
