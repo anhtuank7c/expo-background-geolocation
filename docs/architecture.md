@@ -163,25 +163,36 @@ almost nothing.
 
 ### iOS: the platform now does part of our job
 
-The current implementation uses `CLLocationManager` + `startUpdatingLocation` +
-`CLCircularRegion` — correct for iOS 15, no longer best practice.
-
 `CLLocationUpdate.liveUpdates` (iOS 17+) pauses itself while stationary and resumes on its
 own, and can relaunch a terminated app in the background when updates are ready. That
 overlaps directly with our stationary-geofence mechanism, and the OS does it better
 because it sees sensor data we cannot.
 
-The planned shape tiers by deployment target:
+So the implementation tiers by deployment target (floor **16.4**). The seam is two
+protocols — `LocationDriver` (continuous fixes) and `RegionMonitor` (geofences) — that
+`TrackingController` drives through `#available`, so the API underneath is swapped per tier
+without the state machine knowing which one is running:
 
 | Target | Hardware control | Authorization | Regions |
 |---|---|---|---|
-| iOS 18+ | `CLLocationUpdate.liveUpdates` | `CLServiceSession(.always)`, started in foreground | `CLMonitor` |
-| iOS 17 | `liveUpdates` + `CLBackgroundActivitySession` | implicit | `CLMonitor` |
-| iOS 15–16 | `CLLocationManager` (current code) | `requestAlwaysAuthorization` | `CLCircularRegion` |
+| iOS 18+ | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | `CLServiceSession(.always)`, started in foreground — **not yet wired** | `CLMonitor` (`CLMonitorRegionMonitor`) |
+| iOS 17 | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | implicit | `CLMonitor` (`CLMonitorRegionMonitor`) |
+| iOS 16.4–16.x | `CLLocationManager.startUpdatingLocation()` (`LocationEngine`) | `requestAlwaysAuthorization()` | `CLCircularRegion` (`GeofenceEngine`) |
 
 On iOS 17+ the state machine demotes from hardware controller to policy engine: elastic
-`distanceFilter`, odometer, accuracy gating, persistence, sync. Stop detection largely
-becomes the platform's problem.
+`distanceFilter`, odometer, accuracy gating, persistence, sync. Stop detection becomes the
+platform's problem, and its pause/resume reaches the shared policy through the twin input
+`onPlatformStationary(isStationary:)`, gated by `platformManagesMotion` — a flag Android
+never sets, so the twin stays comparable line for line.
+
+**Status — read before claiming any of this works.** The Legacy (16.4) tier is the
+originally sim-verified foreground path. The iOS 17 tier (`LiveUpdatesDriver`,
+`CLMonitorRegionMonitor`) is **written and compiles on the simulator but is UNVERIFIED on
+device**: self-pause/resume, the background session, and `CLMonitor`'s minutes-long boundary
+latency can only be exercised on a physical iPhone. The iOS 18 `CLServiceSession(.always)`
+authorization and the `AppDelegate` background-relaunch rebuild are **not yet implemented**
+(roadmap M1 slice 3; `TODO(live-relaunch)`). Until the modern tier has run on hardware, it is
+written code, not a working feature.
 
 > Diagram page: **"iOS tiered strategy"**.
 
