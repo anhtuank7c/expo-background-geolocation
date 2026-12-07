@@ -14,6 +14,8 @@ struct Config: Codable {
   var distanceFilter: Double = 10
   var elasticityMultiplier: Double = 1
   var speedJumpFilter: Double = 300
+  var desiredOdometerAccuracy: Double = 0
+  var allowIdenticalLocations: Bool = false
   var locationAccuracyFilter: Double = 100
   var heartbeatInterval: Double = 0
 
@@ -25,6 +27,7 @@ struct Config: Codable {
   var disableStopDetection: Bool = false
   var disableMotionActivityUpdates: Bool = false
   var minimumActivityConfidence: Int = 50
+  var triggerActivities: [String] = []
 
   // Persistence
   var maxDaysToPersist: Int = 3

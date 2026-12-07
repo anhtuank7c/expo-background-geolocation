@@ -151,12 +151,17 @@ final class MotionStateMachine {
       ]
     }
 
+    let previous = lastFix
     accumulateOdometer(fix)
     lastFix = fix
 
     guard state != .stopped else { return [] }
 
-    var effects: [Effect] = [.recordLocation(fix: fix, isMoving: state == .moving)]
+    // Suppress a fix identical to the previous position unless explicitly
+    // allowed. Stop detection below still runs on it.
+    let identical = !config.allowIdenticalLocations
+      && previous?.latitude == fix.latitude && previous?.longitude == fix.longitude
+    var effects: [Effect] = identical ? [] : [.recordLocation(fix: fix, isMoving: state == .moving)]
 
     if state == .stationary {
       return effects + evaluateExit(fix)
@@ -204,7 +209,8 @@ final class MotionStateMachine {
     guard !config.disableMotionActivityUpdates,
           confidence >= config.minimumActivityConfidence,
           state == .stationary,
-          type != "still", type != "unknown"
+          type != "still", type != "unknown",
+          config.triggerActivities.isEmpty || config.triggerActivities.contains(type)
     else { return [] }
     return toMoving("activity=\(type) confidence=\(confidence)")
   }
@@ -301,6 +307,9 @@ final class MotionStateMachine {
 
   private func accumulateOdometer(_ fix: Fix) {
     guard let previous = lastFix else { return }
+    // Odometer-specific accuracy gate: a fix too coarse for distance maths is
+    // skipped here even when it passed locationAccuracyFilter for recording.
+    if config.desiredOdometerAccuracy > 0, fix.accuracy > config.desiredOdometerAccuracy { return }
     let metres = distance(from: previous, to: fix)
     // Jitter rejection: without this, a phone on a desk accrues kilometres.
     let noiseFloor = (previous.accuracy + fix.accuracy) / 2

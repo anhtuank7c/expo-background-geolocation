@@ -17,6 +17,8 @@ data class Config(
     val distanceFilter: Float = 10f,
     val elasticityMultiplier: Float = 1f,
     val speedJumpFilter: Float = 300f,
+    val desiredOdometerAccuracy: Float = 0f,
+    val allowIdenticalLocations: Boolean = false,
     val locationAccuracyFilter: Float = 100f,
     val heartbeatInterval: Long = 0L,
 
@@ -28,6 +30,7 @@ data class Config(
     val disableStopDetection: Boolean = false,
     val disableMotionActivityUpdates: Boolean = false,
     val minimumActivityConfidence: Int = 50,
+    val triggerActivities: List<String> = emptyList(),
     val activityRecognitionInterval: Long = 10_000L,
 
     // Persistence
@@ -81,6 +84,8 @@ data class Config(
         put("distanceFilter", distanceFilter.toDouble())
         put("elasticityMultiplier", elasticityMultiplier.toDouble())
         put("speedJumpFilter", speedJumpFilter.toDouble())
+        put("desiredOdometerAccuracy", desiredOdometerAccuracy.toDouble())
+        put("allowIdenticalLocations", allowIdenticalLocations)
         put("locationAccuracyFilter", locationAccuracyFilter.toDouble())
         put("heartbeatInterval", heartbeatInterval)
         put("stationaryRadius", stationaryRadius.toDouble())
@@ -90,6 +95,7 @@ data class Config(
         put("disableStopDetection", disableStopDetection)
         put("disableMotionActivityUpdates", disableMotionActivityUpdates)
         put("minimumActivityConfidence", minimumActivityConfidence)
+        put("triggerActivities", Serialization.listToJson(triggerActivities))
         put("activityRecognitionInterval", activityRecognitionInterval)
         put("maxDaysToPersist", maxDaysToPersist)
         put("maxRecordsToPersist", maxRecordsToPersist)
@@ -188,6 +194,8 @@ data class Config(
                 distanceFilter = json.optDouble("distanceFilter", d.distanceFilter.toDouble()).toFloat(),
                 elasticityMultiplier = json.optDouble("elasticityMultiplier", d.elasticityMultiplier.toDouble()).toFloat(),
                 speedJumpFilter = json.optDouble("speedJumpFilter", d.speedJumpFilter.toDouble()).toFloat(),
+                desiredOdometerAccuracy = json.optDouble("desiredOdometerAccuracy", d.desiredOdometerAccuracy.toDouble()).toFloat(),
+                allowIdenticalLocations = json.optBoolean("allowIdenticalLocations", d.allowIdenticalLocations),
                 locationAccuracyFilter = json.optDouble("locationAccuracyFilter", d.locationAccuracyFilter.toDouble()).toFloat(),
                 heartbeatInterval = json.optLong("heartbeatInterval", d.heartbeatInterval),
                 stationaryRadius = json.optDouble("stationaryRadius", d.stationaryRadius.toDouble()).toFloat(),
@@ -197,6 +205,8 @@ data class Config(
                 disableStopDetection = json.optBoolean("disableStopDetection", d.disableStopDetection),
                 disableMotionActivityUpdates = json.optBoolean("disableMotionActivityUpdates", d.disableMotionActivityUpdates),
                 minimumActivityConfidence = json.optInt("minimumActivityConfidence", d.minimumActivityConfidence),
+                triggerActivities = Serialization.jsonToList(json.optJSONArray("triggerActivities"))
+                    .mapNotNull { it as? String }.ifEmpty { d.triggerActivities },
                 activityRecognitionInterval = json.optLong("activityRecognitionInterval", d.activityRecognitionInterval),
                 maxDaysToPersist = json.optInt("maxDaysToPersist", d.maxDaysToPersist),
                 maxRecordsToPersist = json.optInt("maxRecordsToPersist", d.maxRecordsToPersist),

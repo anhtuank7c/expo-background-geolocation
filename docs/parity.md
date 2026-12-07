@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 22 · 🟢 17 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 25 · 🟢 14 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -30,11 +30,11 @@ decade of device-level tuning, not an algorithm.
 | `locationTimeout` | 🟢 | Already a parameter of `requestSingleFix`; expose as config |
 | `disableElasticity` | ✅ | `elasticityMultiplier: 0` |
 | `elasticityMultiplier` | ✅ | See `state-machine.md` for the curve |
-| `desiredOdometerAccuracy` | 🟢 | The noise floor is currently the mean of two accuracies; make it configurable |
+| `desiredOdometerAccuracy` | ✅ | Odometer-only accuracy gate; a fix worse than this does not contribute to the odometer. 0 disables. Both platforms (twin) |
 | `locationUpdateInterval` | 🟢 | Android; derived from `desiredAccuracy` today |
 | `fastestLocationUpdateInterval` | 🟢 | Android; currently hardcoded to `interval / 2` |
 | `deferTime` | 🟡 | Android batched delivery via FusedLocationProvider |
-| `allowIdenticalLocations` | 🟢 | Android; compare against previous fix |
+| `allowIdenticalLocations` | ✅ | Default false drops a fix identical to the previous position from the record (stop detection still sees it). Both platforms (twin) |
 | `speedJumpFilter` | ✅ | Odometer guard — excludes a segment whose implied speed (distance/elapsed) exceeds this m/s, so a stale/cached fix can't inflate the odometer. Default 300, 0 disables. Both platforms (twin) |
 | `enableTimestampMeta` | 🟢 | Extra fields on the record |
 | `useSignificantChangesOnly` | 🟢 | iOS; the SLC path exists, promote it to a primary mode |
@@ -63,7 +63,7 @@ decade of device-level tuning, not an algorithm.
 | `stopOnStationary` | 🟢 | One branch in `toStationary()` |
 | `stopAfterElapsedMinutes` | 🟢 | Timer in the controller |
 | `motionTriggerDelay` | 🟢 | Debounce before `toMoving` |
-| `triggerActivities` | 🟢 | Filter in `onActivityChange` |
+| `triggerActivities` | ✅ | When set, only these activity types wake tracking from stationary; empty = any. Both platforms (twin) |
 | `activityRecognitionInterval` | ✅ | |
 | `minimumActivityRecognitionConfidence` | ✅ | `minimumActivityConfidence` |
 | `disableMotionActivityUpdates` | ✅ | |
