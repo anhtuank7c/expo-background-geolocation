@@ -1,8 +1,13 @@
 package expo.modules.backgroundgeolocation
 
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The motion state machine — the part that makes background tracking cheap.
@@ -357,7 +362,7 @@ class MotionStateMachine(
         val previous = lastFix ?: return 0f
         val elapsedSeconds = (fix.timestamp - previous.timestamp) / 1000f
         if (elapsedSeconds <= 0f) return 0f
-        val metres = Serialization.distanceBetween(
+        val metres = distanceMetres(
             previous.latitude, previous.longitude, fix.latitude, fix.longitude
         )
         return metres / elapsedSeconds
@@ -365,21 +370,43 @@ class MotionStateMachine(
 
     private fun accumulateOdometer(fix: Fix) {
         val previous = lastFix ?: return
-        val metres = Serialization.distanceBetween(
+        val metres = distanceMetres(
             previous.latitude, previous.longitude, fix.latitude, fix.longitude
         )
         // Ignore jumps smaller than the combined accuracy of the two fixes:
         // that is jitter, not travel, and it is how odometers drift to the moon
         // while a phone sits on a desk.
         val noiseFloor = (previous.accuracy + fix.accuracy) / 2f
-        // TODO(speed-jump): this floor only rejects jumps that are too SMALL. It has
-        // no upper bound, so a stale/cached first fix from the previous location sails
-        // through: a device-verified run (2026-12-06) over-counted 0 -> ~22 km in ~84 s
-        // right after start(), with reported speed 0. Add a speedJumpFilter — reject (or
-        // cap) a segment whose implied speed (metres / elapsedSeconds, see instantSpeed
-        // above) exceeds a sane threshold, and prefer discarding the first post-start fix
-        // until accuracy settles. Keep this identical in MotionStateMachine.swift.
-        if (metres > noiseFloor) odometer += metres
+        if (metres <= noiseFloor) return
+        // Upper bound: reject a segment whose implied speed is physically
+        // impossible. A stale/cached fix — often with *good* accuracy, so the
+        // noise floor above misses it — teleports the position and would otherwise
+        // inflate the odometer. Device-verified bug (2026-12-06): 0 -> ~22 km in
+        // ~84 s right after start(), reported speed 0. Keep identical in the Swift twin.
+        if (config.speedJumpFilter > 0f) {
+            val elapsedSeconds = (fix.timestamp - previous.timestamp) / 1000f
+            if (elapsedSeconds > 0f && metres / elapsedSeconds > config.speedJumpFilter) return
+        }
+        odometer += metres
+    }
+
+    /**
+     * Great-circle distance in metres (Haversine). Pure maths on purpose: it
+     * keeps this class free of platform location APIs, so the odometer and
+     * speed logic unit-test on the JVM, and makes the two state-machine twins
+     * compute distance *identically* (the Kotlin side used Android's helper and
+     * the Swift side `CLLocation`, which drifted). Spherical, so it differs from
+     * an ellipsoidal (WGS84) result by well under 1% — negligible beside GPS noise.
+     */
+    private fun distanceMetres(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
+        val dLat = (lat2 - lat1) * PI / 180.0
+        val dLon = (lon2 - lon1) * PI / 180.0
+        val sinLat = sin(dLat / 2)
+        val sinLon = sin(dLon / 2)
+        val a = sinLat * sinLat +
+            cos(lat1 * PI / 180.0) * cos(lat2 * PI / 180.0) * sinLon * sinLon
+        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        return (EARTH_RADIUS_M * c).toFloat()
     }
 
     fun setOdometer(value: Float) {
@@ -396,5 +423,7 @@ class MotionStateMachine(
         const val REFERENCE_SPEED = 5f
         /** Never stretch the filter beyond 20× the configured value. */
         const val MAX_ELASTICITY_STEPS = 20
+        /** Mean Earth radius, for the Haversine distance. */
+        const val EARTH_RADIUS_M = 6_371_000.0
     }
 }

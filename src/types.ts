@@ -327,6 +327,14 @@ export interface Config {
    * MotionStateMachine.elasticDistanceFilter for the exact curve.
    */
   elasticityMultiplier?: number;
+  /**
+   * Odometer guard, in m/s. A location segment whose implied speed
+   * (distance / elapsed time) exceeds this is treated as a GPS jump — a stale
+   * or cached fix teleporting the position — and excluded from the odometer,
+   * which otherwise inflates badly right after start(). 0 disables. Default 300
+   * (~1080 km/h: faster than any ground or air travel, so only true jumps hit it).
+   */
+  speedJumpFilter?: number;
   /** Hard ceiling on reported accuracy; worse fixes are discarded. metres. */
   locationAccuracyFilter?: number;
   /** Fall back to a timed interval when distance-based updates go quiet. ms. */

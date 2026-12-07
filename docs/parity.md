@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 21 · 🟢 18 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 22 · 🟢 17 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -35,7 +35,7 @@ decade of device-level tuning, not an algorithm.
 | `fastestLocationUpdateInterval` | 🟢 | Android; currently hardcoded to `interval / 2` |
 | `deferTime` | 🟡 | Android batched delivery via FusedLocationProvider |
 | `allowIdenticalLocations` | 🟢 | Android; compare against previous fix |
-| `speedJumpFilter` | 🟢 | Android; apparent-speed check beside `inferredSpeed` |
+| `speedJumpFilter` | ✅ | Odometer guard — excludes a segment whose implied speed (distance/elapsed) exceeds this m/s, so a stale/cached fix can't inflate the odometer. Default 300, 0 disables. Both platforms (twin) |
 | `enableTimestampMeta` | 🟢 | Extra fields on the record |
 | `useSignificantChangesOnly` | 🟢 | iOS; the SLC path exists, promote it to a primary mode |
 | `pausesLocationUpdatesAutomatically` | ✅ | Defaults false — the state machine does this better |
