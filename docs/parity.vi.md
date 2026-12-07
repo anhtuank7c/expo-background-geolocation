@@ -120,7 +120,7 @@ trên phần cứng thật.
 | Tag kiểm toán `Location.event` | ✅ | Các row được gắn tag `motionchange` / `activitychange` / `geofence` và lưu ở native, nên một trace nền (gồm cả kênh nào đã đánh thức thiết bị đứng yên) có thể kiểm toán mà không cần JS listener |
 | `locationTemplate` | ✅ | Thay thế `{dotted.path}` (engine thuần `LocationTemplate`, có test JVM, cặp song sinh). Reshape mỗi location **chỉ trong body HTTP** — row đã lưu và event `location` giữ nguyên dạng chuẩn (khác biệt cố ý; xem ghi chú). Template lỗi sẽ fallback về dạng chuẩn. ⚠️ đường sync chưa chạy thử với server |
 | `geofenceTemplate` | ✅ | Cùng engine, chọn cho các row có `event` là `geofence`. ⚠️ cùng lưu ý sync chưa chạy thử |
-| `authorization` | 🟡 | JWT + interceptor auto-refresh bao quanh tầng HTTP |
+| `authorization` | 🟡 | Gắn header **đã xong** — `accessToken` gửi dạng `Authorization: <scheme> <token>` trên mọi upload (cả hai nền tảng; `headers` tường minh thắng). Lớp quyết định thuần (hết hạn, scheme header, thay thế refresh-body, trích token) đã làm và có test JVM (`Authorization`, cặp song sinh). **Còn lại (slice 2):** lệnh refresh HTTP thực + lưu token + retry 401. ⚠️ đường sync chưa chạy thử với server |
 | `transistorAuthorizationToken` | ⚪ | Server demo của nhà cung cấp |
 
 > **Phạm vi template.** Khác với SDK thương mại (reshape record ở mọi nơi),

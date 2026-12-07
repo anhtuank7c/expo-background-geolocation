@@ -71,6 +71,12 @@ class SyncWorker(context: Context, params: WorkerParameters) :
                     store.delete(batch.map { it.uuid })
                     uploaded += batch.size
                 }
+                // TODO(auth-refresh): slice 2 — when status is 401/403 and an
+                // authorization.refreshUrl is set, POST Authorization.refreshBody
+                // to it, apply Authorization.extractTokens, persist via
+                // Config.save, and retry this batch once before releasing. The
+                // pure pieces (Authorization) are done and unit-tested; only the
+                // HTTP call + persistence remain. It needs a server to verify.
                 // Permanent failure for this payload: dropping beats retrying
                 // forever and wedging the queue behind one poisoned record.
                 outcome.status in config.httpDropStatuses -> {
@@ -129,6 +135,10 @@ class SyncWorker(context: Context, params: WorkerParameters) :
             readTimeout = if (config.httpTimeout > 0) config.httpTimeout.toInt() else READ_TIMEOUT_MS
             setRequestProperty("Content-Type", "application/json")
             config.headers.forEach { (key, value) -> setRequestProperty(key, value) }
+            // JWT/Bearer authorization. Explicit `headers` win if they also set it.
+            if (!config.headers.keys.any { it.equals("Authorization", ignoreCase = true) }) {
+                config.authorizationHeader()?.let { setRequestProperty("Authorization", it) }
+            }
         }
 
         return try {

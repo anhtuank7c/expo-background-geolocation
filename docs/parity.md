@@ -122,7 +122,7 @@ working until a ~500-fence walk-out has been run on hardware.
 | `Location.event` audit tag | ✅ | Rows are tagged `motionchange` / `activitychange` / `geofence` and persisted natively, so a background trace (incl. which channel woke a stationary device) is auditable with no JS listener attached |
 | `locationTemplate` | ✅ | `{dotted.path}` substitution (pure `LocationTemplate`, JVM-tested, twin). Reshapes each location **in the HTTP body only** — the persisted row and `location` event stay canonical (a deliberate divergence; see note). A malformed template falls back to the canonical shape. ⚠️ sync path not yet exercised against a server |
 | `geofenceTemplate` | ✅ | Same engine, selected for rows whose `event` is `geofence`. ⚠️ same unexercised-sync caveat |
-| `authorization` | 🟡 | JWT + auto-refresh interceptor around the HTTP layer |
+| `authorization` | 🟡 | Header attach **done** — `accessToken` sent as `Authorization: <scheme> <token>` on every upload (both platforms; explicit `headers` wins). The pure decision layer (expiry, header scheme, refresh-body substitution, token extraction) is implemented and JVM-tested (`Authorization`, twin). **Left (slice 2):** the live refresh HTTP call + token persistence + 401 retry. ⚠️ sync path not yet exercised against a server |
 | `transistorAuthorizationToken` | ⚪ | Vendor demo server |
 
 > **Template scope.** Unlike the commercial SDK, which reshapes the record

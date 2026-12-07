@@ -344,6 +344,33 @@ export interface NotificationConfig {
  * as "Allow all the time") are substituted in any field. No-op on iOS, where the
  * system owns the always-authorization prompt. See `docs/platform-compliance.md`.
  */
+/**
+ * JWT / Bearer authorization for HTTP uploads.
+ *
+ * `accessToken` is attached as `Authorization: <scheme> <accessToken>`, where
+ * the scheme is `strategy` (blank or `"JWT"` both mean `Bearer`). The refresh
+ * fields describe how to renew an expired token; the **auto-refresh HTTP flow is
+ * not yet implemented** (the decision layer that drives it is, and is unit-tested
+ * — see the native `Authorization` helpers). Until then set a long-lived or
+ * app-managed `accessToken`.
+ */
+export interface AuthorizationConfig {
+  /** Auth scheme; blank or `"JWT"` → `Bearer`. */
+  strategy?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  /** Endpoint that issues a new access token. */
+  refreshUrl?: string;
+  /**
+   * POST body for the refresh request. `{accessToken}` / `{refreshToken}` in any
+   * string value are substituted with the current tokens.
+   */
+  refreshPayload?: { [key: string]: unknown };
+  refreshHeaders?: Record<string, string>;
+  /** Access-token expiry as a Unix timestamp (seconds). -1 = unknown. */
+  expires?: number;
+}
+
 export interface BackgroundPermissionRationale {
   title?: string;
   message?: string;
@@ -513,6 +540,13 @@ export interface Config {
   locationTemplate?: string;
   /** As {@link locationTemplate}, but for rows whose `event` is `geofence`. */
   geofenceTemplate?: string;
+  /**
+   * JWT / Bearer authorization for HTTP uploads. The access token is attached as
+   * an `Authorization` header on every upload (an explicit `headers` entry wins
+   * if it also sets `Authorization`). Auto-refresh (expiry/401-driven) is not yet
+   * wired — see {@link AuthorizationConfig}.
+   */
+  authorization?: AuthorizationConfig;
   /**
    * Constant metadata merged into every location's `extras` (per-record extras
    * win on key conflicts). Appears in emitted and uploaded payloads.
