@@ -1,0 +1,59 @@
+# One-command backend for the friend location-sharing example:
+#   docker compose up -d --build
+# Brings up PostGIS + Redis + the server (migrations run on startup) on :4100.
+# Host ports are offset (5433/6380/4100) so this can run alongside the
+# food-delivery example without a clash.
+#
+# This file runs the server in SCALE-OUT mode (REDIS_URL set). To exercise the
+# single-node Postgres path instead, comment out the REDIS_URL line below.
+
+services:
+  db:
+    # amd64 image: runs natively on Windows/Linux x86_64 and emulated on Apple
+    # Silicon. Keeps the example testable on a Windows PC.
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: nearby
+      POSTGRES_PASSWORD: nearby
+      POSTGRES_DB: nearby
+    ports:
+      - '5433:5432'
+    volumes:
+      - nearby-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nearby -d nearby']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6380:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build: ./server
+    # The PostGIS image reports healthy during init, then restarts once for real
+    # configuration — briefly refusing connections. Restart so that first-boot
+    # race self-heals instead of needing a manual `up` of the server.
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: 4100
+      DATABASE_URL: postgres://nearby:nearby@db:5432/nearby
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-only-change-me
+    ports:
+      - '4100:4100'
+
+volumes:
+  nearby-db:
