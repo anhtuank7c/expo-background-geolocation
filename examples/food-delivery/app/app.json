@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Food Delivery",
+    "slug": "food-delivery",
+    "version": "1.0.0",
+    "scheme": "fooddelivery",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.example.fooddelivery",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIBackgroundModes": ["location"]
+      }
+    },
+    "android": {
+      "package": "com.example.fooddelivery"
+    },
+    "plugins": [
+      [
+        "expo-background-geolocation",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Food Delivery tracks the driver's location in the background so customers can follow their order to the door.",
+          "locationWhenInUsePermission": "Food Delivery shows the driver's location while you use the app.",
+          "motionPermission": "Motion data lets the app detect when the driver starts and stops, which saves battery.",
+          "enableBackgroundLocation": true,
+          "enableBatteryOptimizationExemption": true,
+          "backgroundPermissionRationale": {
+            "title": "Allow background location?",
+            "message": "To keep tracking your delivery when the app is in the background, please choose \"Allow all the time\".",
+            "positiveAction": "Change to Allow all the time",
+            "negativeAction": "Cancel"
+          }
+        }
+      ]
+    ]
+  }
+}
