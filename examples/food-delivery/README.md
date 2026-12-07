@@ -32,16 +32,35 @@ run, so they are marked unverified until someone does `npx expo run:ios` /
 
 ## Quick start
 
+The whole backend — PostGIS **and** the server (migrations run on startup) —
+comes up with one command:
+
 ```sh
-# 1. Server + PostGIS
-docker compose up -d
-cd server && cp .env.example .env && npm install && npm run migrate && npm run dev
+docker compose up -d --build        # PostGIS + server on http://localhost:4000
+curl localhost:4000/health          # {"status":"ok"}
+```
 
-# 2. See the whole pipeline without a phone (simulated driver + customer socket)
-npm run simulate
+See the whole pipeline without a phone — a simulated driver streams a route and a
+customer socket prints live updates:
 
-# 3. Or run the app (dev build; needs the server reachable) — see app/README.md
+```sh
+cd server && npm install && npm run simulate
+```
+
+Then run the app (a dev build; needs the server reachable) — see
+[`app/README.md`](./app/README.md):
+
+```sh
 cd ../app && npm install && npx expo run:ios
+```
+
+### Developing the server itself
+
+Run just the database in Docker and the server from source with reload:
+
+```sh
+docker compose up -d db
+cd server && cp .env.example .env && npm install && npm run dev
 ```
 
 ## What each piece demonstrates
