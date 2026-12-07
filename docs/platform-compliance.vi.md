@@ -78,11 +78,16 @@ background thật sự cần thiết cho chức năng cốt lõi của app.
 
 #### Điều này nghĩa là gì với API của thư viện
 
-Hai yêu cầu cứng, cả hai hiện đều chưa hoàn chỉnh:
+Hai yêu cầu cứng:
 
-- **`requestPermission()` phải hỗ trợ một bước disclosure trước prompt.** `backgroundPermissionRationale`
-  của SDK thương mại tồn tại đúng cho việc này. Của ta đang là 🟡 trong `parity.md` và nên được coi là
-  một tính năng tuân thủ, không phải thứ có thì tốt.
+- **`requestPermission()` phải hỗ trợ một bước disclosure trước prompt.** ✅ Đã làm qua
+  `backgroundPermissionRationale` (Android): khi có `message`, `requestPermission()` hiển thị một dialog
+  disclosure nổi bật **trước** khi chuyển sang prompt background-location — nút positive tiếp tục, negative
+  resolve mà không có quyền background. `{applicationName}` / `{backgroundPermissionOptionLabel}` được thay,
+  và một cảnh báo được ghi nếu message không đạt quy tắc chữ của Play (chứa "location" + một cụm từ
+  background; thực thi bởi helper thuần, có unit test `Disclosure`). Bản thân phần ghép dialog chưa verify
+  trên thiết bị. App chủ vẫn chịu trách nhiệm cấu hình một message tuân thủ và lo phần khai báo ở Play
+  Console + privacy policy — thư viện chỉ làm cho bước disclosure bắt buộc trở nên khả thi.
 - **Việc không khai báo `ACCESS_BACKGROUND_LOCATION` phải là một đường chính được ghi rõ trong tài liệu.**
   `enableBackgroundLocation: false` có trong config plugin, nhưng hiện được trình bày như một lựa chọn
   opt-out. Nó nên được trình bày như default đúng đắn cho bất kỳ app nào mà việc tracking bắt đầu từ một

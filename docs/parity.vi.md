@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 43 · 🟢 0 · 🟡 5 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 44 · 🟢 0 · 🟡 4 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -165,7 +165,7 @@ pause/resume của app, các vị trí đã ghi gồm cả SLC, và background f
 | Option | Trạng thái | Ghi chú |
 |---|---|---|
 | `locationAuthorizationRequest` | ✅ | |
-| `backgroundPermissionRationale` | 🟡 | **Bắt buộc để tuân thủ Play** — xem `platform-compliance.md` |
+| `backgroundPermissionRationale` | ✅ | Prominent disclosure Android (`{title, message, positiveAction, negativeAction}`) do `requestPermission()` hiển thị **trước** prompt background-location. Thay `{applicationName}` / `{backgroundPermissionOptionLabel}`; ghi cảnh báo nếu message không đạt quy tắc chữ của Play (engine thuần `Disclosure`, có test JVM). No-op trên iOS (OS tự lo prompt always). ⚠️ việc hiển thị dialog CHƯA verify trên thiết bị |
 | `locationAuthorizationAlert` | 🔴 | Xem **Anti-goals** |
 | `disableLocationAuthorizationAlert` | 🔴 | ″ |
 | `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Object lồng nhau; các alias phẳng đã deprecated ở thượng nguồn. `text` thêm token template động (`{odometer}`/`{distance}`/`{speed}`/`{elapsed}`, Android) là roadmap Milestone 5, gộp với `locationTemplate` |

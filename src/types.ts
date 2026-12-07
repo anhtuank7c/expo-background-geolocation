@@ -330,6 +330,28 @@ export interface NotificationConfig {
   hideStopAction?: boolean;
 }
 
+/**
+ * Android-only prominent disclosure shown **before** the background-location
+ * runtime prompt — a Google Play requirement for `ACCESS_BACKGROUND_LOCATION`.
+ * When set (a non-empty `message`), `requestPermission()` shows this dialog
+ * before redirecting to the background-location prompt; the positive action
+ * proceeds, the negative one resolves without background access.
+ *
+ * To pass Play review the `message` must contain the word **"location"** and one
+ * of **"background"**, **"when the app is closed"**, **"always in use"** or
+ * **"when the app is not in use"**; a warning is logged if it does not.
+ * `{applicationName}` and `{backgroundPermissionOptionLabel}` (the OS label such
+ * as "Allow all the time") are substituted in any field. No-op on iOS, where the
+ * system owns the always-authorization prompt. See `docs/platform-compliance.md`.
+ */
+export interface BackgroundPermissionRationale {
+  title?: string;
+  message?: string;
+  /** Positive button; defaults to the OS "Allow all the time" label. */
+  positiveAction?: string;
+  negativeAction?: string;
+}
+
 export interface Config {
   // --- Geolocation -------------------------------------------------------
   desiredAccuracy?: DesiredAccuracy;
@@ -520,6 +542,11 @@ export interface Config {
   notification?: NotificationConfig;
   /** Android 10+ activity-recognition interval, ms. */
   activityRecognitionInterval?: number;
+  /**
+   * Prominent disclosure shown before the background-location prompt (a Play
+   * requirement). Android only. See {@link BackgroundPermissionRationale}.
+   */
+  backgroundPermissionRationale?: BackgroundPermissionRationale;
 
   // --- iOS ----------------------------------------------------------------
   /** Hint to CoreLocation about the kind of movement to expect. */
