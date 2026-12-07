@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 43 · 🟢 0 · 🟡 5 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 44 · 🟢 0 · 🟡 4 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -167,7 +167,7 @@ approximate. Do not advertise minute-accurate schedules on iOS.
 | Option | Status | Notes |
 |---|---|---|
 | `locationAuthorizationRequest` | ✅ | |
-| `backgroundPermissionRationale` | 🟡 | **Required for Play compliance** — see `platform-compliance.md` |
+| `backgroundPermissionRationale` | ✅ | Android prominent disclosure (`{title, message, positiveAction, negativeAction}`) shown by `requestPermission()` **before** the background-location prompt. `{applicationName}` / `{backgroundPermissionOptionLabel}` substituted; a warning is logged if the message fails Play's wording rules (pure `Disclosure`, JVM-tested). No-op on iOS (OS owns the always prompt). ⚠️ dialog display is device-UNVERIFIED |
 | `locationAuthorizationAlert` | 🔴 | See **Anti-goals** |
 | `disableLocationAuthorizationAlert` | 🔴 | ″ |
 | `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Nested object; the flat aliases are deprecated upstream. `text` gaining live template tokens (`{odometer}`/`{distance}`/`{speed}`/`{elapsed}`, Android) is roadmap Milestone 5, batched with `locationTemplate` |

@@ -79,11 +79,18 @@ background access being required for the app's core functionality.
 
 #### What this means for the library's API
 
-Two hard requirements, both currently incomplete:
+Two hard requirements:
 
-- **`requestPermission()` must support a disclosure step before the prompt.** The commercial
-  SDK's `backgroundPermissionRationale` exists for exactly this. Ours is 🟡 in `parity.md`
-  and should be treated as a compliance feature, not a nicety.
+- **`requestPermission()` must support a disclosure step before the prompt.** ✅ Implemented
+  via `backgroundPermissionRationale` (Android): when a `message` is configured,
+  `requestPermission()` shows a prominent disclosure dialog **before** redirecting to the
+  background-location prompt — positive proceeds, negative resolves without background access.
+  `{applicationName}` / `{backgroundPermissionOptionLabel}` are substituted, and a warning is
+  logged if the message fails Play's wording rules (contains "location" + a background phrase;
+  enforced by the pure, unit-tested `Disclosure` helper). The dialog wiring itself is not yet
+  device-verified. The host app is still responsible for configuring a compliant message and
+  for the Play Console declaration + privacy policy — the library only makes the required
+  disclosure step possible.
 - **Not declaring `ACCESS_BACKGROUND_LOCATION` must be a documented first-class path.**
   `enableBackgroundLocation: false` exists in the config plugin, but it is currently
   presented as an opt-out. It should be presented as the right default for any app whose

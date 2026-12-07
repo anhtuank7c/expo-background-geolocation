@@ -2,6 +2,7 @@ package expo.modules.backgroundgeolocation
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
@@ -502,22 +503,89 @@ class BackgroundGeolocationModule : Module() {
                     !engine.hasForegroundPermission -> promise.resolve(STATUS_DENIED)
                     Build.VERSION.SDK_INT < 29 || engine.hasBackgroundPermission ->
                         promise.resolve(STATUS_ALWAYS)
-                    // Second prompt: background location.
-                    else -> Permissions.askForPermissionsWithPermissionsManager(
-                        permissions,
-                        resolveAfter {
-                            promise.resolve(
-                                if (LocationEngine(context).hasBackgroundPermission) STATUS_ALWAYS
-                                else STATUS_WHEN_IN_USE
+                    // Second prompt: background location. A Play-required
+                    // prominent disclosure is shown first when configured.
+                    else -> {
+                        val promptBackground = {
+                            Permissions.askForPermissionsWithPermissionsManager(
+                                permissions,
+                                resolveAfter {
+                                    promise.resolve(
+                                        if (LocationEngine(context).hasBackgroundPermission) STATUS_ALWAYS
+                                        else STATUS_WHEN_IN_USE
+                                    )
+                                },
+                                Manifest.permission.ACCESS_BACKGROUND_LOCATION,
                             )
-                        },
-                        Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-                    )
+                        }
+                        val config = TrackingController.currentConfig()
+                        if (config.hasBackgroundRationale()) {
+                            showBackgroundRationale(
+                                config,
+                                onProceed = promptBackground,
+                                onDecline = { promise.resolve(STATUS_WHEN_IN_USE) },
+                            )
+                        } else {
+                            promptBackground()
+                        }
+                    }
                 }
             },
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
         )
+    }
+
+    /**
+     * Show the prominent background-location disclosure before the OS prompt
+     * (Google Play requirement). Tokens `{applicationName}` /
+     * `{backgroundPermissionOptionLabel}` are substituted; a warning is logged if
+     * the message does not meet Play's wording rules (it won't block, but it will
+     * get the app rejected). With no Activity to host the dialog we cannot show
+     * UI, so we proceed straight to the prompt rather than silently stall.
+     */
+    private fun showBackgroundRationale(
+        config: Config,
+        onProceed: () -> Unit,
+        onDecline: () -> Unit,
+    ) {
+        val activity = appContext.currentActivity
+        if (activity == null) {
+            onProceed()
+            return
+        }
+        val pm = context.packageManager
+        val appName = pm.getApplicationLabel(context.applicationInfo).toString()
+        val optionLabel = if (Build.VERSION.SDK_INT >= 30) {
+            pm.backgroundPermissionOptionLabel.toString()
+        } else {
+            "Allow all the time"
+        }
+        fun sub(text: String) = Disclosure.substitute(text, appName, optionLabel)
+
+        val message = sub(config.backgroundPermissionRationaleMessage)
+        if (!Disclosure.isPlayCompliant(config.backgroundPermissionRationaleMessage)) {
+            android.util.Log.w(
+                "ExpoBgGeo",
+                "backgroundPermissionRationale.message should contain \"location\" and a " +
+                    "background phrase (background / when the app is closed / always in use / " +
+                    "when the app is not in use) or Google Play will reject the app.",
+            )
+        }
+
+        val positive = config.backgroundPermissionRationalePositiveAction
+            .ifBlank { optionLabel }
+        val negative = config.backgroundPermissionRationaleNegativeAction.ifBlank { "Cancel" }
+
+        activity.runOnUiThread {
+            AlertDialog.Builder(activity)
+                .setTitle(sub(config.backgroundPermissionRationaleTitle).ifBlank { null })
+                .setMessage(message)
+                .setCancelable(false)
+                .setPositiveButton(sub(positive)) { d, _ -> d.dismiss(); onProceed() }
+                .setNegativeButton(sub(negative)) { d, _ -> d.dismiss(); onDecline() }
+                .show()
+        }
     }
 
     private fun Map<String, Any?>.toGeofenceRecord() = GeofenceRecord(

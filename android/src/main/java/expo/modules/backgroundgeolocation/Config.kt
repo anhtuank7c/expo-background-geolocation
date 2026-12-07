@@ -80,6 +80,12 @@ data class Config(
     val notificationPriority: Int = 0,
     val notificationHideStopAction: Boolean = false,
 
+    // Permissions (Android prominent-disclosure for background location)
+    val backgroundPermissionRationaleTitle: String = "",
+    val backgroundPermissionRationaleMessage: String = "",
+    val backgroundPermissionRationalePositiveAction: String = "",
+    val backgroundPermissionRationaleNegativeAction: String = "",
+
     // Debug
     val debug: Boolean = false,
     val logLevel: Int = 2,
@@ -104,6 +110,14 @@ data class Config(
      * twin of the Swift `shouldPersist`. Events still emit regardless (invariant
      * #5 is about listeners, not this config).
      */
+    /**
+     * Whether a prominent background-location disclosure has been configured.
+     * The message is the disclosure itself, so its presence is the signal.
+     */
+    fun hasBackgroundRationale(): Boolean =
+        backgroundPermissionRationaleMessage.isNotBlank() ||
+            backgroundPermissionRationaleTitle.isNotBlank()
+
     fun shouldPersist(event: String?): Boolean = when (persistMode) {
         2 -> true
         1 -> event != "geofence"
@@ -170,6 +184,12 @@ data class Config(
             put("priority", notificationPriority)
             put("hideStopAction", notificationHideStopAction)
         })
+        put("backgroundPermissionRationale", JSONObject().apply {
+            put("title", backgroundPermissionRationaleTitle)
+            put("message", backgroundPermissionRationaleMessage)
+            put("positiveAction", backgroundPermissionRationalePositiveAction)
+            put("negativeAction", backgroundPermissionRationaleNegativeAction)
+        })
         put("debug", debug)
         put("logLevel", logLevel)
     }
@@ -233,11 +253,14 @@ data class Config(
         fun merge(base: Config, patch: Map<String, Any?>): Config {
             val json = base.toJson()
             // Shallow-merge, except `notification`, which JS also sends nested.
+            // Keys JS also sends as nested objects: shallow-merge them so a
+            // partial patch does not drop the other sub-keys.
+            val nestedKeys = setOf("notification", "backgroundPermissionRationale")
             for ((key, value) in patch) {
-                if (key == "notification" && value is Map<*, *>) {
-                    val existing = json.optJSONObject("notification") ?: JSONObject()
+                if (key in nestedKeys && value is Map<*, *>) {
+                    val existing = json.optJSONObject(key) ?: JSONObject()
                     for ((nk, nv) in value) existing.put(nk.toString(), nv ?: JSONObject.NULL)
-                    json.put("notification", existing)
+                    json.put(key, existing)
                 } else {
                     json.put(key, Serialization.toJsonValue(value))
                 }
@@ -248,6 +271,7 @@ data class Config(
         fun fromJson(json: JSONObject): Config {
             val d = Config()
             val notification = json.optJSONObject("notification") ?: JSONObject()
+            val rationale = json.optJSONObject("backgroundPermissionRationale") ?: JSONObject()
             return Config(
                 desiredAccuracy = json.optInt("desiredAccuracy", d.desiredAccuracy),
                 distanceFilter = json.optDouble("distanceFilter", d.distanceFilter.toDouble()).toFloat(),
@@ -307,6 +331,10 @@ data class Config(
                 notificationChannelId = notification.optString("channelId", d.notificationChannelId),
                 notificationPriority = notification.optInt("priority", d.notificationPriority),
                 notificationHideStopAction = notification.optBoolean("hideStopAction", d.notificationHideStopAction),
+                backgroundPermissionRationaleTitle = rationale.optString("title", d.backgroundPermissionRationaleTitle),
+                backgroundPermissionRationaleMessage = rationale.optString("message", d.backgroundPermissionRationaleMessage),
+                backgroundPermissionRationalePositiveAction = rationale.optString("positiveAction", d.backgroundPermissionRationalePositiveAction),
+                backgroundPermissionRationaleNegativeAction = rationale.optString("negativeAction", d.backgroundPermissionRationaleNegativeAction),
                 debug = json.optBoolean("debug", d.debug),
                 logLevel = json.optInt("logLevel", d.logLevel),
             )
