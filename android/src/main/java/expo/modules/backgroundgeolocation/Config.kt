@@ -53,6 +53,8 @@ data class Config(
     val maxBatchSize: Int = 100,
     val httpRootProperty: String = "location",
     val httpDropStatuses: List<Int> = listOf(401, 403, 404, 410, 422),
+    val httpTimeout: Long = 0L,
+    val disableAutoSyncOnCellular: Boolean = false,
 
     // Lifecycle
     val stopOnTerminate: Boolean = true,
@@ -122,6 +124,8 @@ data class Config(
         put("maxBatchSize", maxBatchSize)
         put("httpRootProperty", httpRootProperty)
         put("httpDropStatuses", Serialization.listToJson(httpDropStatuses))
+        put("httpTimeout", httpTimeout)
+        put("disableAutoSyncOnCellular", disableAutoSyncOnCellular)
         put("stopOnTerminate", stopOnTerminate)
         put("startOnBoot", startOnBoot)
         put("enableHeadless", enableHeadless)
@@ -239,6 +243,8 @@ data class Config(
                 httpRootProperty = json.optString("httpRootProperty", d.httpRootProperty),
                 httpDropStatuses = Serialization.jsonToIntList(json.optJSONArray("httpDropStatuses"))
                     .ifEmpty { d.httpDropStatuses },
+                httpTimeout = json.optLong("httpTimeout", d.httpTimeout),
+                disableAutoSyncOnCellular = json.optBoolean("disableAutoSyncOnCellular", d.disableAutoSyncOnCellular),
                 stopOnTerminate = json.optBoolean("stopOnTerminate", d.stopOnTerminate),
                 startOnBoot = json.optBoolean("startOnBoot", d.startOnBoot),
                 enableHeadless = json.optBoolean("enableHeadless", d.enableHeadless),

@@ -428,6 +428,14 @@ export interface Config {
   httpRootProperty?: string;
   /** HTTP status codes treated as permanent failures (record is dropped). */
   httpDropStatuses?: number[];
+  /** Per-request upload timeout in ms. 0 (default) keeps the built-in default. */
+  httpTimeout?: number;
+  /**
+   * Only upload over WiFi / unmetered networks. Default false. On Android this
+   * is a WorkManager UNMETERED constraint; on iOS, per-request
+   * `allowsCellularAccess`.
+   */
+  disableAutoSyncOnCellular?: boolean;
 
   // --- Application / lifecycle -------------------------------------------
   /** Stop tracking when the app is terminated. */

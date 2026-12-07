@@ -50,6 +50,10 @@ struct Config: Codable {
   var maxBatchSize: Int = 100
   var httpRootProperty: String = "location"
   var httpDropStatuses: [Int] = [401, 403, 404, 410, 422]
+  /// Per-request timeout in ms; 0 keeps the built-in default.
+  var httpTimeout: Double = 0
+  /// Only upload over WiFi / unmetered networks.
+  var disableAutoSyncOnCellular: Bool = false
 
   // Lifecycle
   var stopOnTerminate: Bool = true
