@@ -111,31 +111,23 @@ public class BackgroundGeolocationModule: Module {
 
     AsyncFunction("addGeofence") { (geofence: [String: Any]) -> Bool in
       let record = try Self.geofenceRecord(from: geofence)
-      TrackingController.shared.locations.upsert(geofences: [record])
-      TrackingController.shared.geofences.sync([record])
+      TrackingController.shared.addGeofences([record])
       return true
     }
 
     AsyncFunction("addGeofences") { (geofences: [[String: Any]]) -> Bool in
       let records = try geofences.map(Self.geofenceRecord(from:))
-      TrackingController.shared.locations.upsert(geofences: records)
-      TrackingController.shared.geofences.sync(records)
+      TrackingController.shared.addGeofences(records)
       return true
     }
 
     AsyncFunction("removeGeofence") { (identifier: String) -> Bool in
-      TrackingController.shared.locations.removeGeofences(identifiers: [identifier])
-      TrackingController.shared.geofences.remove(identifiers: [identifier])
+      TrackingController.shared.removeGeofences(identifiers: [identifier])
       return true
     }
 
     AsyncFunction("removeGeofences") { (identifiers: [String]) -> Bool in
-      TrackingController.shared.locations.removeGeofences(identifiers: identifiers)
-      if identifiers.isEmpty {
-        TrackingController.shared.geofences.removeAll()
-      } else {
-        TrackingController.shared.geofences.remove(identifiers: identifiers)
-      }
+      TrackingController.shared.removeGeofences(identifiers: identifiers)
       return true
     }
 

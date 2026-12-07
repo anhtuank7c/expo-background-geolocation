@@ -8,17 +8,14 @@ import Foundation
 
  - **Legacy (iOS 16.4–):** `GeofenceEngine`, over `CLCircularRegion` monitoring
    on the shared `CLLocationManager`. The conformance is below.
- - **Modern (iOS 17+, slice 2):** a `CLMonitor`-backed conformer. `CLMonitor`
-   gotchas to respect there: the 20-region cap with `unmonitored` events past
-   it; one long-lived named monitor (recreating the same name too soon crashes);
-   subscribe to `CLMonitor.events` exactly once; expect minutes of latency.
+ - **Modern (iOS 17+, slice 2b):** `CLMonitorRegionMonitor`, over `CLMonitor`.
 
  Boundary events (`ENTER`/`EXIT`) are delivered out of band, not through this
  protocol: the Legacy monitor delivers them through the shared
  `CLLocationManagerDelegate` (routed by `LocationEngine.Listener` →
- `TrackingController.onRegionEnter/onRegionExit`), while the modern monitor will
- deliver from its own `CLMonitor.events` stream. That delivery seam lands in
- slice 2 with the implementation that needs it.
+ `TrackingController.onRegionEnter/onRegionExit`), while the modern monitor
+ delivers from its own `CLMonitor.events` stream through
+ `RegionMonitorDelegate`. `TrackingController` routes both to the same handlers.
  */
 protocol RegionMonitor: AnyObject {
   /// Replace the internal stationary region (the one the state machine arms
@@ -31,6 +28,19 @@ protocol RegionMonitor: AnyObject {
   func remove(identifiers: [String])
   /// Remove every user geofence, leaving the stationary region intact.
   func removeAll()
+}
+
+/**
+ Boundary-event sink for the modern (`CLMonitor`) monitor. The Legacy monitor
+ does not use it — its events arrive on `LocationEngine.Listener` instead — so
+ this exists only for the out-of-band `CLMonitor.events` stream. Calls land on
+ the main queue. `identifier` may be `GeofenceEngine.stationaryIdentifier`; the
+ delegate routes that to stop detection and anything else to a user geofence,
+ exactly as `TrackingController.onRegionEnter/onRegionExit` already do.
+ */
+protocol RegionMonitorDelegate: AnyObject {
+  func regionMonitor(_ monitor: RegionMonitor, didEnter identifier: String)
+  func regionMonitor(_ monitor: RegionMonitor, didExit identifier: String)
 }
 
 /// `GeofenceEngine` is the Legacy conformer; it already exposes exactly this
