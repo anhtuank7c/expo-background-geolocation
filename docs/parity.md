@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 41 · 🟢 0 · 🟡 7 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 43 · 🟢 0 · 🟡 5 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -120,10 +120,20 @@ working until a ~500-fence walk-out has been run on hardware.
 | `disableProviderChangeRecord` | ✅ | Satisfied by construction — we never persist a `providerchange` record (only emit the event), so there is nothing to disable. Accepted in TS for config compatibility; inert natively |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
 | `Location.event` audit tag | ✅ | Rows are tagged `motionchange` / `activitychange` / `geofence` and persisted natively, so a background trace (incl. which channel woke a stationary device) is auditable with no JS listener attached |
-| `locationTemplate` | 🟡 | `{tag}` substitution before serialisation |
-| `geofenceTemplate` | 🟡 | Same engine as above |
+| `locationTemplate` | ✅ | `{dotted.path}` substitution (pure `LocationTemplate`, JVM-tested, twin). Reshapes each location **in the HTTP body only** — the persisted row and `location` event stay canonical (a deliberate divergence; see note). A malformed template falls back to the canonical shape. ⚠️ sync path not yet exercised against a server |
+| `geofenceTemplate` | ✅ | Same engine, selected for rows whose `event` is `geofence`. ⚠️ same unexercised-sync caveat |
 | `authorization` | 🟡 | JWT + auto-refresh interceptor around the HTTP layer |
 | `transistorAuthorizationToken` | ⚪ | Vendor demo server |
+
+> **Template scope.** Unlike the commercial SDK, which reshapes the record
+> everywhere, `locationTemplate` / `geofenceTemplate` here apply **only to the
+> HTTP request body**. The SQLite row and the typed `Location` delivered to JS
+> stay canonical, so the public `Location` contract is never bent by a template.
+> Tokens are dotted paths into the location payload (`{coords.latitude}`,
+> `{activity.type}`, `{timestamp}`, `{uuid}`, `{odometer}`, `{isMoving}`, …);
+> an unknown path substitutes `null`, and if the substituted string is not valid
+> JSON the record silently falls back to its canonical shape (a bad template
+> never wedges the upload queue).
 
 ## Application / lifecycle
 

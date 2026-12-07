@@ -61,6 +61,8 @@ data class Config(
     val httpTimeout: Long = 0L,
     val disableAutoSyncOnCellular: Boolean = false,
     val persistMode: Int = 2,
+    val locationTemplate: String = "",
+    val geofenceTemplate: String = "",
 
     // Lifecycle
     val stopOnTerminate: Boolean = true,
@@ -152,6 +154,8 @@ data class Config(
         put("httpTimeout", httpTimeout)
         put("disableAutoSyncOnCellular", disableAutoSyncOnCellular)
         put("persistMode", persistMode)
+        put("locationTemplate", locationTemplate)
+        put("geofenceTemplate", geofenceTemplate)
         put("stopOnTerminate", stopOnTerminate)
         put("startOnBoot", startOnBoot)
         put("enableHeadless", enableHeadless)
@@ -289,6 +293,8 @@ data class Config(
                 httpTimeout = json.optLong("httpTimeout", d.httpTimeout),
                 disableAutoSyncOnCellular = json.optBoolean("disableAutoSyncOnCellular", d.disableAutoSyncOnCellular),
                 persistMode = json.optInt("persistMode", d.persistMode),
+                locationTemplate = json.optString("locationTemplate", d.locationTemplate),
+                geofenceTemplate = json.optString("geofenceTemplate", d.geofenceTemplate),
                 stopOnTerminate = json.optBoolean("stopOnTerminate", d.stopOnTerminate),
                 startOnBoot = json.optBoolean("startOnBoot", d.startOnBoot),
                 enableHeadless = json.optBoolean("enableHeadless", d.enableHeadless),

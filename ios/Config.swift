@@ -63,6 +63,11 @@ struct Config: Codable {
   var disableAutoSyncOnCellular: Bool = false
   /// persistMode: ALL(2), LOCATION(1), GEOFENCE(0), NONE(-1). Default ALL.
   var persistMode: Int = 2
+  /// `{token}`-substitution template reshaping each location in the HTTP body
+  /// (only — the persisted row and JS event stay canonical). Empty = off.
+  var locationTemplate: String = ""
+  /// As `locationTemplate`, but used for rows whose event is `geofence`.
+  var geofenceTemplate: String = ""
 
   // Lifecycle
   var stopOnTerminate: Bool = true
