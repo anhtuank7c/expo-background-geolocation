@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 33 · 🟢 6 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 35 · 🟢 4 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -74,7 +74,7 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | Option | Trạng thái | Ghi chú |
 |---|---|---|
 | `geofenceProximityRadius` | 🟡 | **Ưu tiên.** Cơ chế "infinite geofencing" — xem bên dưới |
-| `geofenceInitialTriggerEntry` | 🟢 | `GeofencingRequest.setInitialTrigger` / `CLCircularRegion.notifyOnEntry` |
+| `geofenceInitialTriggerEntry` | ✅ | Chỉ Android — `GeofencingRequest.setInitialTrigger`; mặc định true. iOS không có tương đương cho region monitoring |
 | `geofenceModeHighAccuracy` | 🟡 | Cập nhật vị trí tần suất thấp khi đang ở chế độ chỉ geofence |
 
 ### `geofenceProximityRadius` — infinite geofencing
@@ -150,7 +150,7 @@ pause/resume của app, các vị trí đã ghi gồm cả SLC, và background f
 | `locationAuthorizationAlert` | 🔴 | Xem **Anti-goals** |
 | `disableLocationAuthorizationAlert` | 🔴 | ″ |
 | `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Object lồng nhau; các alias phẳng đã deprecated ở thượng nguồn. `text` thêm token template động (`{odometer}`/`{distance}`/`{speed}`/`{elapsed}`, Android) là roadmap Milestone 5, gộp với `locationTemplate` |
-| `notificationLargeIcon` | 🟢 | |
+| `notificationLargeIcon` | ✅ | Chỉ Android — tên drawable/mipmap được decode thành Bitmap và gắn vào notification của FGS |
 
 > **Live Activity / Dynamic Island (iOS) và chip "Live Updates" của Android 16 không phải lỗ hổng — chúng là
 > một điểm mở rộng có tài liệu.** SDK thương mại cũng để chúng ở phía app. Thư viện giữ nguyên không-UI (xem

@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 33 · 🟢 6 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 35 · 🟢 4 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -74,7 +74,7 @@ decade of device-level tuning, not an algorithm.
 | Option | Status | Notes |
 |---|---|---|
 | `geofenceProximityRadius` | 🟡 | **Priority.** The "infinite geofencing" mechanism — see below |
-| `geofenceInitialTriggerEntry` | 🟢 | `GeofencingRequest.setInitialTrigger` / `CLCircularRegion.notifyOnEntry` |
+| `geofenceInitialTriggerEntry` | ✅ | Android only — `GeofencingRequest.setInitialTrigger`; default true. No iOS equivalent for region monitoring |
 | `geofenceModeHighAccuracy` | 🟡 | Low-rate location updates while in geofence-only mode |
 
 ### `geofenceProximityRadius` — infinite geofencing
@@ -150,7 +150,7 @@ approximate. Do not advertise minute-accurate schedules on iOS.
 | `locationAuthorizationAlert` | 🔴 | See **Anti-goals** |
 | `disableLocationAuthorizationAlert` | 🔴 | ″ |
 | `notification` (+ `notificationTitle`/`Text`/`Color`/`SmallIcon`/`ChannelName`/`Priority`) | ✅ | Nested object; the flat aliases are deprecated upstream. `text` gaining live template tokens (`{odometer}`/`{distance}`/`{speed}`/`{elapsed}`, Android) is roadmap Milestone 5, batched with `locationTemplate` |
-| `notificationLargeIcon` | 🟢 | |
+| `notificationLargeIcon` | ✅ | Android only — drawable/mipmap name decoded to a Bitmap and set on the FGS notification |
 
 > **Live Activity / Dynamic Island (iOS) and the Android 16 "Live Updates" chip are not gaps — they are a
 > documented extension point.** The commercial SDK leaves them app-side too. The library stays UI-less

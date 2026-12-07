@@ -23,6 +23,7 @@ data class Config(
     val locationTimeout: Long = 30_000L,
     val locationUpdateInterval: Long = 0L,
     val fastestLocationUpdateInterval: Long = 0L,
+    val geofenceInitialTriggerEntry: Boolean = true,
     val heartbeatInterval: Long = 0L,
 
     // Motion / stop detection
@@ -66,6 +67,7 @@ data class Config(
     val notificationText: String = "Location tracking active",
     val notificationColor: String? = null,
     val notificationSmallIcon: String? = null,
+    val notificationLargeIcon: String? = null,
     val notificationChannelName: String = "Location tracking",
     val notificationChannelId: String = "expo_background_geolocation",
     val notificationPriority: Int = 0,
@@ -100,6 +102,7 @@ data class Config(
         put("locationTimeout", locationTimeout)
         put("locationUpdateInterval", locationUpdateInterval)
         put("fastestLocationUpdateInterval", fastestLocationUpdateInterval)
+        put("geofenceInitialTriggerEntry", geofenceInitialTriggerEntry)
         put("heartbeatInterval", heartbeatInterval)
         put("stationaryRadius", stationaryRadius.toDouble())
         put("stopTimeout", stopTimeout.toDouble())
@@ -134,6 +137,7 @@ data class Config(
             put("text", notificationText)
             put("color", notificationColor)
             put("smallIcon", notificationSmallIcon)
+            put("largeIcon", notificationLargeIcon)
             put("channelName", notificationChannelName)
             put("channelId", notificationChannelId)
             put("priority", notificationPriority)
@@ -217,6 +221,7 @@ data class Config(
                 locationTimeout = json.optLong("locationTimeout", d.locationTimeout),
                 locationUpdateInterval = json.optLong("locationUpdateInterval", d.locationUpdateInterval),
                 fastestLocationUpdateInterval = json.optLong("fastestLocationUpdateInterval", d.fastestLocationUpdateInterval),
+                geofenceInitialTriggerEntry = json.optBoolean("geofenceInitialTriggerEntry", d.geofenceInitialTriggerEntry),
                 heartbeatInterval = json.optLong("heartbeatInterval", d.heartbeatInterval),
                 stationaryRadius = json.optDouble("stationaryRadius", d.stationaryRadius.toDouble()).toFloat(),
                 stopTimeout = json.optDouble("stopTimeout", d.stopTimeout.toDouble()).toFloat(),
@@ -252,6 +257,7 @@ data class Config(
                 notificationText = notification.optString("text", d.notificationText),
                 notificationColor = notification.optStringOrNull("color"),
                 notificationSmallIcon = notification.optStringOrNull("smallIcon"),
+                notificationLargeIcon = notification.optStringOrNull("largeIcon"),
                 notificationChannelName = notification.optString("channelName", d.notificationChannelName),
                 notificationChannelId = notification.optString("channelId", d.notificationChannelId),
                 notificationPriority = notification.optInt("priority", d.notificationPriority),
