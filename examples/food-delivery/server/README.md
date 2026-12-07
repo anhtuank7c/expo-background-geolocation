@@ -41,23 +41,36 @@ Postgres for Redis, or Socket.IO for raw WebSockets, is a change to
 
 ## Run it
 
-Requires Docker (for PostGIS) and Node 20+.
+Requires Docker. Node 20+ only needed for the simulator / local dev.
+
+### Everything in Docker (fastest)
+
+From `examples/food-delivery`, one command builds the server image and starts it
+with PostGIS; migrations run on startup:
 
 ```sh
-# 1. Start PostGIS (from examples/food-delivery)
-cd ..
-docker compose up -d
+docker compose up -d --build     # http://localhost:4000
+curl localhost:4000/health       # {"status":"ok"}
+```
 
-# 2. Configure + install + migrate + run (from this directory)
+Then drive it end-to-end with a simulated driver (from this directory):
+
+```sh
+npm install
+npm run simulate   # logs in, creates+assigns an order, streams a route, and
+                   # subscribes a customer socket to print live updates
+```
+
+### Local dev (server from source, DB in Docker)
+
+```sh
+cd ..
+docker compose up -d db          # just PostGIS
 cd server
 cp .env.example .env
 npm install
 npm run migrate
-npm run dev        # http://localhost:4000
-
-# 3. In another shell: drive it end-to-end with a simulated driver
-npm run simulate   # logs in, creates+assigns an order, streams a route,
-                   # and subscribes a customer socket to print live updates
+npm run dev        # http://localhost:4000, reloads on change
 ```
 
 `npm run simulate` stands in for a phone running the driver app: it streams the

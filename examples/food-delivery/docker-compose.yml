@@ -16,5 +16,24 @@ services:
       timeout: 5s
       retries: 10
 
+  server:
+    build:
+      context: ./server
+    container_name: food_delivery_server
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      # `db` is the Postgres service's hostname on the compose network.
+      DATABASE_URL: postgres://delivery:delivery@db:5432/delivery
+      JWT_SECRET: dev-only-change-me
+      TRACKING_BROADCAST_THROTTLE_MS: 1000
+      ETA_AVERAGE_SPEED_MPS: 8
+      NODE_ENV: production
+    ports:
+      - '4000:4000'
+    restart: unless-stopped
+
 volumes:
   pgdata:
