@@ -73,25 +73,34 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 
 | Option | Trạng thái | Ghi chú |
 |---|---|---|
-| `geofenceProximityRadius` | 🟡 | **Ưu tiên.** Cơ chế "infinite geofencing" — xem bên dưới |
+| Infinite geofencing (paging) | ✅ | Đã làm — giám sát N cái gần nhất + một proximity fence, re-page khi ra khỏi nó, phát `geofenceschange`. Xem bên dưới. ⚠️ chưa kiểm thử trên thiết bị |
+| `geofenceProximityRadius` | 🟡 | Không phải knob của người dùng ở đây: bán kính proximity được tính tự động (xem bên dưới). Có thể expose sau dưới dạng override tường minh |
 | `geofenceInitialTriggerEntry` | ✅ | Chỉ Android — `GeofencingRequest.setInitialTrigger`; mặc định true. iOS không có tương đương cho region monitoring |
 | `geofenceModeHighAccuracy` | 🟡 | Cập nhật vị trí tần suất thấp khi đang ở chế độ chỉ geofence |
 
-### `geofenceProximityRadius` — infinite geofencing
+### Infinite geofencing — paging (đã làm)
 
 Điểm khác biệt lớn nhất. SDK thương mại cho phép app đăng ký hàng nghìn geofence trong khi nền tảng
-giới hạn số region giám sát đồng thời ở **20 (iOS)** và **100 (Android)**; bán kính proximity mặc định
-và tối thiểu của nó là 1000 m.
+giới hạn số region giám sát đồng thời ở **20 (iOS)** và **100 (Android)**.
 
-Thiết kế, đã được đánh dấu `TODO(paging)` trong cả hai `GeofenceEngine`:
+Những gì đã có (`GeofencePager`, một lớp quyết định thuần, là cặp song sinh, + phần ghép vào controller):
 
-1. mọi geofence sống trong SQLite, không giới hạn
-2. giám sát N cái gần vị trí hiện tại nhất (N = cap − 1, chừa lại slot cho stationary)
-3. đăng ký một proximity fence lớn bao trọn tập đó
-4. khi ra khỏi proximity fence, tính lại, đăng ký lại, phát `geofenceschange` kèm phần tách
-   `on`/`off`
+1. mọi geofence sống trong SQLite, không giới hạn;
+2. **N cái gần nhất** so với vị trí hiện tại được giám sát (N = cap − 2, chừa một slot cho stationary
+   fence và một cho proximity fence): 18 trên iOS, 98 trên Android;
+3. một **proximity fence** bao trọn tập đó. Bán kính của nó vươn tới **mép gần của geofence _chưa
+   giám sát_ gần nhất** (sàn ở `MIN_PROXIMITY_RADIUS_M`), nên thiết bị không thể chạm tới một geofence
+   chưa giám sát mà không cắt qua proximity fence trước — một đảm bảo mạnh hơn `geofenceProximityRadius`
+   cố định của SDK thương mại, đó là lý do knob đó không được expose (bán kính được tính, không cấu hình);
+4. ra khỏi proximity fence sẽ re-page (tính lại N cái gần nhất) và phát `geofenceschange` kèm phần tách
+   `on`/`off`. Việc re-page chạy natively không cần JS (invariant #4); tập id đang giám sát được lưu bền
+   để phần diff sống sót qua process death.
 
-Hoàn toàn khả thi trên API mở. Nên được xây trước bất kỳ batch 🟢 nào.
+Lớp quyết định paging **đã có unit test** (`GeofencePagerTest`). Phần **ghép nối** (đăng ký, re-page khi
+ra khỏi proximity, `geofenceschange`) đã verify biên dịch nhưng **chưa chạy thử trên thiết bị** — như phần
+còn lại của đường geofence/wake, nó nhạy cảm với OEM và độ trễ (sự kiện region trên iOS trễ 3–5 phút).
+Đừng mô tả paging đầu-cuối là đã chạy cho đến khi một bài đi bộ ra khỏi fence với ~500 geofence được chạy
+trên phần cứng thật.
 
 ## HTTP và lưu trữ
 

@@ -67,6 +67,9 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   /// Last fix seen, so an activitychange audit row can be anchored while stationary.
   private var lastLocation: CLLocation?
 
+  /// A paging round ran before any fix was available; re-page on the next one.
+  private var pendingGeofenceRepage = false
+
   private override init() {
     super.init()
   }
@@ -121,7 +124,7 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
       }
     }
     locationEngine.startActivityUpdates(config: config)
-    regionMonitor.sync(store.geofences())
+    repageGeofences()
   }
 
   // MARK: - Control surface
@@ -164,7 +167,7 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
       startTicker()
     }
     locationDriver.startSignificantChangeMonitoring()
-    regionMonitor.sync(store.geofences())
+    repageGeofences()
     emit("enabledchange", ["enabled": true])
   }
 
@@ -215,17 +218,73 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   // reset on relaunch).
   func addGeofences(_ records: [GeofenceRecord]) {
     store.upsert(geofences: records)
-    regionMonitor.sync(store.geofences())
+    repageGeofences()
   }
 
   /// Remove the named geofences, or every geofence when `identifiers` is empty.
   func removeGeofences(identifiers: [String]) {
-    store.removeGeofences(identifiers: identifiers)
-    if identifiers.isEmpty {
-      regionMonitor.removeAll()
+    let targets = identifiers.isEmpty ? store.geofences().map(\.identifier) : identifiers
+    store.removeGeofences(identifiers: targets)
+    repageGeofences()
+  }
+
+  /// Re-run the pager and reconcile what the OS monitors ("infinite geofencing").
+  /// Safe to call with no JS (invariant #4). Unlike Android, both iOS region
+  /// monitors reconcile against the full list and re-adding a monitored region
+  /// does not re-fire — so the whole desired set is passed to `sync`.
+  ///
+  /// TODO(paging-verify): the decision layer (GeofencePager) is unit-tested and
+  /// this wiring compiles, but the end-to-end re-page/wake has NOT been run on a
+  /// device — load ~500 fences, walk out of the proximity fence, confirm
+  /// geofenceschange + ENTER/EXIT on the new set. Region events lag 3–5 min.
+  func repageGeofences() {
+    let all = store.geofences()
+    let prev = Set(Config.monitoredGeofenceIds)
+    let cap = GeofenceEngine.maxMonitoredRegions - 2  // reserve stationary + proximity
+
+    let plan: GeofencePager.Plan
+    if let loc = lastLocation {
+      pendingGeofenceRepage = false
+      plan = GeofencePager.plan(
+        all: all,
+        currentLatitude: loc.coordinate.latitude,
+        currentLongitude: loc.coordinate.longitude,
+        capacity: cap,
+        previouslyMonitored: prev
+      )
     } else {
-      regionMonitor.remove(identifiers: identifiers)
+      pendingGeofenceRepage = all.count > cap + 1
+      plan = GeofencePager.planWithoutLocation(
+        all: all, capacity: cap, previouslyMonitored: prev
+      )
     }
+
+    var monitorList = plan.monitored
+    if let proximity = plan.proximity { monitorList.append(proximityRecord(proximity)) }
+    regionMonitor.sync(monitorList)
+
+    Config.monitoredGeofenceIds = plan.monitored.map(\.identifier)
+    if !plan.turnedOn.isEmpty || !plan.turnedOff.isEmpty {
+      emitGeofencesChange(on: plan.turnedOn, off: plan.turnedOff)
+    }
+  }
+
+  private func proximityRecord(_ p: GeofencePager.Proximity) -> GeofenceRecord {
+    GeofenceRecord(
+      identifier: GeofenceEngine.proximityIdentifier,
+      latitude: p.latitude,
+      longitude: p.longitude,
+      radius: p.radius,
+      notifyOnEntry: false,
+      notifyOnExit: true
+    )
+  }
+
+  private func emitGeofencesChange(on: [GeofenceRecord], off: [String]) {
+    emit(
+      "geofenceschange",
+      ["on": on.map(Serialization.geofenceDictionary), "off": off]
+    )
   }
 
   func requestSingleFix(
@@ -296,6 +355,8 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     // fresh fix) can be persisted as an audit row anchored to the last position.
     lastLocation = location
     apply(machine.onLocation(MotionStateMachine.Fix(from: location)))
+    // A paging round that ran before the first fix re-pages now we have a position.
+    if pendingGeofenceRepage { repageGeofences() }
   }
 
   func onLocationError(code: Int, message: String) {
@@ -321,13 +382,26 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   func onRegionExit(identifier: String) {
     if identifier == GeofenceEngine.stationaryIdentifier {
       apply(machine.onStationaryExit(fix: nil))
+    } else if identifier == GeofenceEngine.proximityIdentifier {
+      // The internal paging fence: leaving it re-pages to the new nearest set.
+      // Runs with no JS (invariant #4). A single fix refreshes the ranking centre
+      // (single fixes bypass `ingest`, so update lastLocation explicitly here).
+      requestSingleFix(timeout: 10, persist: false) { [weak self] record in
+        guard let self else { return }
+        if let record {
+          self.lastLocation = CLLocation(latitude: record.latitude, longitude: record.longitude)
+        }
+        self.repageGeofences()
+      }
     } else {
       handleUserGeofence(identifier: identifier, action: "EXIT")
     }
   }
 
   func onRegionEnter(identifier: String) {
-    guard identifier != GeofenceEngine.stationaryIdentifier else { return }
+    guard identifier != GeofenceEngine.stationaryIdentifier,
+          identifier != GeofenceEngine.proximityIdentifier
+    else { return }
     handleUserGeofence(identifier: identifier, action: "ENTER")
   }
 

@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import expo.modules.backgroundgeolocation.Config.Companion.isEnabled
+import expo.modules.backgroundgeolocation.Config.Companion.monitoredGeofenceIds
 import expo.modules.backgroundgeolocation.Config.Companion.motionState
 import expo.modules.backgroundgeolocation.Config.Companion.odometer
 import expo.modules.backgroundgeolocation.Config.Companion.trackingMode
@@ -46,6 +47,9 @@ object TrackingController : LocationEngine.Listener {
 
     /** Last fix seen, so an activitychange audit row can be anchored while stationary. */
     private var lastLocation: AndroidLocation? = null
+
+    /** A paging round ran before any fix was available; re-page on the next one. */
+    private var pendingGeofenceRepage = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -128,8 +132,93 @@ object TrackingController : LocationEngine.Listener {
             handler.postDelayed(ticker, TICK_INTERVAL_MS)
         }
 
-        geofenceEngine.syncUserGeofences(store.geofences())
+        repageGeofences()
         emit("enabledchange", mapOf("enabled" to true))
+    }
+
+    // --- Geofences (public API + paging) -----------------------------------
+
+    fun addGeofences(records: List<GeofenceRecord>) {
+        store.upsertGeofences(records)
+        repageGeofences()
+    }
+
+    fun removeGeofences(identifiers: List<String>) {
+        val targets = identifiers.ifEmpty { store.geofences().map { it.identifier } }
+        store.removeGeofences(targets)
+        repageGeofences()
+    }
+
+    /**
+     * Re-run the pager and reconcile what the OS monitors ("infinite
+     * geofencing"). Safe to call with no JS (invariant #4): reads SQLite + prefs
+     * + lastLocation, all native. Android reconciles *incrementally* — only
+     * newly-nearest fences are (re)added — because GeofencingClient re-fires the
+     * initial-enter trigger for any fence re-registered, which would spam ENTER
+     * on every re-page.
+     *
+     * TODO(paging-verify): the decision layer (GeofencePager) is unit-tested and
+     * this wiring compiles, but the end-to-end re-page/wake has NOT been run on a
+     * device — load ~500 fences, walk out of the proximity fence, confirm
+     * geofenceschange + ENTER/EXIT on the new set. Shares the OEM broadcast-
+     * suppression / region-latency risk of the rest of the geofence path.
+     */
+    fun repageGeofences() {
+        val all = store.geofences()
+        val prev = appContext.monitoredGeofenceIds
+        val cap = GeofenceEngine.MAX_OS_GEOFENCES - 2 // reserve stationary + proximity
+
+        if (all.isEmpty()) {
+            geofenceEngine.removeUserGeofences(prev.toList() + GeofenceEngine.PROXIMITY_ID)
+            appContext.monitoredGeofenceIds = emptySet()
+            pendingGeofenceRepage = false
+            if (prev.isNotEmpty()) emitGeofencesChange(emptyList(), prev.toList())
+            return
+        }
+
+        val loc = lastLocation
+        val plan = if (loc != null) {
+            pendingGeofenceRepage = false
+            GeofencePager.plan(all, loc.latitude, loc.longitude, cap, prev)
+        } else {
+            // Cannot rank without a fix: monitor a prefix now, re-page on the next
+            // location (only matters when actually over the cap).
+            pendingGeofenceRepage = all.size > cap + 1
+            GeofencePager.planWithoutLocation(all, cap, prev)
+        }
+
+        val toRemove = plan.turnedOff.toMutableList()
+        if (plan.proximity == null) toRemove += GeofenceEngine.PROXIMITY_ID
+        if (toRemove.isNotEmpty()) geofenceEngine.removeUserGeofences(toRemove)
+
+        // Add only the newly-monitored fences; the fresh proximity fence replaces
+        // the old one by id (EXIT-only, so no spurious ENTER on re-add).
+        val toAdd = plan.turnedOn + listOfNotNull(plan.proximity?.let { proximityRecord(it) })
+        if (toAdd.isNotEmpty()) geofenceEngine.syncUserGeofences(toAdd)
+
+        appContext.monitoredGeofenceIds = plan.monitored.mapTo(mutableSetOf()) { it.identifier }
+        if (plan.turnedOn.isNotEmpty() || plan.turnedOff.isNotEmpty()) {
+            emitGeofencesChange(plan.turnedOn, plan.turnedOff)
+        }
+    }
+
+    private fun proximityRecord(p: GeofencePager.Proximity) = GeofenceRecord(
+        identifier = GeofenceEngine.PROXIMITY_ID,
+        latitude = p.latitude,
+        longitude = p.longitude,
+        radius = p.radius,
+        notifyOnEntry = false,
+        notifyOnExit = true,
+    )
+
+    private fun emitGeofencesChange(on: List<GeofenceRecord>, off: List<String>) {
+        emit(
+            "geofenceschange",
+            mapOf(
+                "on" to on.map { Serialization.geofenceToMap(it) },
+                "off" to off,
+            ),
+        )
     }
 
     fun stop() {
@@ -154,6 +243,14 @@ object TrackingController : LocationEngine.Listener {
     }
 
     fun onUserGeofence(identifier: String, transition: String, location: AndroidLocation?) {
+        // The proximity fence is internal: leaving it is the re-page trigger, not
+        // a user geofence event. Runs with no JS (invariant #4) — repage reads
+        // SQLite + prefs + the triggering fix, all native.
+        if (identifier == GeofenceEngine.PROXIMITY_ID) {
+            if (location != null) lastLocation = location
+            repageGeofences()
+            return
+        }
         val record = store.geofence(identifier) ?: return
         val fix = location?.toRecord(isMoving = machine.state == MotionStateMachine.State.MOVING)
             ?.copy(geofenceIdentifier = identifier, geofenceAction = transition, event = "geofence")
@@ -243,6 +340,9 @@ object TrackingController : LocationEngine.Listener {
                 )
             )
         )
+        // A paging round that ran before the first fix (could not rank by
+        // distance) re-pages now that we have a position.
+        if (pendingGeofenceRepage) repageGeofences()
     }
 
     override fun onLocationError(code: Int, message: String) {

@@ -86,6 +86,24 @@ enum GeofencePager {
     )
   }
 
+  /// No current fix yet: monitor everything if it fits, otherwise a best-effort
+  /// prefix with no proximity fence (we cannot rank by distance without a
+  /// centre). The caller re-pages once the first fix lands.
+  static func planWithoutLocation(
+    all: [GeofenceRecord],
+    capacity: Int,
+    previouslyMonitored: Set<String>
+  ) -> Plan {
+    let monitored = Array(all.prefix(capacity + 1))
+    let monitoredIds = Set(monitored.map(\.identifier))
+    return Plan(
+      monitored: monitored,
+      proximity: nil,
+      turnedOn: monitored.filter { !previouslyMonitored.contains($0.identifier) },
+      turnedOff: Array(previouslyMonitored.subtracting(monitoredIds))
+    )
+  }
+
   private static func distanceMetres(
     _ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double
   ) -> Double {

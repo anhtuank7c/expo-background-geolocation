@@ -89,6 +89,26 @@ object GeofencePager {
         )
     }
 
+    /**
+     * No current fix yet: monitor everything if it fits, otherwise a best-effort
+     * prefix with no proximity fence (we cannot rank by distance without a
+     * centre). The caller re-pages once the first fix lands.
+     */
+    fun planWithoutLocation(
+        all: List<GeofenceRecord>,
+        capacity: Int,
+        previouslyMonitored: Set<String>,
+    ): Plan {
+        val monitored = all.take(capacity + 1)
+        val monitoredIds = monitored.mapTo(mutableSetOf()) { it.identifier }
+        return Plan(
+            monitored = monitored,
+            proximity = null,
+            turnedOn = monitored.filter { it.identifier !in previouslyMonitored },
+            turnedOff = (previouslyMonitored - monitoredIds).toList(),
+        )
+    }
+
     private fun distanceMetres(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
         val dLat = (lat2 - lat1) * PI / 180.0
         val dLon = (lon2 - lon1) * PI / 180.0
