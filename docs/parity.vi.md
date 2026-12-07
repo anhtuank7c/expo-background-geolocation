@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 41 · 🟢 0 · 🟡 7 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 43 · 🟢 0 · 🟡 5 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -118,10 +118,20 @@ trên phần cứng thật.
 | `disableProviderChangeRecord` | ✅ | Thỏa mãn theo thiết kế — ta không bao giờ lưu bản ghi `providerchange` (chỉ phát event), nên không có gì để tắt. Chấp nhận trong TS để tương thích config; inert ở native |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
 | Tag kiểm toán `Location.event` | ✅ | Các row được gắn tag `motionchange` / `activitychange` / `geofence` và lưu ở native, nên một trace nền (gồm cả kênh nào đã đánh thức thiết bị đứng yên) có thể kiểm toán mà không cần JS listener |
-| `locationTemplate` | 🟡 | Thay thế `{tag}` trước khi serialize |
-| `geofenceTemplate` | 🟡 | Cùng engine với trên |
+| `locationTemplate` | ✅ | Thay thế `{dotted.path}` (engine thuần `LocationTemplate`, có test JVM, cặp song sinh). Reshape mỗi location **chỉ trong body HTTP** — row đã lưu và event `location` giữ nguyên dạng chuẩn (khác biệt cố ý; xem ghi chú). Template lỗi sẽ fallback về dạng chuẩn. ⚠️ đường sync chưa chạy thử với server |
+| `geofenceTemplate` | ✅ | Cùng engine, chọn cho các row có `event` là `geofence`. ⚠️ cùng lưu ý sync chưa chạy thử |
 | `authorization` | 🟡 | JWT + interceptor auto-refresh bao quanh tầng HTTP |
 | `transistorAuthorizationToken` | ⚪ | Server demo của nhà cung cấp |
+
+> **Phạm vi template.** Khác với SDK thương mại (reshape record ở mọi nơi),
+> `locationTemplate` / `geofenceTemplate` ở đây chỉ áp dụng cho **body của
+> request HTTP**. Row trong SQLite và `Location` có kiểu trả về cho JS giữ nguyên
+> dạng chuẩn, nên hợp đồng `Location` công khai không bao giờ bị template bẻ cong.
+> Token là đường dẫn phân cấp vào payload location (`{coords.latitude}`,
+> `{activity.type}`, `{timestamp}`, `{uuid}`, `{odometer}`, `{isMoving}`, …); một
+> đường dẫn không tồn tại thay bằng `null`, và nếu chuỗi sau khi thay không phải
+> JSON hợp lệ thì record lặng lẽ fallback về dạng chuẩn (template lỗi không bao
+> giờ làm kẹt hàng đợi upload).
 
 ## Ứng dụng / vòng đời
 

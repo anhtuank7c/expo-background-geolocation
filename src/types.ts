@@ -480,6 +480,18 @@ export interface Config {
    */
   persistMode?: number;
   /**
+   * Reshape each location in the **HTTP request body** with a `{token}`
+   * template, e.g. `'{"lat":{coords.latitude},"lng":{coords.longitude}}'`.
+   * Tokens are dotted paths into the location payload (`coords.latitude`,
+   * `activity.type`, `timestamp`, `uuid`, `odometer`, `isMoving`, …); an unknown
+   * path substitutes `null`. The substituted string must parse as JSON, or the
+   * record falls back to the canonical shape. Applies to the wire body only —
+   * the persisted row and the `location` event stay canonical. Empty = off.
+   */
+  locationTemplate?: string;
+  /** As {@link locationTemplate}, but for rows whose `event` is `geofence`. */
+  geofenceTemplate?: string;
+  /**
    * Constant metadata merged into every location's `extras` (per-record extras
    * win on key conflicts). Appears in emitted and uploaded payloads.
    */

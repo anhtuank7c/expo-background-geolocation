@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -87,12 +88,31 @@ class SyncWorker(context: Context, params: WorkerParameters) :
         Result.success()
     }
 
+    /**
+     * The per-record body entry: a `locationTemplate` / `geofenceTemplate`-shaped
+     * JSON value when one is set and parses, else the canonical location JSON.
+     * A malformed template must never wedge the queue, so parse failures fall
+     * back rather than throw.
+     */
+    private fun templated(record: LocationRecord, config: Config): Any {
+        val template = if (record.event == "geofence" && config.geofenceTemplate.isNotBlank()) {
+            config.geofenceTemplate
+        } else {
+            config.locationTemplate
+        }
+        if (template.isBlank()) return Serialization.locationToJson(record)
+        return runCatching {
+            JSONTokener(LocationTemplate.apply(template, Serialization.locationToMap(record)))
+                .nextValue()
+        }.getOrElse { Serialization.locationToJson(record) }
+    }
+
     private data class HttpOutcome(val success: Boolean, val status: Int, val body: String)
 
     private fun post(url: String, config: Config, batch: List<LocationRecord>): HttpOutcome {
         val payload = JSONObject().apply {
             config.params.forEach { (key, value) -> put(key, Serialization.toJsonValue(value)) }
-            val locations = batch.map { Serialization.locationToJson(it) }
+            val locations = batch.map { templated(it, config) }
             if (config.batchSync) {
                 put(config.httpRootProperty, JSONArray(locations))
             } else {

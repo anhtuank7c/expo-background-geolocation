@@ -89,7 +89,7 @@ final class SyncService {
     guard !batch.isEmpty else { return finish() }
 
     var payload: [String: Any] = config.params.mapValues(\.value)
-    let serialized = batch.map(Serialization.locationDictionary)
+    let serialized = batch.map { templated($0, config) }
     payload[config.httpRootProperty] = config.batchSync ? serialized : serialized[0]
 
     guard let body = try? JSONSerialization.data(withJSONObject: payload) else {
@@ -127,5 +127,22 @@ final class SyncService {
         finish()
       }
     }.resume()
+  }
+
+  /// The per-record body entry: a `locationTemplate` / `geofenceTemplate`-shaped
+  /// JSON value when one is set and parses, else the canonical dictionary. A
+  /// malformed template must never wedge the queue, so parse failures fall back.
+  private func templated(_ record: LocationRecord, _ config: Config) -> Any {
+    let template = (record.event == "geofence" && !config.geofenceTemplate.isEmpty)
+      ? config.geofenceTemplate
+      : config.locationTemplate
+    guard !template.isEmpty else { return Serialization.locationDictionary(record) }
+    let substituted = LocationTemplate.apply(template, Serialization.locationDictionary(record))
+    guard let value = try? JSONSerialization.jsonObject(
+      with: Data(substituted.utf8), options: .fragmentsAllowed
+    ) else {
+      return Serialization.locationDictionary(record)
+    }
+    return value
   }
 }
