@@ -354,6 +354,18 @@ export interface Config {
    * Default 30000.
    */
   locationTimeout?: number;
+  /**
+   * Explicit location-request interval in ms. 0 (default) derives it from
+   * `desiredAccuracy`. On iOS this only feeds the state machine's tick cadence
+   * (CoreLocation updates are distance-driven).
+   */
+  locationUpdateInterval?: number;
+  /**
+   * Android only. Fastest rate the OS may deliver fixes, in ms. 0 (default)
+   * uses half of `locationUpdateInterval`. Maps to
+   * `LocationRequest.setMinUpdateIntervalMillis`.
+   */
+  fastestLocationUpdateInterval?: number;
   /** Fall back to a timed interval when distance-based updates go quiet. ms. */
   heartbeatInterval?: number;
 

@@ -19,6 +19,8 @@ struct Config: Codable {
   var locationAccuracyFilter: Double = 100
   /// Default timeout for getCurrentPosition when the call omits one, in ms.
   var locationTimeout: Double = 30000
+  /// Explicit location-request interval in ms; 0 = derive from desiredAccuracy.
+  var locationUpdateInterval: Int = 0
   var heartbeatInterval: Double = 0
 
   // Motion / stop detection
@@ -68,6 +70,7 @@ struct Config: Codable {
   /// `startUpdatingLocation` — it is distance-driven — so this only feeds the
   /// state machine's tick.
   var locationIntervalMs: Int {
+    if locationUpdateInterval > 0 { return locationUpdateInterval }
     switch desiredAccuracy {
     case ..<(-1): return 1000
     case -1: return 5000
