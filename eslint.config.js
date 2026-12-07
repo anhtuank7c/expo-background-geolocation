@@ -26,6 +26,9 @@ module.exports = defineConfig([
     'ios/',
     'diagrams/',
     '**/expo-env.d.ts',
+    // Self-contained example projects with their own ESLint/Prettier/tsconfig
+    // and their own dependencies — linted inside each, not by the root config.
+    'examples/',
   ]),
 
   expoConfig,
