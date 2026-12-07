@@ -158,8 +158,7 @@ object TrackingController : LocationEngine.Listener {
         val fix = location?.toRecord(isMoving = machine.state == MotionStateMachine.State.MOVING)
             ?.copy(geofenceIdentifier = identifier, geofenceAction = transition, event = "geofence")
         if (fix != null) {
-            store.insert(fix)
-            store.prune(config)
+            persist(fix)
             maybeSync()
         }
         emit(
@@ -260,8 +259,7 @@ object TrackingController : LocationEngine.Listener {
             lastLocation?.let { loc ->
                 val record = loc.toRecord(isMoving = machine.state == MotionStateMachine.State.MOVING)
                     .copy(event = "activitychange", activityType = type, activityConfidence = confidence)
-                store.insert(record)
-                store.prune(config)
+                persist(record)
                 maybeSync()
             }
         }
@@ -271,6 +269,19 @@ object TrackingController : LocationEngine.Listener {
     // -----------------------------------------------------------------------
     // Effect execution
     // -----------------------------------------------------------------------
+
+    /**
+     * Persist an auto-recorded row subject to persistMode, then prune. Returns
+     * whether it was stored. Emission is unconditional at the call sites, so a
+     * persistMode that drops a row still fires its JS event. Explicit API
+     * inserts (getCurrentPosition, insertLocation) bypass this and always store.
+     */
+    private fun persist(record: LocationRecord): Boolean {
+        if (!config.shouldPersist(record.event)) return false
+        store.insert(record)
+        store.prune(config)
+        return true
+    }
 
     private fun apply(effects: List<MotionStateMachine.Effect>) {
         for (effect in effects) {
@@ -294,8 +305,7 @@ object TrackingController : LocationEngine.Listener {
                     // Persist the transition itself, not just emit it: the
                     // isMoving=true row is the audit record of a wake, captured
                     // even when no JS listener is attached (invariant #5).
-                    store.insert(record)
-                    store.prune(config)
+                    persist(record)
                     emit(
                         "motionchange",
                         mapOf(
@@ -309,8 +319,7 @@ object TrackingController : LocationEngine.Listener {
 
                 is MotionStateMachine.Effect.RecordLocation -> {
                     val record = effect.fix.toRecord(effect.isMoving)
-                    store.insert(record)
-                    store.prune(config)
+                    persist(record)
                     emit("location", Serialization.locationToMap(record))
                     maybeSync()
                 }

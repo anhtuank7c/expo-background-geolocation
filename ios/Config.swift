@@ -54,6 +54,8 @@ struct Config: Codable {
   var httpTimeout: Double = 0
   /// Only upload over WiFi / unmetered networks.
   var disableAutoSyncOnCellular: Bool = false
+  /// persistMode: ALL(2), LOCATION(1), GEOFENCE(0), NONE(-1). Default ALL.
+  var persistMode: Int = 2
 
   // Lifecycle
   var stopOnTerminate: Bool = true
@@ -73,6 +75,17 @@ struct Config: Codable {
   /// Effective update interval hint. iOS has no interval knob on
   /// `startUpdatingLocation` — it is distance-driven — so this only feeds the
   /// state machine's tick.
+  /// persistMode gate; twin of the Kotlin `shouldPersist`. Events still emit
+  /// regardless — this only controls what is written to SQLite.
+  func shouldPersist(_ event: String?) -> Bool {
+    switch persistMode {
+    case 2: return true
+    case 1: return event != "geofence"
+    case 0: return event == "geofence"
+    default: return false
+    }
+  }
+
   var locationIntervalMs: Int {
     if locationUpdateInterval > 0 { return locationUpdateInterval }
     switch desiredAccuracy {

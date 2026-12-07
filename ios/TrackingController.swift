@@ -312,8 +312,7 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
       rec.event = "activitychange"
       rec.activityType = type
       rec.activityConfidence = confidence
-      store.insert(rec)
-      store.prune(config: config)
+      persist(rec)
       maybeSync()
     }
     apply(machine.onActivityChange(type: type, confidence: confidence))
@@ -373,8 +372,7 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
       record?.geofenceAction = action
       record?.event = "geofence"
       if let record {
-        self.store.insert(record)
-        self.store.prune(config: self.config)
+        self.persist(record)
         self.maybeSync()
       }
       self.emit(
@@ -423,8 +421,7 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
         record.event = "motionchange"
         // Persist the transition itself, not just emit it: the isMoving=true row
         // is the audit record of a wake, captured even with no JS listener.
-        store.insert(record)
-        store.prune(config: config)
+        persist(record)
         emit(
           "motionchange",
           ["isMoving": isMoving, "location": Serialization.locationDictionary(record)]
@@ -433,8 +430,7 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
 
       case .recordLocation(let fix, let isMoving):
         let record = self.record(from: fix, isMoving: isMoving)
-        store.insert(record)
-        store.prune(config: config)
+        persist(record)
         emit("location", Serialization.locationDictionary(record))
         maybeSync()
 
@@ -481,6 +477,18 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   }
 
   // MARK: - Helpers
+
+  /// Persist an auto-recorded row subject to persistMode, then prune. Returns
+  /// whether it was stored. Emission is unconditional at the call sites, so a
+  /// persistMode that drops a row still fires its JS event. Explicit API inserts
+  /// (getCurrentPosition, insertLocation) bypass this and always store.
+  @discardableResult
+  private func persist(_ record: LocationRecord) -> Bool {
+    guard config.shouldPersist(record.event) else { return false }
+    store.insert(record)
+    store.prune(config: config)
+    return true
+  }
 
   private func record(from fix: MotionStateMachine.Fix, isMoving: Bool) -> LocationRecord {
     LocationRecord(
