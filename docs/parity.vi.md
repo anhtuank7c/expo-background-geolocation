@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 36 · 🟢 3 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 38 · 🟢 1 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -36,7 +36,7 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `deferTime` | 🟡 | Android, giao hàng theo lô qua FusedLocationProvider |
 | `allowIdenticalLocations` | ✅ | Mặc định false loại một fix trùng vị trí với fix trước khỏi bản ghi (phát hiện dừng vẫn thấy nó). Cả hai nền tảng (twin) |
 | `speedJumpFilter` | ✅ | Bảo vệ odometer — loại một đoạn có tốc độ suy ra (khoảng cách/thời gian) vượt ngưỡng m/s này, nên một fix cũ/cache không thể thổi phồng odometer. Mặc định 300, 0 là tắt. Cả hai nền tảng (twin) |
-| `enableTimestampMeta` | 🟢 | Thêm field vào bản ghi |
+| `enableTimestampMeta` | ✅ | Thêm block `timestampMeta` ({ time, systemTime } tính bằng ms) vào mọi payload location. Ở serializer nên cả bản ghi phát ra lẫn upload đều có. Cả hai nền tảng |
 | `useSignificantChangesOnly` | 🟢 | iOS; đường SLC đã có, nâng nó thành một chế độ chính |
 | `pausesLocationUpdatesAutomatically` | ✅ | Mặc định false — state machine làm việc này tốt hơn |
 | `showsBackgroundLocationIndicator` | ✅ | Chỉ iOS — đặt property `CLLocationManager` khi `startUpdates`. Không áp dụng trên Android (không có field) |
@@ -99,7 +99,7 @@ Hoàn toàn khả thi trên API mở. Nên được xây trước bất kỳ bat
 |---|---|---|
 | `url`, `method`, `headers`, `params` | ✅ | |
 | `httpRootProperty` | ✅ | |
-| `extras` | 🟢 | Đã có extras theo từng bản ghi; chưa có merge ở mức config |
+| `extras` | ✅ | Extras mức config được merge dưới extras của mỗi location (bản ghi thắng khi trùng key), ở serializer. Xuất hiện trong payload phát ra + upload. Cả hai nền tảng |
 | `autoSync`, `autoSyncThreshold` | ✅ | |
 | `batchSync`, `maxBatchSize` | ✅ | |
 | `httpTimeout` | ✅ | Timeout mỗi request (ms); 0 giữ mặc định có sẵn. Android connect/read timeout, iOS `URLRequest.timeoutInterval`. Cả hai nền tảng (⚠️ đường sync chưa chạy thật với server) |

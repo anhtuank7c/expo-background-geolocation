@@ -182,6 +182,8 @@ export interface Location {
   /** True when this fix came from getCurrentPosition rather than the tracker. */
   sample?: boolean;
   extras?: Record<string, unknown>;
+  /** Raw clocks, in ms. Present only when `enableTimestampMeta` is set. */
+  timestampMeta?: { time: number; systemTime: number };
 }
 
 export interface Geofence {
@@ -448,6 +450,16 @@ export interface Config {
    * -1 = none. Events still fire regardless; this only controls persistence.
    */
   persistMode?: number;
+  /**
+   * Constant metadata merged into every location's `extras` (per-record extras
+   * win on key conflicts). Appears in emitted and uploaded payloads.
+   */
+  extras?: { [key: string]: unknown };
+  /**
+   * Add a `timestampMeta` block ({ time, systemTime } in ms) to every location
+   * payload. Default false.
+   */
+  enableTimestampMeta?: boolean;
 
   // --- Application / lifecycle -------------------------------------------
   /** Stop tracking when the app is terminated. */
