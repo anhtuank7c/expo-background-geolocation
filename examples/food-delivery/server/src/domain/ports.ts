@@ -25,10 +25,38 @@ export interface IdGenerator {
 
 export interface DriverRepository {
   findById(id: string): Promise<Driver | null>;
+  /** Hydrate several drivers by id. Order is not guaranteed; callers re-sort. */
+  findManyByIds(ids: string[]): Promise<Driver[]>;
   upsert(driver: Driver): Promise<void>;
   setStatus(id: string, status: DriverStatus): Promise<void>;
-  /** Available drivers nearest to a point, closest first (PostGIS KNN). */
-  nearestAvailable(point: LatLng, radiusMetres: number, limit: number): Promise<Driver[]>;
+}
+
+/** A driver id with its distance from the query point. */
+export interface NearbyDriver {
+  readonly driverId: string;
+  readonly distanceMetres: number;
+}
+
+/**
+ * Where each driver is *now*. Separated from the append-only history because it
+ * is the real write-hot state: updated on every batch and read for dispatch.
+ * The Postgres adapter keeps it in a column; the Redis adapter uses GEO, which
+ * takes that churn off the primary and out of a spatial index on the hot path.
+ */
+export interface CurrentLocationStore {
+  record(driverId: string, point: LatLng, at: Date): Promise<void>;
+  /** Nearest drivers with a known position within the radius, closest first. */
+  nearest(point: LatLng, radiusMetres: number, limit: number): Promise<NearbyDriver[]>;
+}
+
+/**
+ * The latest tracking snapshot per order, replayed to a client the moment it
+ * subscribes. Shared (Redis) so a late joiner landing on any instance sees the
+ * last position, not a blank map.
+ */
+export interface SnapshotCache {
+  set(snapshot: TrackingSnapshot): Promise<void>;
+  get(orderId: string): Promise<TrackingSnapshot | null>;
 }
 
 export interface CustomerRepository {

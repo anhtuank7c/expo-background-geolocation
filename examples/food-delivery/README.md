@@ -22,7 +22,7 @@ move on a live map. It exercises the library's HTTP-sync surface for real —
 
 | | What | Verified |
 |---|---|---|
-| [`server/`](./server) | Express + PostGIS + Socket.IO, clean architecture, TS strict | ✅ typecheck, lint, 14 tests, **and the full ingest→persist→broadcast path run against real PostGIS** |
+| [`server/`](./server) | Express + PostGIS + Socket.IO, clean architecture, TS strict; **opt-in Redis scale-out** (adapter + GEO + Streams + shared cache) | ✅ typecheck, lint, 16 tests; **both modes run against the real stack** — single-node against PostGIS, and scale-out verified **cross-instance** (two servers sharing Redis), with uuid idempotency confirmed |
 | [`app/`](./app) | One Expo app = driver **or** customer; Redux Toolkit + Socket.IO | ⚠️ **typechecks** (`tsc`, real toolchain); **not yet built/run on a device** |
 
 The honesty split is deliberate and matches the repo's rule: the server is
@@ -68,9 +68,11 @@ cd server && cp .env.example .env && npm install && npm run dev
 - **Driver** → the library configured for real delivery: batched, authenticated
   uploads to the server; foreground-service notification; honest force-quit
   stance.
-- **Server** → how to receive high-frequency geodata (persist first, throttled
-  fan-out), store it geospatially (PostGIS `geography`, KNN dispatch), and relay
-  it live — behind ports so Postgres/Socket.IO are swappable.
+- **Server** → how to receive high-frequency geodata (persist first + idempotent
+  on `uuid`, throttled fan-out), store it geospatially (PostGIS `geography`, KNN
+  dispatch), and relay it live — behind ports, so setting `REDIS_URL` swaps in a
+  horizontally-scalable path (Socket.IO Redis adapter, Redis GEO, Redis Streams
+  ingest, shared snapshot cache) without touching a use case.
 - **Customer** → Redux Toolkit for server cache + live socket state, a memoised
   live map + ETA, and an iOS Live Activity extension point.
 

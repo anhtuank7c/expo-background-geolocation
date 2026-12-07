@@ -9,6 +9,11 @@ import { z } from 'zod';
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url(),
+  // Optional. When set, the server switches to the horizontally-scalable
+  // adapters: Socket.IO Redis adapter (cross-instance fan-out), Redis GEO for
+  // live driver positions, Redis Streams to decouple ingest from persistence,
+  // and a shared snapshot cache. Unset → in-memory/Postgres single-node default.
+  REDIS_URL: z.string().url().optional(),
   JWT_SECRET: z.string().min(1),
   TRACKING_BROADCAST_THROTTLE_MS: z.coerce.number().int().nonnegative().default(1000),
   ETA_AVERAGE_SPEED_MPS: z.coerce.number().positive().default(8),

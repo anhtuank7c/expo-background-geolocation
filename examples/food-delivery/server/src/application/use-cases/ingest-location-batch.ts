@@ -1,6 +1,7 @@
 import { haversineMetres } from '../../domain/coordinates';
 import type { LocationFix, Order, TrackingSnapshot } from '../../domain/entities';
 import type {
+  CurrentLocationStore,
   LocationRepository,
   OrderRepository,
   TrackingBroadcaster,
@@ -26,6 +27,7 @@ export class IngestLocationBatch {
   constructor(
     private readonly orders: OrderRepository,
     private readonly locations: LocationRepository,
+    private readonly currentLocation: CurrentLocationStore,
     private readonly broadcaster: TrackingBroadcaster,
     private readonly eta: EtaEstimator,
   ) {}
@@ -38,15 +40,20 @@ export class IngestLocationBatch {
     const activeOrder = await this.orders.findActiveByDriver(driverId);
     const orderId = activeOrder?.id ?? null;
 
-    // Stamp each fix with the driver and the resolved order before persisting.
+    // Stamp each fix with the driver and the resolved order, then append to
+    // history (idempotent on uuid, so a retried batch is a no-op).
     const stamped: LocationFix[] = fixes.map((fix) => ({ ...fix, driverId, orderId }));
     await this.locations.insertBatch(stamped);
+
+    // Update "where is this driver now" from the newest fix — the dispatch read
+    // model — whether or not they are on an order.
+    const newest = stamped.reduce((a, b) => (b.recordedAt > a.recordedAt ? b : a));
+    await this.currentLocation.record(driverId, newest.coords, newest.recordedAt);
 
     if (!activeOrder) {
       return { accepted: stamped.length, orderId: null, broadcast: false };
     }
 
-    const newest = stamped.reduce((a, b) => (b.recordedAt > a.recordedAt ? b : a));
     this.broadcaster.publish(this.toSnapshot(activeOrder, newest));
     return { accepted: stamped.length, orderId, broadcast: true };
   }

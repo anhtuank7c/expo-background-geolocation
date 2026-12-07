@@ -10,7 +10,7 @@ import type {
 import type { CreateOrder } from '../../application/use-cases/create-order';
 import type { FindNearbyDrivers } from '../../application/use-cases/find-nearby-drivers';
 import type { GetOrderTracking } from '../../application/use-cases/get-order-tracking';
-import type { IngestLocationBatch } from '../../application/use-cases/ingest-location-batch';
+import type { IngestPipeline } from '../../application/ingest-pipeline';
 import type { UpdateOrderStatus } from '../../application/use-cases/update-order-status';
 import type { TokenService } from '../../domain/ports';
 import type { Logger } from '../../infrastructure/logger';
@@ -33,7 +33,7 @@ export interface HttpDeps {
   readonly updateStatus: UpdateOrderStatus;
   readonly getTracking: GetOrderTracking;
   readonly findNearby: FindNearbyDrivers;
-  readonly ingest: IngestLocationBatch;
+  readonly ingestPipeline: IngestPipeline;
 }
 
 export function buildApp(deps: HttpDeps): Express {
@@ -51,7 +51,7 @@ export function buildApp(deps: HttpDeps): Express {
   const authed = express.Router();
   authed.use(authenticate(deps.tokens));
   authed.use('/orders', orderRoutes(deps));
-  authed.use('/tracking', trackingRoutes(deps.ingest));
+  authed.use('/tracking', trackingRoutes(deps.ingestPipeline));
   authed.use('/drivers', driverRoutes(deps.findNearby));
   app.use('/api/v1', authed);
 
