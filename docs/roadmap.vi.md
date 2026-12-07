@@ -11,7 +11,7 @@ Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nh�
 |---|---|---|
 | Phase 0 — chuẩn bị | ✅ xong | TS compile; Android build + chạy trên máy thật; iOS build + chạy trên simulator; `example/` chạy; đã có harness unit-test JVM cho `MotionStateMachine` (`:expo-background-geolocation:testDebugUnitTest`) |
 | M1 — Viết lại iOS theo tier (CoreLocation hiện đại) | 🟡 đang làm | Chia thành 4 PR. ✅ **1a**: input twin `onPlatformStationary()` + harness unit-test Kotlin (9 test pass). ✅ **1b**: seam `LocationDriver`/`RegionMonitor` — controller áp dụng effect qua protocol; `LocationEngine`/`GeofenceEngine` là bản Legacy. 🟡 **2a** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + tier iOS-17 — machine hạ xuống policy qua `platformManagesMotion` (cờ twin), nối `onPlatformStationary` với pause/resume của nền tảng, `apply()` bỏ qua effect phần cứng ở tier managed. 🟡 **2b** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `CLMonitorRegionMonitor` — geofence người dùng chạy trên `CLMonitor` cho iOS 17+ (một monitor có tên sống lâu, đăng ký `events` một lần duy nhất có chống tạo trùng do actor reentrancy, giới hạn 20 vùng → ghi log `.unmonitored`, tự lọc vào/ra theo từng fence vì `CLMonitor` không có sẵn); sự kiện biên giao qua `RegionMonitorDelegate`. Thêm/xóa geofence được chuyển khỏi façade module vào `TrackingController` (bất biến #1) để luôn đi qua monitor theo tier. ✅ **4** docs/diagram: viết lại phần iOS trong `architecture.md` từ "dự kiến" sang đã-hiện-thực-nhưng-CHƯA-xác-minh (seam, conformer theo từng tier, trạng thái trung thực), thêm callout tier iOS trong `parity.md` (ngữ nghĩa option ở tier hiện đại + chưa xác minh), tạo lại trang 4 "iOS tiered strategy" (tên conformer, các phần còn thiếu của slice 3, input twin) — EN + VI. Còn lại: **3** `CLServiceSession` + relaunch (`TODO(live-relaunch)`) + `@MainActor` + sửa Store/Config (iOS 18+) — slice cuối cùng còn lại, phụ thuộc iPhone. Cũng xử lý `TODO(oem-wake)`. Tier 17/18 cần **iPhone thật** để xác minh (`TODO(live-verify)`) |
-| M2 — Geofence paging ("infinite geofencing") | ⬜ chưa bắt đầu | `TODO(paging)` ×2 |
+| M2 — Geofence paging ("infinite geofencing") | 🟡 đã làm, ⚠️ CHƯA verify thiết bị | Chia 2 PR. ✅ **1**: `GeofencePager` — lớp quyết định thuần (cặp song sinh): N gần nhất + proximity fence tự tính bán kính + diff on/off, 7 test JVM. ✅ **2**: ghép vào cả hai `TrackingController` — `repageGeofences()` đăng ký tập đã page, ra khỏi proximity fence thì re-page (không cần JS, invariant #4), phát `geofenceschange`; tập id đang giám sát được lưu bền (SharedPreferences/UserDefaults) để sống qua process death; add/remove geofence định tuyến qua controller (invariant #1); `GeofenceEngine.sync` legacy của iOS giờ reconcile để khớp tầng CLMonitor. Đã verify biên dịch cả hai nền tảng. Knob `geofenceProximityRadius` cố ý **không** expose — bán kính được tính tới mép của geofence chưa giám sát gần nhất (đảm bảo mạnh hơn bán kính cố định). Còn lại: bài đi bộ ~500 fence trên phần cứng (`TODO(paging-verify)`); wake khi ra khỏi proximity chịu chung rủi ro OEM chặn broadcast / trễ region 3–5 phút như phần còn lại của đường geofence |
 | M3 — Android headless JS | ⬜ chưa bắt đầu | `HeadlessDispatcher` còn stub; `TODO(headless)` ×2 |
 | M4 — Cheap parity wins | 🟡 đang làm | ✅ `isAutoStartEnabled()`. Còn lại: ~18 option config, bước disclosure cho `requestPermission`, docs `enableBackgroundLocation:false` là đường chính, bộ lọc speed-jump (`TODO(speed-jump)` ×2) |
 | M5 — Hiển thị tracking trực tiếp | ⬜ mới thiết kế | Thiết kế 3 tier đã ghi; chưa build |
@@ -173,22 +173,36 @@ Thiết kế:
 
 ---
 
-## Milestone 2 — Geofence paging (roadmap #2), cả hai nền tảng
+## Milestone 2 — Geofence paging (roadmap #2), cả hai nền tảng — 🟡 ĐÃ LÀM, CHƯA verify thiết bị
 
-Bám trang "Geofence paging".
-- **`LocationStore`** có thêm truy vấn "N gần nhất" theo tâm. Haversine được tính trong code sau khi lọc
-  sơ bằng bounding box.
-- **`GeofenceEngine.kt` / `GeofenceEngine.swift`**, tại các marker `TODO(paging)`:
-  - `N = cap − 2` (một slot cho stationary fence, một cho proximity fence): iOS 18, Android 98.
-  - Proximity fence là vòng tròn bao N fence, `radius ≥ geofenceProximityRadius` (mặc định 1000 m).
-  - Khi EXIT proximity fence thì re-page và phát `geofenceschange {on, off}`.
-  - Cap được tính trên **tổng số đang đăng ký**, không phải theo từng lần gọi.
-  - Có failure listener; gỡ fence cũ đã hết hiệu lực.
-- **Config mới `geofenceProximityRadius`:** thêm vào `types.ts`, `Config.kt`, `Config.swift` và `docs/parity.md`.
-- **Phần chọn N gần nhất** viết thành hàm thuần có test chung qua fixture, giống state machine.
+Đã ship qua 2 PR. Có hai điểm cố ý khác với phác thảo bên dưới:
 
-**Kiểm chứng:** unit test cho thuật toán chọn trang. Trên máy thật, nạp khoảng 500 fence quanh vị trí, đi
-ra khỏi proximity fence và xác nhận `geofenceschange` cùng sự kiện ENTER/EXIT trên fence mới.
+- **`GeofencePager` (thuần, cặp song sinh, PR 1):** `plan(all, lat, lon, capacity, previouslyMonitored)` xếp hạng
+  bằng Haversine và trả về `{monitored, proximity?, turnedOn, turnedOff}`; `planWithoutLocation(...)` lo trường hợp
+  chưa có fix đầu tiên. `N = cap − 2` (mỗi slot cho stationary và proximity fence): iOS 18, Android 98. Có unit test
+  trên JVM (`GeofencePagerTest`, 7 ca), độc lập thiết bị như state machine.
+- **Ghép vào controller (PR 2):** `TrackingController.repageGeofences()` (cả hai nền tảng) chạy pager, reconcile OS
+  monitor, lưu bền tập id đang giám sát (SharedPreferences / UserDefaults), và phát `geofenceschange {on, off}`. Ra
+  khỏi proximity fence dành riêng (`PROXIMITY_ID`) sẽ re-page; đường này chạy **không cần JS** (invariant #4) — chỉ
+  đọc SQLite + prefs + fix kích hoạt. Add/remove geofence được chuyển khỏi façade module vào controller (invariant
+  #1) để mọi thay đổi đều re-page.
+- **Khác biệt 1 — `geofenceProximityRadius` không phải knob config.** Bán kính proximity được tính để chạm mép gần
+  của geofence *chưa giám sát* gần nhất (sàn ở `MIN_PROXIMITY_RADIUS_M`), nên thiết bị không thể chạm geofence chưa
+  giám sát mà không cắt qua proximity fence trước. Một `geofenceProximityRadius` cố định (mặc định thương mại 1000 m)
+  sẽ *phá vỡ* đảm bảo đó trong tập dày — thiết bị vào geofence chưa giám sát trong khi vẫn ở trong proximity fence.
+  Có thể expose sau dưới dạng override tùy chọn; tự tính bán kính là mặc định an toàn và là lý do không thêm config.
+- **Khác biệt 2 — không có truy vấn SQL "N gần nhất".** Việc xếp hạng nằm trong pager thuần trên `store.geofences()`,
+  không qua truy vấn bounding-box trong `LocationStore`. Ổn ở quy mô hàng trăm fence; xem lại nếu người dùng nạp hàng
+  chục nghìn.
+- **Bất đối xứng reconcile (ghi trong code):** Android re-page *tăng dần* (chỉ (đăng ký lại) fence mới gần nhất) vì
+  `GeofencingClient` kích lại initial-enter trigger với bất kỳ fence đăng ký lại nào. Cả hai tầng iOS reconcile theo
+  toàn bộ danh sách (đăng ký lại một region đang giám sát không kích lại), nên controller lái iOS bằng một
+  `sync(full)` — việc này đòi dạy `GeofenceEngine.sync` legacy biết reconcile, khớp với tầng CLMonitor.
+
+**Còn phải verify (`TODO(paging-verify)`):** trên máy thật, nạp ~500 fence quanh vị trí, đi ra khỏi proximity fence
+và xác nhận `geofenceschange` cùng ENTER/EXIT trên fence mới. Việc này chịu chung rủi ro OEM chặn broadcast và trễ
+region 3–5 phút như phần còn lại của đường geofence/wake — đừng gọi paging là chạy đầu-cuối cho tới khi có bài test
+đó.
 
 ---
 

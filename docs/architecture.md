@@ -118,7 +118,8 @@ Nothing that matters lives in memory. The OS can kill the process between any tw
 | `enabled`, `trackingMode` | SharedPreferences / UserDefaults |
 | `motionState`, `odometer` | SharedPreferences / UserDefaults, written after every transition |
 | Location queue | SQLite `locations` |
-| Geofence registry | SQLite `geofences` |
+| Geofence registry (all fences, unbounded) | SQLite `geofences` |
+| Monitored-geofence id set (the paged subset) | SharedPreferences / UserDefaults |
 
 Config is a single JSON blob rather than individual keys so that adding an option needs no
 migration, and so a partial write cannot leave a half-updated config.
@@ -143,6 +144,36 @@ explicit claim:
 6. on startup → `releaseAll()`, recovering anything a crash left claimed
 
 A crash at any point loses nothing and duplicates nothing.
+
+## Geofence paging ("infinite geofencing")
+
+Both platforms cap simultaneously-monitored regions (iOS 20, Android 100), but an app may
+register far more. The registry in SQLite is unbounded; what the OS actually watches is a
+paged subset, decided by the pure `GeofencePager` and applied by
+`TrackingController.repageGeofences()`:
+
+- Monitor the **N nearest** fences to the current position, `N = cap − 2` (reserving one slot
+  for the stationary fence and one for the proximity fence): 18 on iOS, 98 on Android.
+- Enclose them in one **proximity fence** whose radius reaches the near edge of the nearest
+  *unmonitored* fence (floored at `MIN_PROXIMITY_RADIUS_M`). This is why no
+  `geofenceProximityRadius` knob is exposed — a fixed radius could let the device reach an
+  unmonitored fence without crossing the proximity fence first, which the computed radius
+  prevents by construction.
+- Exiting the proximity fence re-pages and emits `geofenceschange {on, off}`. Like the
+  stationary-fence wake, this runs with **no JS** (invariant #4): the re-page reads SQLite,
+  prefs and the triggering fix, and the monitored-id set is persisted so the on/off diff
+  survives process death.
+
+`GeofencePager` is a pure twin with JVM unit tests, like the state machine. The engines stay
+dumb — they register exactly the set handed to them. One platform asymmetry is forced by the
+OS: Android re-pages *incrementally* (only newly-nearest fences are re-registered) because
+`GeofencingClient` re-fires the initial-enter trigger on re-registration; both iOS tiers
+reconcile against the full set (re-adding a monitored region does not re-fire), so the
+controller drives iOS with a single `sync(full)`.
+
+> ⚠️ Status: the paging **decision layer** is unit-tested and both platforms compile, but the
+> end-to-end **wake/re-page path is not yet verified on a device** — it shares the OEM
+> broadcast-suppression and 3–5 min region-latency risk of the rest of the geofence path.
 
 ## Platform differences that reach the architecture
 

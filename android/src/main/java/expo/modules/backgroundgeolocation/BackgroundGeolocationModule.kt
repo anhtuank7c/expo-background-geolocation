@@ -153,32 +153,22 @@ class BackgroundGeolocationModule : Module() {
         // -------------------------------------------------------------------
 
         AsyncFunction("addGeofence") { geofence: Map<String, Any?> ->
-            val record = geofence.toGeofenceRecord()
-            TrackingController.locations.upsertGeofences(listOf(record))
-            TrackingController.geofences.syncUserGeofences(listOf(record))
+            TrackingController.addGeofences(listOf(geofence.toGeofenceRecord()))
             true
         }
 
         AsyncFunction("addGeofences") { geofences: List<Map<String, Any?>> ->
-            val records = geofences.map { it.toGeofenceRecord() }
-            TrackingController.locations.upsertGeofences(records)
-            TrackingController.geofences.syncUserGeofences(records)
+            TrackingController.addGeofences(geofences.map { it.toGeofenceRecord() })
             true
         }
 
         AsyncFunction("removeGeofence") { identifier: String ->
-            TrackingController.locations.removeGeofences(listOf(identifier))
-            TrackingController.geofences.removeUserGeofences(listOf(identifier))
+            TrackingController.removeGeofences(listOf(identifier))
             true
         }
 
         AsyncFunction("removeGeofences") { identifiers: List<String> ->
-            TrackingController.locations.removeGeofences(identifiers)
-            if (identifiers.isEmpty()) {
-                TrackingController.geofences.removeAll()
-            } else {
-                TrackingController.geofences.removeUserGeofences(identifiers)
-            }
+            TrackingController.removeGeofences(identifiers)
             true
         }
 

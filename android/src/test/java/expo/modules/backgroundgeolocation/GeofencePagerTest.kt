@@ -58,6 +58,26 @@ class GeofencePagerTest {
     }
 
     @Test
+    fun `planWithoutLocation monitors everything when it fits, no proximity`() {
+        val all = listOf(fence("a", 0.001), fence("b", 0.002))
+        val plan = GeofencePager.planWithoutLocation(all, capacity = 5, previouslyMonitored = emptySet())
+        assertEquals(listOf("a", "b"), ids(plan.monitored))
+        assertNull(plan.proximity)
+    }
+
+    @Test
+    fun `planWithoutLocation takes a best-effort prefix when over the cap`() {
+        val all = listOf(fence("a", 0.001), fence("b", 0.002), fence("c", 0.003), fence("d", 0.004))
+        // capacity 1 -> prefix of capacity + 1 = 2, no proximity (cannot rank).
+        val plan = GeofencePager.planWithoutLocation(
+            all, capacity = 1, previouslyMonitored = setOf("d"),
+        )
+        assertEquals(listOf("a", "b"), ids(plan.monitored))
+        assertNull(plan.proximity)
+        assertEquals(listOf("d"), plan.turnedOff)
+    }
+
+    @Test
     fun `on-off split is computed against the previous monitored set`() {
         val all = listOf(fence("a", 0.001), fence("b", 0.002), fence("c", 0.003))
         val plan = GeofencePager.plan(

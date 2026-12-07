@@ -173,6 +173,7 @@ data class Config(
         private const val KEY_TRACKING_MODE = "trackingMode"
         private const val KEY_MOTION_STATE = "motionState"
         private const val KEY_ODOMETER = "odometer"
+        private const val KEY_MONITORED_GEOFENCES = "monitoredGeofenceIds"
 
         fun load(context: Context): Config {
             val raw = prefs(context).getString(KEY_CONFIG, null) ?: return Config()
@@ -202,6 +203,16 @@ data class Config(
         var Context.odometer: Float
             get() = prefs(this).getFloat(KEY_ODOMETER, 0f)
             set(value) = prefs(this).edit().putFloat(KEY_ODOMETER, value).apply()
+
+        /**
+         * The user-geofence identifiers the OS is currently monitoring (the paged
+         * subset). Persisted so the wake path can diff on/off without JS, and a
+         * re-page survives process death. A fresh set is written each page — the
+         * value from getStringSet must never be mutated in place.
+         */
+        var Context.monitoredGeofenceIds: Set<String>
+            get() = prefs(this).getStringSet(KEY_MONITORED_GEOFENCES, emptySet()) ?: emptySet()
+            set(value) = prefs(this).edit().putStringSet(KEY_MONITORED_GEOFENCES, value).apply()
 
         private fun prefs(context: Context) =
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

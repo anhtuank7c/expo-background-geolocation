@@ -6,12 +6,18 @@ import Foundation
 
  iOS caps an app at **20** simultaneously monitored regions — far tighter than
  Android's 100 — and one slot is reserved for the stationary region. Any serious
- geofence set therefore needs paging: monitor the nearest N and re-evaluate as
- the device moves. That is not implemented yet; see the TODO in `sync`.
+ geofence set therefore needs paging: `TrackingController.repageGeofences`
+ monitors the nearest N plus a proximity fence and re-pages as the device moves,
+ the decision made by the pure `GeofencePager`. This engine stays dumb: `sync`
+ monitors exactly what it is handed (reconciling against it), capped as a safety
+ net at `maxMonitoredRegions - 1`.
  */
 final class GeofenceEngine {
 
   static let stationaryIdentifier = "__expo_bg_geo_stationary__"
+  /// The enclosing "proximity" fence of the paging algorithm; exiting it
+  /// re-pages. Reserved id, never a user geofence. See GeofencePager.
+  static let proximityIdentifier = "__expo_bg_geo_proximity__"
   static let maxMonitoredRegions = 20
 
   private let manager: CLLocationManager
@@ -46,16 +52,24 @@ final class GeofenceEngine {
   // MARK: - User geofences
 
   func sync(_ records: [GeofenceRecord]) {
-    // TODO(paging): with more than 19 records, monitor only the nearest 19 and
-    // re-sync on each motionchange, emitting `geofenceschange` with the on/off
-    // split. Until then extra geofences are simply not monitored — which is
-    // worth a warning rather than silence.
+    // Full reconcile: monitor exactly `records` (plus the untouched stationary
+    // region). Paging decides the subset upstream (GeofencePager); this is the
+    // safety net cap. Reconciling here — rather than only adding — keeps the
+    // legacy tier in step with the iOS 17 CLMonitor tier, which also reconciles,
+    // so TrackingController can drive both with one sync(full) call.
     let monitorable = Array(records.prefix(Self.maxMonitoredRegions - 1))
     if records.count > monitorable.count {
       NSLog(
         "[ExpoBgGeo] %d geofences requested but iOS monitors at most %d; %d are not active.",
         records.count, Self.maxMonitoredRegions - 1, records.count - monitorable.count
       )
+    }
+    // Drop regions no longer requested (never the stationary region). Re-adding
+    // an already-monitored region below does not re-fire its boundary event.
+    let keep = Set(monitorable.map(\.identifier))
+    for region in manager.monitoredRegions
+    where region.identifier != Self.stationaryIdentifier && !keep.contains(region.identifier) {
+      manager.stopMonitoring(for: region)
     }
     for record in monitorable {
       let region = CLCircularRegion(

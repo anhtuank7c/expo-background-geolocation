@@ -119,7 +119,8 @@ Không có gì quan trọng nằm trong bộ nhớ. Hệ điều hành có thể
 | `enabled`, `trackingMode` | SharedPreferences / UserDefaults |
 | `motionState`, `odometer` | SharedPreferences / UserDefaults, được ghi sau mỗi transition |
 | Location queue | SQLite `locations` |
-| Geofence registry | SQLite `geofences` |
+| Geofence registry (toàn bộ fence, không giới hạn) | SQLite `geofences` |
+| Tập id geofence đang giám sát (tập đã page) | SharedPreferences / UserDefaults |
 
 Config là một JSON blob duy nhất thay vì từng key riêng lẻ, để thêm một option không cần
 migration, và để một lần ghi không trọn vẹn không thể để lại một config cập nhật dở dang.
@@ -144,6 +145,32 @@ claim tường minh:
 6. khi khởi động → `releaseAll()`, khôi phục bất cứ thứ gì mà một crash để lại ở trạng thái đã claim
 
 Một crash ở bất kỳ điểm nào cũng không mất gì và không nhân đôi gì.
+
+## Geofence paging ("infinite geofencing")
+
+Cả hai nền tảng giới hạn số region giám sát đồng thời (iOS 20, Android 100), nhưng app có thể
+đăng ký nhiều hơn thế. Registry trong SQLite không giới hạn; thứ OS thật sự theo dõi là một tập
+con đã page, do `GeofencePager` thuần quyết định và `TrackingController.repageGeofences()` áp dụng:
+
+- Giám sát **N cái gần nhất** so với vị trí hiện tại, `N = cap − 2` (chừa một slot cho stationary
+  fence và một cho proximity fence): iOS 18, Android 98.
+- Bao chúng bằng một **proximity fence** có bán kính chạm mép gần của geofence *chưa giám sát* gần
+  nhất (sàn ở `MIN_PROXIMITY_RADIUS_M`). Đây là lý do không expose knob `geofenceProximityRadius` —
+  bán kính cố định có thể để thiết bị chạm geofence chưa giám sát mà không cắt qua proximity fence
+  trước, điều mà bán kính tính toán ngăn được theo thiết kế.
+- Ra khỏi proximity fence sẽ re-page và phát `geofenceschange {on, off}`. Giống wake của stationary
+  fence, việc này chạy **không cần JS** (invariant #4): re-page đọc SQLite, prefs và fix kích hoạt,
+  còn tập id đang giám sát được lưu bền để phần diff on/off sống qua process death.
+
+`GeofencePager` là một cặp song sinh thuần có unit test JVM, như state machine. Các engine giữ
+nguyên sự "ngây thơ" — chúng đăng ký đúng tập được trao. Một bất đối xứng do OS ép buộc: Android
+re-page *tăng dần* (chỉ đăng ký lại fence mới gần nhất) vì `GeofencingClient` kích lại initial-enter
+trigger khi đăng ký lại; cả hai tầng iOS reconcile theo toàn bộ tập (đăng ký lại một region đang
+giám sát không kích lại), nên controller lái iOS bằng một `sync(full)` duy nhất.
+
+> ⚠️ Trạng thái: **lớp quyết định** paging đã có unit test và cả hai nền tảng biên dịch được, nhưng
+> đường **wake/re-page đầu-cuối chưa được verify trên thiết bị** — nó chịu chung rủi ro OEM chặn
+> broadcast và trễ region 3–5 phút như phần còn lại của đường geofence.
 
 ## Những khác biệt nền tảng chạm tới kiến trúc
 

@@ -108,6 +108,7 @@ extension Config {
   private static let trackingModeKey = "expo.backgroundgeolocation.trackingMode"
   private static let motionStateKey = "expo.backgroundgeolocation.motionState"
   private static let odometerKey = "expo.backgroundgeolocation.odometer"
+  private static let monitoredGeofencesKey = "expo.backgroundgeolocation.monitoredGeofenceIds"
 
   static func load() -> Config {
     guard let data = UserDefaults.standard.data(forKey: configKey),
@@ -143,6 +144,14 @@ extension Config {
   static var odometer: Double {
     get { UserDefaults.standard.double(forKey: odometerKey) }
     set { UserDefaults.standard.set(newValue, forKey: odometerKey) }
+  }
+
+  /// The user-geofence identifiers the OS is currently monitoring (the paged
+  /// subset). Persisted so the relaunch/wake path can diff on/off without JS and
+  /// a re-page survives process death. Twin of the Android accessor.
+  static var monitoredGeofenceIds: [String] {
+    get { UserDefaults.standard.stringArray(forKey: monitoredGeofencesKey) ?? [] }
+    set { UserDefaults.standard.set(newValue, forKey: monitoredGeofencesKey) }
   }
 
   /// Shallow-merges a partial config from JS. Unknown keys are ignored rather

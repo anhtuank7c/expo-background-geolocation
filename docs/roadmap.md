@@ -11,7 +11,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started. **Update this table in 
 |---|---|---|
 | Phase 0 — prerequisites | ✅ done | TS compiles; Android builds + runs on a real device; iOS builds + runs on a simulator; `example/` runs; JVM unit-test harness for `MotionStateMachine` now in place (`:expo-background-geolocation:testDebugUnitTest`) |
 | M1 — Tiered iOS rewrite (modern CoreLocation) | 🟡 in progress | Sliced into 4 PRs. ✅ **1a**: `onPlatformStationary()` twin input + Kotlin unit-test harness (9 tests green). ✅ **1b**: `LocationDriver`/`RegionMonitor` seam — controller drives effects through protocols; `LocationEngine`/`GeofenceEngine` are the Legacy conformers. 🟡 **2a** (⚠️ compiles on sim, **UNVERIFIED on device**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + iOS-17 tiering — machine demoted to policy via `platformManagesMotion` (twin flag), `onPlatformStationary` wired to the platform's pause/resume, `apply()` ignores hardware effects on the managed tier. 🟡 **2b** (⚠️ compiles on sim, **UNVERIFIED on device**): `CLMonitorRegionMonitor` — user geofences on `CLMonitor` for iOS 17+ (one long-lived named monitor, single `events` subscription guarded against actor-reentrant creation, 20-region cap → `.unmonitored` logged, per-fence entry/exit filtering since `CLMonitor` has none); boundaries delivered via `RegionMonitorDelegate`. Geofence add/remove moved out of the module façade into `TrackingController` (invariant #1) so it always routes through the tiered monitor. ✅ **4** docs/diagram: `architecture.md` iOS section rewritten from "planned" to implemented-but-UNVERIFIED (seam, per-tier conformers, honesty status), `parity.md` iOS-tier callout (modern-tier option semantics + unverified), diagram page 4 "iOS tiered strategy" regenerated (conformer names, slice-3 gaps, twin input) — EN + VI. Left: **3** `CLServiceSession` + relaunch (`TODO(live-relaunch)`) + `@MainActor` + Store/Config fixes (iOS 18+) — the one remaining slice, iPhone-gated. Also resolves `TODO(oem-wake)`. Tiers 17/18 need a **physical iPhone** to verify (`TODO(live-verify)`) |
-| M2 — Geofence paging ("infinite geofencing") | ⬜ not started | `TODO(paging)` ×2 |
+| M2 — Geofence paging ("infinite geofencing") | 🟡 landed, ⚠️ device-UNVERIFIED | Sliced into 2 PRs. ✅ **1**: `GeofencePager` — pure twin decision layer (nearest-N + auto-sized proximity fence + on/off diff), 7 JVM tests. ✅ **2**: wired into both `TrackingController`s — `repageGeofences()` registers the paged set, proximity-fence exit re-pages (no JS, invariant #4), emits `geofenceschange`; monitored-id set persisted (SharedPreferences/UserDefaults) to survive process death; geofence add/remove routed through the controller (invariant #1); legacy iOS `GeofenceEngine.sync` now reconciles to match the CLMonitor tier. Compile-verified both platforms. `geofenceProximityRadius` knob intentionally **not** exposed — the radius is computed to the nearest unmonitored fence's edge (a stronger guarantee than a fixed radius). Left: a ~500-fence walk-out on hardware (`TODO(paging-verify)`); the proximity-exit wake shares the OEM-suppression / 3–5 min region-latency risk of the rest of the geofence path |
 | M3 — Android headless JS | ⬜ not started | `HeadlessDispatcher` stub; `TODO(headless)` ×2 |
 | M4 — Cheap parity wins | 🟡 in progress | ✅ `isAutoStartEnabled()`. Left: ~18 config options, `requestPermission` disclosure step, `enableBackgroundLocation:false` primary-path docs, speed-jump filter (`TODO(speed-jump)` ×2) |
 | M5 — Live tracking display | ⬜ designed only | 3-tier design captured; nothing built |
@@ -173,22 +173,38 @@ Design:
 
 ---
 
-## Milestone 2 — Geofence paging (roadmap #2), both platforms
+## Milestone 2 — Geofence paging (roadmap #2), both platforms — 🟡 LANDED, device-UNVERIFIED
 
-Follows the "Geofence paging" page.
-- **`LocationStore`** gains an "N nearest" query around a centre. Haversine is computed in code after a coarse
-  bounding-box filter.
-- **`GeofenceEngine.kt` / `GeofenceEngine.swift`**, at the `TODO(paging)` markers:
-  - `N = cap − 2` (one slot for the stationary fence, one for the proximity fence): 18 on iOS, 98 on Android.
-  - The proximity fence is a circle enclosing the N fences, with `radius ≥ geofenceProximityRadius` (default 1000 m).
-  - On EXIT of the proximity fence, re-page and emit `geofenceschange {on, off}`.
-  - The cap is counted against the **total currently registered**, not per call.
-  - Add failure listeners; remove stale fences.
-- **New config `geofenceProximityRadius`:** add to `types.ts`, `Config.kt`, `Config.swift` and `docs/parity.md`.
-- **The N-nearest selection** is a pure function with shared fixture tests, like the state machine.
+Shipped across 2 PRs. What was built differs in two deliberate ways from the sketch below it:
 
-**Verification:** unit tests for the paging selection. On a real device, load about 500 fences around the current
-location, walk out of the proximity fence, and confirm `geofenceschange` plus ENTER/EXIT events on the new fences.
+- **`GeofencePager` (pure twin, PR 1):** `plan(all, lat, lon, capacity, previouslyMonitored)` ranks by Haversine
+  and returns `{monitored, proximity?, turnedOn, turnedOff}`; `planWithoutLocation(...)` covers the
+  pre-first-fix case. `N = cap − 2` (one slot each for the stationary and proximity fences): 18 on iOS, 98 on
+  Android. Unit-tested on the JVM (`GeofencePagerTest`, 7 cases), device-independent like the state machine.
+- **Controller wiring (PR 2):** `TrackingController.repageGeofences()` (both platforms) runs the pager, reconciles
+  the OS monitor, persists the monitored-id set (SharedPreferences / UserDefaults), and emits
+  `geofenceschange {on, off}`. Exiting the reserved proximity fence (`PROXIMITY_ID`) re-pages; that path runs with
+  **no JS** (invariant #4) — it reads SQLite + prefs + the triggering fix only. Geofence add/remove were moved out
+  of the module façade into the controller (invariant #1) so every mutation re-pages.
+- **Deviation 1 — `geofenceProximityRadius` is not a config knob.** The proximity radius is computed to reach the
+  near edge of the nearest *unmonitored* fence (floored at `MIN_PROXIMITY_RADIUS_M`), so the device cannot reach an
+  unmonitored fence without first crossing the proximity fence. A fixed `geofenceProximityRadius` (the commercial
+  default, 1000 m) would *break* that guarantee in dense sets — the device would enter an unmonitored fence while
+  still inside the proximity fence. Exposing it later as an optional override is possible; the automatic sizing is
+  the safe default and is why no new config option was added.
+- **Deviation 2 — no "N nearest" SQL query.** Ranking happens in the pure pager over `store.geofences()`, not via a
+  bounding-box SQL query in `LocationStore`. Fine at the hundreds-of-fences scale; revisit if a user loads tens of
+  thousands.
+- **Reconcile asymmetry (documented in code):** Android re-pages *incrementally* (only newly-nearest fences are
+  (re)registered) because `GeofencingClient` re-fires the initial-enter trigger on any re-registered fence. Both iOS
+  tiers reconcile against the full list (re-adding a monitored region does not re-fire), so the controller drives iOS
+  with one `sync(full)` — which required teaching the legacy `GeofenceEngine.sync` to reconcile, matching the
+  CLMonitor tier.
+
+**Still to verify (`TODO(paging-verify)`):** on a real device, load ~500 fences around the current location, walk
+out of the proximity fence, and confirm `geofenceschange` plus ENTER/EXIT on the new fences. This shares the
+OEM-broadcast-suppression and 3–5 min region-latency risk of the rest of the geofence/wake path — do not call paging
+working end-to-end until that run happens.
 
 ---
 

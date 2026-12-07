@@ -73,25 +73,36 @@ decade of device-level tuning, not an algorithm.
 
 | Option | Status | Notes |
 |---|---|---|
-| `geofenceProximityRadius` | 🟡 | **Priority.** The "infinite geofencing" mechanism — see below |
+| Infinite geofencing (paging) | ✅ | Implemented — monitor the nearest N + a proximity fence, re-page on its exit, emit `geofenceschange`. See below. ⚠️ device-unverified |
+| `geofenceProximityRadius` | 🟡 | Not a user knob here: the proximity radius is sized automatically (see below). Could be exposed later as an explicit override |
 | `geofenceInitialTriggerEntry` | ✅ | Android only — `GeofencingRequest.setInitialTrigger`; default true. No iOS equivalent for region monitoring |
 | `geofenceModeHighAccuracy` | 🟡 | Low-rate location updates while in geofence-only mode |
 
-### `geofenceProximityRadius` — infinite geofencing
+### Infinite geofencing — paging (implemented)
 
 The single largest differentiator. The commercial SDK lets an app register thousands of
 geofences while the platform caps simultaneous monitoring at **20 (iOS)** and **100
-(Android)**; its default and minimum proximity radius is 1000 m.
+(Android)**.
 
-Design, already marked `TODO(paging)` in both `GeofenceEngine`s:
+What ships (`GeofencePager`, a pure twin decision layer + controller wiring):
 
-1. every geofence lives in SQLite, unbounded
-2. monitor the N nearest to the current position (N = cap − 1, reserving the stationary slot)
-3. register one large proximity fence enclosing that set
-4. on exiting the proximity fence, recompute, re-register, emit `geofenceschange` with the
-   `on`/`off` split
+1. every geofence lives in SQLite, unbounded;
+2. the **nearest N** to the current position are monitored (N = cap − 2, reserving one slot
+   for the stationary fence and one for the proximity fence): 18 on iOS, 98 on Android;
+3. one **proximity fence** encloses that set. Its radius reaches the **near edge of the
+   nearest _unmonitored_ fence** (floored at `MIN_PROXIMITY_RADIUS_M`), so the device cannot
+   reach an unmonitored fence without first crossing the proximity fence — a stronger
+   guarantee than the commercial SDK's fixed `geofenceProximityRadius`, which is why that
+   knob is not exposed (the radius is computed, not configured);
+4. exiting the proximity fence re-pages (nearest N recomputed) and emits `geofenceschange`
+   with the `on`/`off` split. The re-page runs natively with no JS (invariant #4); the
+   monitored-id set is persisted so the diff survives process death.
 
-Fully achievable on open APIs. Should be built before any of the 🟢 batch.
+The paging **decision layer is unit-tested** (`GeofencePagerTest`). The **wiring**
+(registration, proximity-exit re-page, `geofenceschange`) is compile-verified but **not yet
+exercised on a device** — like the rest of the geofence/wake path, it is OEM- and
+latency-sensitive (iOS region events lag 3–5 min). Do not describe end-to-end paging as
+working until a ~500-fence walk-out has been run on hardware.
 
 ## HTTP and persistence
 
