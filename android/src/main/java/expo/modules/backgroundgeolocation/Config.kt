@@ -21,6 +21,8 @@ data class Config(
     val allowIdenticalLocations: Boolean = false,
     val locationAccuracyFilter: Float = 100f,
     val locationTimeout: Long = 30_000L,
+    val locationUpdateInterval: Long = 0L,
+    val fastestLocationUpdateInterval: Long = 0L,
     val heartbeatInterval: Long = 0L,
 
     // Motion / stop detection
@@ -72,9 +74,12 @@ data class Config(
     val logLevel: Int = 2,
 ) {
 
-    /** Effective location-request interval, derived from accuracy + filter. */
+    /**
+     * Effective location-request interval. An explicit locationUpdateInterval
+     * wins; otherwise it is derived from the desired accuracy.
+     */
     val locationIntervalMs: Long
-        get() = when {
+        get() = if (locationUpdateInterval > 0) locationUpdateInterval else when {
             desiredAccuracy <= -2 -> 1_000L
             desiredAccuracy <= -1 -> 5_000L
             desiredAccuracy <= 10 -> 10_000L
@@ -91,6 +96,8 @@ data class Config(
         put("allowIdenticalLocations", allowIdenticalLocations)
         put("locationAccuracyFilter", locationAccuracyFilter.toDouble())
         put("locationTimeout", locationTimeout)
+        put("locationUpdateInterval", locationUpdateInterval)
+        put("fastestLocationUpdateInterval", fastestLocationUpdateInterval)
         put("heartbeatInterval", heartbeatInterval)
         put("stationaryRadius", stationaryRadius.toDouble())
         put("stopTimeout", stopTimeout.toDouble())
@@ -204,6 +211,8 @@ data class Config(
                 allowIdenticalLocations = json.optBoolean("allowIdenticalLocations", d.allowIdenticalLocations),
                 locationAccuracyFilter = json.optDouble("locationAccuracyFilter", d.locationAccuracyFilter.toDouble()).toFloat(),
                 locationTimeout = json.optLong("locationTimeout", d.locationTimeout),
+                locationUpdateInterval = json.optLong("locationUpdateInterval", d.locationUpdateInterval),
+                fastestLocationUpdateInterval = json.optLong("fastestLocationUpdateInterval", d.fastestLocationUpdateInterval),
                 heartbeatInterval = json.optLong("heartbeatInterval", d.heartbeatInterval),
                 stationaryRadius = json.optDouble("stationaryRadius", d.stationaryRadius.toDouble()).toFloat(),
                 stopTimeout = json.optDouble("stopTimeout", d.stopTimeout.toDouble()).toFloat(),

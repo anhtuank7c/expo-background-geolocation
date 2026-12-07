@@ -83,7 +83,11 @@ class LocationEngine(private val context: Context) {
             .setMinUpdateDistanceMeters(distanceFilter)
             // Never deliver faster than half the nominal interval; without this
             // the fused provider will happily flood us with other apps' fixes.
-            .setMinUpdateIntervalMillis(intervalMs / 2)
+            // An explicit fastestLocationUpdateInterval overrides that default.
+            .setMinUpdateIntervalMillis(
+                if (config.fastestLocationUpdateInterval > 0) config.fastestLocationUpdateInterval
+                else intervalMs / 2
+            )
             .setWaitForAccurateLocation(config.desiredAccuracy <= DesiredAccuracyNavigation)
             .build()
 

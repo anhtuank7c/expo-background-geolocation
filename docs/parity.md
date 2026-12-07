@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 29 · 🟢 10 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 31 · 🟢 8 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -31,8 +31,8 @@ decade of device-level tuning, not an algorithm.
 | `disableElasticity` | ✅ | `elasticityMultiplier: 0` |
 | `elasticityMultiplier` | ✅ | See `state-machine.md` for the curve |
 | `desiredOdometerAccuracy` | ✅ | Odometer-only accuracy gate; a fix worse than this does not contribute to the odometer. 0 disables. Both platforms (twin) |
-| `locationUpdateInterval` | 🟢 | Android; derived from `desiredAccuracy` today |
-| `fastestLocationUpdateInterval` | 🟢 | Android; currently hardcoded to `interval / 2` |
+| `locationUpdateInterval` | ✅ | Explicit request interval (ms); 0 derives from `desiredAccuracy`. Resolved in the `locationIntervalMs` getter. Both platforms (iOS feeds the tick cadence only) |
+| `fastestLocationUpdateInterval` | ✅ | Android only — `LocationRequest.setMinUpdateIntervalMillis`; 0 uses `interval / 2` |
 | `deferTime` | 🟡 | Android batched delivery via FusedLocationProvider |
 | `allowIdenticalLocations` | ✅ | Default false drops a fix identical to the previous position from the record (stop detection still sees it). Both platforms (twin) |
 | `speedJumpFilter` | ✅ | Odometer guard — excludes a segment whose implied speed (distance/elapsed) exceeds this m/s, so a stale/cached fix can't inflate the odometer. Default 300, 0 disables. Both platforms (twin) |

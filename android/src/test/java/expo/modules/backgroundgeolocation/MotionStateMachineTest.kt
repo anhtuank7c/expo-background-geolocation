@@ -236,6 +236,22 @@ class MotionStateMachineTest {
         assertTrue(effects.any { it is Effect.RecordLocation })
     }
 
+    @Test
+    fun `locationUpdateInterval overrides the accuracy-derived interval`() {
+        val m = machine(Config(locationUpdateInterval = 7_777L))
+        val effects = m.start()
+        val start = effects.filterIsInstance<Effect.StartLocationUpdates>().single()
+        assertEquals(7_777L, start.intervalMs)
+    }
+
+    @Test
+    fun `locationUpdateInterval 0 falls back to the accuracy-derived interval`() {
+        val m = machine(Config(desiredAccuracy = 100, locationUpdateInterval = 0L))
+        val effects = m.start()
+        val start = effects.filterIsInstance<Effect.StartLocationUpdates>().single()
+        assertEquals(30_000L, start.intervalMs)
+    }
+
     // --- auto-stop policy (M4 batch 2) ---------------------------------------
 
     @Test

@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 29 · 🟢 10 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 31 · 🟢 8 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -31,8 +31,8 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 | `disableElasticity` | ✅ | `elasticityMultiplier: 0` |
 | `elasticityMultiplier` | ✅ | Xem `state-machine.md` để biết đường cong |
 | `desiredOdometerAccuracy` | ✅ | Cổng độ chính xác riêng cho odometer; fix tệ hơn ngưỡng này không cộng vào odometer. 0 là tắt. Cả hai nền tảng (twin) |
-| `locationUpdateInterval` | 🟢 | Android; hiện suy ra từ `desiredAccuracy` |
-| `fastestLocationUpdateInterval` | 🟢 | Android; hiện hardcode thành `interval / 2` |
+| `locationUpdateInterval` | ✅ | Interval yêu cầu tường minh (ms); 0 thì suy ra từ `desiredAccuracy`. Giải quyết ở getter `locationIntervalMs`. Cả hai nền tảng (iOS chỉ dùng cho nhịp tick) |
+| `fastestLocationUpdateInterval` | ✅ | Chỉ Android — `LocationRequest.setMinUpdateIntervalMillis`; 0 thì dùng `interval / 2` |
 | `deferTime` | 🟡 | Android, giao hàng theo lô qua FusedLocationProvider |
 | `allowIdenticalLocations` | ✅ | Mặc định false loại một fix trùng vị trí với fix trước khỏi bản ghi (phát hiện dừng vẫn thấy nó). Cả hai nền tảng (twin) |
 | `speedJumpFilter` | ✅ | Bảo vệ odometer — loại một đoạn có tốc độ suy ra (khoảng cách/thời gian) vượt ngưỡng m/s này, nên một fix cũ/cache không thể thổi phồng odometer. Mặc định 300, 0 là tắt. Cả hai nền tảng (twin) |
