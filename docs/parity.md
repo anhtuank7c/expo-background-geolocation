@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 35 · 🟢 4 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 36 · 🟢 3 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -104,7 +104,7 @@ Fully achievable on open APIs. Should be built before any of the 🟢 batch.
 | `batchSync`, `maxBatchSize` | ✅ | |
 | `httpTimeout` | ✅ | Per-request upload timeout (ms); 0 keeps the built-in default. Android connect/read timeouts, iOS `URLRequest.timeoutInterval`. Both platforms (⚠️ sync path not yet exercised against a server) |
 | `maxDaysToPersist`, `maxRecordsToPersist` | ✅ | `prune()` |
-| `persistMode` | 🟢 | Flag in `store.insert`; events still always emit |
+| `persistMode` | ✅ | ALL(2)/LOCATION(1)/GEOFENCE(0)/NONE(-1). Pure `Config.shouldPersist` gates the four auto-insert sites in each controller; events still emit unconditionally, and explicit API inserts bypass it. Both platforms (twin), unit-tested |
 | `disableAutoSyncOnCellular` | ✅ | WiFi/unmetered only. Android WorkManager `NetworkType.UNMETERED` constraint; iOS `URLRequest.allowsCellularAccess`. Both platforms (⚠️ sync path not yet exercised against a server) |
 | `disableProviderChangeRecord` | 🟢 | We do not record provider changes yet anyway |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |

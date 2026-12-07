@@ -56,6 +56,7 @@ data class Config(
     val httpDropStatuses: List<Int> = listOf(401, 403, 404, 410, 422),
     val httpTimeout: Long = 0L,
     val disableAutoSyncOnCellular: Boolean = false,
+    val persistMode: Int = 2,
 
     // Lifecycle
     val stopOnTerminate: Boolean = true,
@@ -90,6 +91,19 @@ data class Config(
             desiredAccuracy <= 100 -> 30_000L
             else -> 60_000L
         }
+
+    /**
+     * persistMode gate: ALL(2, default) persists everything, LOCATION(1) all but
+     * geofence rows, GEOFENCE(0) only geofence rows, NONE(-1) nothing. Pure; the
+     * twin of the Swift `shouldPersist`. Events still emit regardless (invariant
+     * #5 is about listeners, not this config).
+     */
+    fun shouldPersist(event: String?): Boolean = when (persistMode) {
+        2 -> true
+        1 -> event != "geofence"
+        0 -> event == "geofence"
+        else -> false
+    }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("desiredAccuracy", desiredAccuracy)
@@ -129,6 +143,7 @@ data class Config(
         put("httpDropStatuses", Serialization.listToJson(httpDropStatuses))
         put("httpTimeout", httpTimeout)
         put("disableAutoSyncOnCellular", disableAutoSyncOnCellular)
+        put("persistMode", persistMode)
         put("stopOnTerminate", stopOnTerminate)
         put("startOnBoot", startOnBoot)
         put("enableHeadless", enableHeadless)
@@ -250,6 +265,7 @@ data class Config(
                     .ifEmpty { d.httpDropStatuses },
                 httpTimeout = json.optLong("httpTimeout", d.httpTimeout),
                 disableAutoSyncOnCellular = json.optBoolean("disableAutoSyncOnCellular", d.disableAutoSyncOnCellular),
+                persistMode = json.optInt("persistMode", d.persistMode),
                 stopOnTerminate = json.optBoolean("stopOnTerminate", d.stopOnTerminate),
                 startOnBoot = json.optBoolean("startOnBoot", d.startOnBoot),
                 enableHeadless = json.optBoolean("enableHeadless", d.enableHeadless),

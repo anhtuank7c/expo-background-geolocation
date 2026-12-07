@@ -442,6 +442,12 @@ export interface Config {
    * `allowsCellularAccess`.
    */
   disableAutoSyncOnCellular?: boolean;
+  /**
+   * Which recorded rows are written to SQLite: 2 = ALL (default), 1 = location
+   * rows only (location/motionchange/activitychange), 0 = geofence rows only,
+   * -1 = none. Events still fire regardless; this only controls persistence.
+   */
+  persistMode?: number;
 
   // --- Application / lifecycle -------------------------------------------
   /** Stop tracking when the app is terminated. */

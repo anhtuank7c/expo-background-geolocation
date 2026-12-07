@@ -13,7 +13,7 @@ Trích từ chính `Config.d.ts` của nó (v5.9.1, 81 option), không phải t�
 | 🔴 | cố ý **không** hiện thực — lý do ở dưới |
 | ⚪ | gắn với nhà cung cấp, không áp dụng |
 
-**Tổng: ✅ 35 · 🟢 4 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
+**Tổng: ✅ 36 · 🟢 3 · 🟡 9 · 🔴 11 · ⚪ 22 (sub-key của notification, alias đã deprecated, gắn với nhà cung cấp)**
 
 Không có gì trong nhóm 🟢 hay 🟡 cần tới binary độc quyền. Thứ mà SDK thương mại thực sự bán là
 cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán.
@@ -104,7 +104,7 @@ Hoàn toàn khả thi trên API mở. Nên được xây trước bất kỳ bat
 | `batchSync`, `maxBatchSize` | ✅ | |
 | `httpTimeout` | ✅ | Timeout mỗi request (ms); 0 giữ mặc định có sẵn. Android connect/read timeout, iOS `URLRequest.timeoutInterval`. Cả hai nền tảng (⚠️ đường sync chưa chạy thật với server) |
 | `maxDaysToPersist`, `maxRecordsToPersist` | ✅ | `prune()` |
-| `persistMode` | 🟢 | Flag trong `store.insert`; sự kiện vẫn luôn được phát |
+| `persistMode` | ✅ | ALL(2)/LOCATION(1)/GEOFENCE(0)/NONE(-1). `Config.shouldPersist` thuần kiểm soát bốn điểm auto-insert ở mỗi controller; sự kiện vẫn luôn phát, và các insert API tường minh bỏ qua nó. Cả hai nền tảng (twin), có unit test |
 | `disableAutoSyncOnCellular` | ✅ | Chỉ WiFi/unmetered. Android ràng buộc WorkManager `NetworkType.UNMETERED`; iOS `URLRequest.allowsCellularAccess`. Cả hai nền tảng (⚠️ đường sync chưa chạy thật với server) |
 | `disableProviderChangeRecord` | 🟢 | Dù sao thì hiện ta cũng chưa ghi lại các thay đổi provider |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
