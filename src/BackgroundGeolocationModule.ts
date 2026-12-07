@@ -6,6 +6,7 @@ import type {
   Geofence,
   Location,
   ProviderState,
+  Sensors,
   SQLQuery,
   State,
   WatchPositionRequest,
@@ -63,6 +64,7 @@ declare class BackgroundGeolocationNativeModule extends NativeModule<BackgroundG
   requestPermission(permission: Permission | null): Promise<AuthorizationStatus>;
   requestTemporaryFullAccuracy(purpose: string): Promise<number>;
   getProviderState(): Promise<ProviderState>;
+  getSensors(): Promise<Sensors>;
   isPowerSaveMode(): Promise<boolean>;
   isIgnoringBatteryOptimizations(): Promise<boolean>;
   isAutoStartEnabled(): Promise<AutoStartState>;

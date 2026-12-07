@@ -1,3 +1,4 @@
+import CoreMotion
 import ExpoModulesCore
 import Foundation
 
@@ -209,6 +210,17 @@ public class BackgroundGeolocationModule: Module {
     }
 
     AsyncFunction("getProviderState") { TrackingController.shared.providerState() }
+
+    AsyncFunction("getSensors") { () -> [String: Any] in
+      [
+        "platform": "ios",
+        "accelerometer": CMMotionManager().isAccelerometerAvailable,
+        "gyroscope": CMMotionManager().isGyroAvailable,
+        "magnetometer": CMMotionManager().isMagnetometerAvailable,
+        // The motion coprocessor that backs CMMotionActivityManager (step/activity).
+        "motionHardware": CMMotionActivityManager.isActivityAvailable(),
+      ]
+    }
 
     AsyncFunction("isPowerSaveMode") { ProcessInfo.processInfo.isLowPowerModeEnabled }
 

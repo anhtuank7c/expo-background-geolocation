@@ -13,7 +13,7 @@ Extracted from its own `Config.d.ts` (v5.9.1, 81 options), not from marketing co
 | 🔴 | deliberately **not** implementing — rationale below |
 | ⚪ | vendor-specific, not applicable |
 
-**Totals: ✅ 38 · 🟢 1 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
+**Totals: ✅ 39 · 🟢 0 · 🟡 9 · 🔴 11 · ⚪ 22 (notification sub-keys, deprecated aliases, vendor)**
 
 Nothing in 🟢 or 🟡 needs a proprietary binary. What the commercial SDK actually sells is a
 decade of device-level tuning, not an algorithm.
@@ -37,7 +37,7 @@ decade of device-level tuning, not an algorithm.
 | `allowIdenticalLocations` | ✅ | Default false drops a fix identical to the previous position from the record (stop detection still sees it). Both platforms (twin) |
 | `speedJumpFilter` | ✅ | Odometer guard — excludes a segment whose implied speed (distance/elapsed) exceeds this m/s, so a stale/cached fix can't inflate the odometer. Default 300, 0 disables. Both platforms (twin) |
 | `enableTimestampMeta` | ✅ | Adds a `timestampMeta` block ({ time, systemTime } in ms) to every location payload. In the serializer, so emitted + uploaded rows both carry it. Both platforms |
-| `useSignificantChangesOnly` | 🟢 | iOS; the SLC path exists, promote it to a primary mode |
+| `useSignificantChangesOnly` | 🟡 | iOS; the SLC path exists but promoting it to a primary tracking mode is real work (a mode, not a flag) |
 | `pausesLocationUpdatesAutomatically` | ✅ | Defaults false — the state machine does this better |
 | `showsBackgroundLocationIndicator` | ✅ | iOS only — sets the `CLLocationManager` property on `startUpdates`. No-op on Android (no field) |
 | `activityType` | ✅ | iOS `CLActivityType` hint (Legacy tier); maps to `CLLocationUpdate.LiveConfiguration` on the iOS 17+ tier |
@@ -56,13 +56,13 @@ decade of device-level tuning, not an algorithm.
 
 | Option | Status | Notes |
 |---|---|---|
-| `isMoving` | 🟢 | Start directly in moving; `changePace` covers it imperatively today |
+| `isMoving` | 🟡 | Start directly in moving. `changePace` covers it imperatively today; a true initial-state flag needs a first-fix-then-arm path in `start()` (both twins), not a one-liner |
 | `stopTimeout` | ✅ | |
 | `stopDetectionDelay` | ✅ | |
 | `disableStopDetection` | ✅ | |
 | `stopOnStationary` | ✅ | Parking ends the whole session (via the `RequestStop` effect → host `stop()`) instead of arming a geofence. Both platforms (twin) |
 | `stopAfterElapsedMinutes` | ✅ | Ends the session N minutes after it starts, checked on the tick. In-memory clock (resets on process relaunch). Both platforms (twin) |
-| `motionTriggerDelay` | 🟢 | Debounce before `toMoving` |
+| `motionTriggerDelay` | 🟡 | Debounce before `toMoving` — a cancellable delayed transition in both state machines, with its own tests; real work, not a flag |
 | `triggerActivities` | ✅ | When set, only these activity types wake tracking from stationary; empty = any. Both platforms (twin) |
 | `activityRecognitionInterval` | ✅ | |
 | `minimumActivityRecognitionConfidence` | ✅ | `minimumActivityConfidence` |
@@ -106,7 +106,7 @@ Fully achievable on open APIs. Should be built before any of the 🟢 batch.
 | `maxDaysToPersist`, `maxRecordsToPersist` | ✅ | `prune()` |
 | `persistMode` | ✅ | ALL(2)/LOCATION(1)/GEOFENCE(0)/NONE(-1). Pure `Config.shouldPersist` gates the four auto-insert sites in each controller; events still emit unconditionally, and explicit API inserts bypass it. Both platforms (twin), unit-tested |
 | `disableAutoSyncOnCellular` | ✅ | WiFi/unmetered only. Android WorkManager `NetworkType.UNMETERED` constraint; iOS `URLRequest.allowsCellularAccess`. Both platforms (⚠️ sync path not yet exercised against a server) |
-| `disableProviderChangeRecord` | 🟢 | We do not record provider changes yet anyway |
+| `disableProviderChangeRecord` | ✅ | Satisfied by construction — we never persist a `providerchange` record (only emit the event), so there is nothing to disable. Accepted in TS for config compatibility; inert natively |
 | `locationsOrderDirection` | ✅ | `SQLQuery.order` |
 | `Location.event` audit tag | ✅ | Rows are tagged `motionchange` / `activitychange` / `geofence` and persisted natively, so a background trace (incl. which channel woke a stationary device) is auditable with no JS listener attached |
 | `locationTemplate` | 🟡 | `{tag}` substitution before serialisation |
@@ -227,7 +227,7 @@ gaps:
 | `getLog` / `emailLog` / `uploadLog` / `destroyLog` | ships with the logger 🟡 |
 | `playSound` | 🔴 — debug sound effects |
 | `registerPlugin` | ⚪ — vendor license telemetry |
-| `getSensors` | 🟢 |
+| `getSensors` | ✅ — returns `{ platform, accelerometer, gyroscope, magnetometer, … }`; Android via `SensorManager` (+ `significantMotion`), iOS via `CMMotionManager`/`CMMotionActivityManager` (+ `motionHardware`) |
 | `requestSettings` / `showSettings` | partially covered by `openSettings(target)` — `target` adds `'autostart'` for the OEM auto-start manager |
 | `requestIgnoreBatteryOptimizations` | ✅ — one-tap Doze-exemption dialog (plugin `enableBatteryOptimizationExemption`) or settings-list fallback; the field wake-up fix on Doze-aggressive OEMs |
 | `isAutoStartEnabled` | ➕ beyond the commercial surface — reads the OEM auto-start switch as a tri-state `enabled`/`disabled`/`unknown` (MIUI only, via a reflected app-op); lets onboarding verify the other half of the Doze fix instead of sending the user in blind |

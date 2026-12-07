@@ -7,6 +7,7 @@ import type {
   Geofence,
   Location,
   ProviderState,
+  Sensors,
   SQLQuery,
   State,
   Subscription,
@@ -248,6 +249,11 @@ export class BackgroundGeolocation {
 
   static getProviderState(): Promise<ProviderState> {
     return Native.getProviderState();
+  }
+
+  /** Which motion sensors this device exposes. Diagnostic; never changes. */
+  static getSensors(): Promise<Sensors> {
+    return Native.getSensors();
   }
 
   static isPowerSaveMode(): Promise<boolean> {
