@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Nearby",
+    "slug": "nearby",
+    "version": "1.0.0",
+    "scheme": "nearby",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.example.nearby",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIBackgroundModes": ["location"]
+      }
+    },
+    "android": {
+      "package": "com.example.nearby"
+    },
+    "plugins": [
+      [
+        "expo-background-geolocation",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Nearby shares your location with the friends you choose so you can stay connected throughout the day.",
+          "locationWhenInUsePermission": "Nearby shows your location to friends while you use the app.",
+          "motionPermission": "Motion data lets Nearby detect when you start and stop moving, which saves battery.",
+          "enableBackgroundLocation": true,
+          "enableBatteryOptimizationExemption": true,
+          "backgroundPermissionRationale": {
+            "title": "Share location with friends?",
+            "message": "To keep sharing your location with friends when the app is in the background, please choose \"Allow all the time\".",
+            "positiveAction": "Change to Allow all the time",
+            "negativeAction": "Cancel"
+          }
+        }
+      ]
+    ]
+  }
+}
