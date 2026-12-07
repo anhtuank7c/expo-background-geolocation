@@ -1,10 +1,12 @@
 import { createServer } from 'node:http';
+import { createAdapter } from '@socket.io/redis-adapter';
 import { Server } from 'socket.io';
 import { buildContainer } from './composition';
 import { loadConfig, loadDotEnvIfPresent } from './infrastructure/config';
 import { createPool } from './infrastructure/db/pool';
 import { migrate } from './infrastructure/db/migrate';
 import { logger } from './infrastructure/logger';
+import { createRedisClients, type RedisClients } from './infrastructure/redis/clients';
 
 async function main(): Promise<void> {
   loadDotEnvIfPresent();
@@ -15,23 +17,40 @@ async function main(): Promise<void> {
 
   // Create the realtime server detached, wire the app around it, then attach it
   // to the HTTP server. `io.attach` chains Express as the fall-through request
-  // handler for non-`/socket.io/` paths — attaching both as separate `request`
-  // listeners would make each request be handled twice.
+  // handler for non-`/socket.io/` paths.
   const io = new Server({ cors: { origin: '*' } });
-  const { app } = buildContainer({ config, pool, io, logger });
+
+  let redis: RedisClients | undefined;
+  if (config.REDIS_URL) {
+    redis = createRedisClients(config.REDIS_URL);
+    // Cross-instance fan-out: an emit on any instance reaches every subscriber.
+    io.adapter(createAdapter(redis.adapterPub, redis.adapterSub));
+    logger.info('scale-out mode: Redis adapter, GEO, stream and snapshot cache');
+  }
+
+  const { app, pipeline } = buildContainer({ config, pool, io, logger, redis });
   const httpServer = createServer(app);
   io.attach(httpServer);
 
+  await pipeline.start();
+
   httpServer.listen(config.PORT, () => {
-    logger.info({ port: config.PORT }, 'food-delivery server listening');
+    logger.info({ port: config.PORT, scaleOut: Boolean(redis) }, 'food-delivery server listening');
   });
 
+  let shuttingDown = false;
   const shutdown = (signal: string): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     logger.info({ signal }, 'shutting down');
-    io.close();
-    httpServer.close(() => {
-      void pool.end().then(() => process.exit(0));
-    });
+    void (async (): Promise<void> => {
+      await pipeline.stop();
+      io.close();
+      httpServer.close();
+      await pool.end();
+      await redis?.closeAll();
+      process.exit(0);
+    })();
   };
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));

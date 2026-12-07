@@ -58,6 +58,8 @@ export interface Order {
 export interface LocationFix {
   readonly driverId: string;
   readonly orderId: string | null;
+  /** The library's per-fix id. Deduped on at persistence so retries are idempotent. */
+  readonly uuid: string | null;
   readonly coords: LatLng;
   readonly accuracy: number | null;
   readonly speed: number | null;

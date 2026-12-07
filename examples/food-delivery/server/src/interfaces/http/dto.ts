@@ -47,6 +47,7 @@ export const nearbyQuerySchema = z.object({
  */
 export const libraryLocationSchema = z
   .object({
+    uuid: z.string().optional(),
     timestamp: z.string().datetime().optional(),
     isMoving: z.boolean().optional(),
     odometer: z.number().optional(),
@@ -88,6 +89,7 @@ export function toLocationFix(driverId: string, loc: LibraryLocation): LocationF
   return {
     driverId,
     orderId: null,
+    uuid: loc.uuid ?? null,
     coords: latLng(loc.coords.latitude, loc.coords.longitude),
     accuracy: loc.coords.accuracy ?? null,
     speed: nullIfNegative(loc.coords.speed),

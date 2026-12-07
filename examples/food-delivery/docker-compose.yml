@@ -16,6 +16,17 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: food_delivery_redis
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   server:
     build:
       context: ./server
@@ -23,10 +34,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       PORT: 4000
-      # `db` is the Postgres service's hostname on the compose network.
+      # `db` / `redis` are the service hostnames on the compose network.
       DATABASE_URL: postgres://delivery:delivery@db:5432/delivery
+      # Set → scale-out mode (Redis adapter + GEO + stream + snapshot cache).
+      # Comment out to run the single-node Postgres/in-memory path.
+      REDIS_URL: redis://redis:6379
       JWT_SECRET: dev-only-change-me
       TRACKING_BROADCAST_THROTTLE_MS: 1000
       ETA_AVERAGE_SPEED_MPS: 8

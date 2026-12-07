@@ -115,12 +115,14 @@ async function main(): Promise<void> {
       battery: { level: 0.9, isCharging: false },
     };
 
-    const ack = await post<{ accepted: number; broadcast: boolean }>(
+    const ack = await post<{ accepted: number; queued: boolean }>(
       '/api/v1/tracking/batch',
       { location: [fix] },
       driver.token,
     );
-    console.log(`step ${step}/${STEPS} → accepted=${ack.accepted} broadcast=${ack.broadcast}`);
+    console.log(
+      `step ${step}/${STEPS} → accepted=${ack.accepted} ${ack.queued ? '(queued)' : '(inline)'}`,
+    );
 
     if (step === STEPS) {
       await patch(`/api/v1/orders/${order.id}/status`, { status: 'en_route' }, driver.token);

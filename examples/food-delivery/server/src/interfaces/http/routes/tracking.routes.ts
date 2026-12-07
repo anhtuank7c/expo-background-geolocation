@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { IngestLocationBatch } from '../../../application/use-cases/ingest-location-batch';
+import type { IngestPipeline } from '../../../application/ingest-pipeline';
 import { AuthError } from '../../../domain/errors';
 import { asyncHandler } from '../middleware/async-handler';
 import { requireRole } from '../middleware/authenticate';
@@ -10,8 +10,11 @@ import { toLocationFix, trackingBatchSchema } from '../dto';
  * `url: <server>/api/v1/tracking/batch` and `authorization.accessToken: <jwt>`;
  * the library then POSTs batches here with a Bearer token. The driver is taken
  * from the token, never the body, so a client cannot post as another driver.
+ *
+ * The batch is handed to the ingest pipeline — processed inline on a single node,
+ * or enqueued onto a Redis stream for a worker to drain when scaled out.
  */
-export function trackingRoutes(ingest: IngestLocationBatch): Router {
+export function trackingRoutes(pipeline: IngestPipeline): Router {
   const router = Router();
 
   router.post(
@@ -23,7 +26,7 @@ export function trackingRoutes(ingest: IngestLocationBatch): Router {
 
       const locations = trackingBatchSchema.parse(req.body);
       const fixes = locations.map((loc) => toLocationFix(driverId, loc));
-      const result = await ingest.execute(driverId, fixes);
+      const result = await pipeline.submit(driverId, fixes);
 
       // 200 with a small ack; the library treats 2xx as success and clears the batch.
       res.status(200).json(result);

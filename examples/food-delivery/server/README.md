@@ -15,24 +15,49 @@ ESLint + Prettier, validated config, and a verified end-to-end path.
   `authorization.accessToken`; the server accepts the `batchSync` wire shape
   (`{ "location": [ … ] }` under the configured `httpRootProperty`) with a
   `Bearer` token, and the driver identity comes from the token, never the body.
-- **High-frequency geodata, handled sanely.** Every fix is persisted to PostGIS
-  first (the trip history is the source of truth), then a derived tracking
-  snapshot is fanned out to subscribed customers — throttled and coalesced per
-  order so a 1 Hz (or faster) driver stream never floods the map.
-- **Geospatial queries that scale.** Locations are `geography(Point, 4326)` with
-  GiST indexes; "nearest available driver" is a PostGIS KNN (`<->`) search.
+- **High-frequency geodata, handled sanely.** Every fix is persisted first (the
+  trip history is the source of truth, deduped on the library's per-fix `uuid` so
+  retries are idempotent), then a derived snapshot is fanned out to subscribed
+  customers — throttled and coalesced per order so a fast driver stream never
+  floods the map.
+- **Geospatial queries that scale.** "Nearest available driver" is a PostGIS KNN
+  (`<->`) search, or a Redis `GEOSEARCH` in scale-out mode.
+- **Horizontal scale-out (opt-in).** With `REDIS_URL` set the server switches to
+  adapters that make N instances behind a load balancer correct — see below.
+
+## Two throughput modes
+
+Selected by whether `REDIS_URL` is set; the use cases don't change, only the
+adapters wired in the composition root.
+
+| Concern | Single-node default | Scale-out (`REDIS_URL` set) |
+|---|---|---|
+| Realtime fan-out | Socket.IO in-process rooms | **Socket.IO Redis adapter** — an emit on any instance reaches every subscriber |
+| Live driver position | `drivers.last_location` (PostGIS, GiST) | **Redis GEO** — keeps per-batch position churn off the primary |
+| Ingest → processing | inline in the request | **Redis Streams** — `submit` enqueues and acks fast; a consumer-group worker drains it, so a spike is absorbed by the stream, not back-pressured onto HTTP |
+| Latest-snapshot replay | in-memory map | **shared Redis cache** — a late joiner on any instance replays the last position |
+| History writes | append-only INSERT, `ON CONFLICT (uuid)` | same |
+
+Both modes are verified here (see below). Idempotency and append-only history
+apply to both.
 
 ## Architecture
 
 ```
 src/
   domain/          entities, value objects, ports (interfaces) — no I/O
-  application/     use cases + ETA service — orchestration, depends only on ports
-  infrastructure/  adapters: Postgres repositories, Socket.IO gateway, JWT, config
+  application/     use cases + ETA + the ingest-pipeline seam — depends only on ports
+  infrastructure/  adapters: Postgres repos, Redis (GEO/streams/cache/adapter),
+                   Socket.IO gateway, JWT, config
   interfaces/      delivery: Express routes/middleware/DTOs, the WS gateway wiring
-  composition.ts   the one place that knows every concrete class and wires the graph
-  main.ts          process lifecycle (http + socket.io + migrate + shutdown)
+  composition.ts   the one place that knows every concrete class; picks adapters by config
+  main.ts          process lifecycle (http + socket.io + redis + migrate + shutdown)
 ```
+
+The scale-out adapters all sit behind ports (`CurrentLocationStore`,
+`SnapshotCache`, `IngestPipeline`, `TrackingBroadcaster`), so turning Redis on is
+a wiring choice in `composition.ts` — no use case knows whether it is running on
+one node or fifty.
 
 The dependency rule points inward: `domain` knows nothing; `application` depends
 only on `domain` ports; `infrastructure`/`interfaces` implement them. Swapping
@@ -106,17 +131,28 @@ replayed on subscribe/reconnect so a late joiner is never left with a blank map.
 
 ## Verified
 
-`typecheck`, `lint`, and `test` (14 unit tests: ETA, coordinates, the
-library-payload DTO mapper) all pass, and the **full ingest → persist → broadcast
-path has been exercised against real PostGIS** via `npm run simulate` (fixes
-written as geography, driver last-location denormalised, KNN proximity query
-confirmed).
+`typecheck`, `lint`, and `test` (16 unit tests: ETA, coordinates, the
+library-payload DTO mapper, the stream fix codec) all pass. Both modes were run
+against the real stack here:
 
-## Production notes (intentionally out of scope here)
+- **Single-node**: full ingest → persist → broadcast against real PostGIS via
+  `npm run simulate`.
+- **Scale-out**: the same via the **Redis Streams** worker; a **cross-instance**
+  test (two server instances sharing Redis + Postgres) confirmed a customer
+  subscribed on instance B receives updates from a driver ingesting on instance
+  A; **uuid idempotency** confirmed (a re-sent batch inserts one row, no
+  duplicates); Redis **GEO** populated with live positions.
+
+## Production notes (what a real deployment still adds)
 
 - **ETA** is a straight-line fallback; swap `EtaEstimator` for a routing engine
   (OSRM / Valhalla / Mapbox) behind the same interface.
-- **Scale-out** fan-out needs a Socket.IO adapter (Redis) so broadcasts reach
-  clients across instances; the `TrackingBroadcaster` port is the seam.
+- **Time-series history** should be partitioned by `recorded_at` (native
+  partitioning or TimescaleDB) with a retention policy; the per-fix GiST index is
+  dropped (migration 002) because history is read by driver/order/time.
+- **Dead-letter** handling: the stream worker currently drops a poison message
+  after logging; route it to a dead-letter stream instead.
+- **Bulk writes**: swap the multi-row INSERT for `COPY` on large backlog flushes,
+  and add statement timeouts + pool tuning.
 - **Auth** is a demo JWT mint; wire `/auth/*` to a real identity provider. The
   library's `authorization` auto-refresh pairs with a `refreshUrl` here.

@@ -1,6 +1,11 @@
 import type { Server, Socket } from 'socket.io';
 import type { TrackingSnapshot } from '../../domain/entities';
-import type { TokenPayload, TokenService, TrackingBroadcaster } from '../../domain/ports';
+import type {
+  SnapshotCache,
+  TokenPayload,
+  TokenService,
+  TrackingBroadcaster,
+} from '../../domain/ports';
 import type { Logger } from '../logger';
 
 /** Decides whether a given user may watch a given order (customer owns it, or is its driver). */
@@ -24,11 +29,12 @@ function serialize(s: TrackingSnapshot): Record<string, unknown> {
  * bandwidth and jank the map. Updates are therefore throttled per order —
  * leading edge emits immediately, then at most one emit per `throttleMs`,
  * coalescing to the most recent snapshot (the trailing edge). The latest
- * snapshot per order is cached and replayed to a client the moment it subscribes
- * (and on reconnect), so a late joiner is never left with a blank map.
+ * snapshot per order is written to a {@link SnapshotCache} and replayed to a
+ * client the moment it subscribes (and on reconnect), so a late joiner is never
+ * left with a blank map. With the Redis cache + Socket.IO Redis adapter, both the
+ * replay and the fan-out work across every server instance.
  */
 export class TrackGateway implements TrackingBroadcaster {
-  private readonly latest = new Map<string, TrackingSnapshot>();
   private readonly pending = new Map<string, TrackingSnapshot>();
   private readonly cooldowns = new Map<string, NodeJS.Timeout>();
 
@@ -36,6 +42,7 @@ export class TrackGateway implements TrackingBroadcaster {
     private readonly io: Server,
     private readonly tokens: TokenService,
     private readonly canSubscribe: SubscriptionAuthorizer,
+    private readonly cache: SnapshotCache,
     private readonly throttleMs: number,
     private readonly logger: Logger,
   ) {
@@ -44,7 +51,9 @@ export class TrackGateway implements TrackingBroadcaster {
   }
 
   publish(snapshot: TrackingSnapshot): void {
-    this.latest.set(snapshot.orderId, snapshot);
+    void this.cache.set(snapshot).catch((err: unknown) => {
+      this.logger.warn({ err }, 'snapshot cache write failed');
+    });
 
     if (this.throttleMs <= 0) {
       this.emit(snapshot);
@@ -106,7 +115,7 @@ export class TrackGateway implements TrackingBroadcaster {
         return;
       }
       await socket.join(roomFor(orderId));
-      const snapshot = this.latest.get(orderId);
+      const snapshot = await this.cache.get(orderId);
       if (snapshot) socket.emit('tracking:update', serialize(snapshot));
       ack?.({ ok: true });
     });
