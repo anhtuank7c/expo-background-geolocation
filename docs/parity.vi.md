@@ -20,6 +20,57 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 
 ---
 
+## Định vị so với `expo-location/next`
+
+Các bảng trong tài liệu này nói về SDK **thương mại** mà dự án này thay thế. Nhưng kể từ Expo SDK
+58 có một câu hỏi thứ hai, sát sườn hơn, mà người dùng nào cũng hỏi trước tiên: *tại sao không
+dùng luôn module mới của chính Expo, `expo-location/next`?* Câu trả lời trung thực là hai thứ nằm
+ở các tầng khác nhau của stack.
+
+`expo-location/next` (**beta** tính đến SDK 58 — tài liệu của chính Expo cảnh báo "API có thể thay
+đổi giữa các phiên bản SDK") là một **binding nền tảng hiện đại**: lấy một fix (`getPosition`),
+watch khi app đang mở (`watchPosition`), nhận fix ở background qua một task `expo-task-manager`
+(`defineLocationTask` + `LocationUpdatesHandle`), một helper foreground-service cho Android
+(`ensureBackgroundSessionStarted`), một provider Android cắm-thay-được
+(`LocationProvider.Gms()` / `.Android()` / `.Fallback()`), cộng geocoding. Nó **không mang theo
+chính sách tracking nào của riêng mình** — hành vi pin đến từ các preset `LocationProfile` thô
+(`DEFAULT`, `FITNESS`, `LOW_POWER`, `AUTOMOTIVE_NAVIGATION`, …), không phải một mô hình chuyển động.
+
+Thư viện này là một **sản phẩm tracking** dựng trên cùng lớp API nền tảng đó: một state machine
+chuyển động kèm phát hiện dừng, một odometer, một hàng đợi SQLite bền sống sót qua đường wake
+không-JS, HTTP sync, và geofencing (gồm cả paging). Không thứ nào trong số đó có đối ứng ở
+`expo-location/next`.
+
+| Hạng mục | `expo-location/next` | thư viện này |
+|---|---|---|
+| Lấy một lần / watch ở foreground | ✅ `getPosition` / `watchPosition` | ✅ |
+| Giao vị trí ở background | ✅ task + (Android) foreground session | ✅ |
+| Phát hiện dừng theo chuyển động + odometer | ❌ (thay vào đó cung cấp *profile* nguồn) | ✅ |
+| Geofencing / paging vô hạn | ❌ | ✅ (⚠️ chưa verify trên thiết bị) |
+| Hàng đợi bền trên thiết bị + HTTP sync | ❌ (tự lưu trữ) | ✅ (⚠️ sync chưa chạy thật với server) |
+| Nhận dạng hoạt động + bộ event phong phú | ❌ | ✅ |
+| Chọn provider Android (kể cả không Play Services) | ✅ `LocationProvider` | ❌ (chỉ FusedLocation; roadmap #5) |
+| Đường liên tục iOS | `CLLocationUpdate.liveUpdates` (17+) | `CLLocationManager` (16.x) → liveUpdates (17+, ⚠️ chưa verify) |
+| Reverse-geocode / geocode | ✅ | ❌ |
+| Bảo trì | Expo core, chạy thử rộng rãi | tiền-1.0, phần lớn chưa verify trên thiết bị (xem bảng trạng thái CLAUDE.md) |
+
+> **Hai hạng mục roadmap của thư viện này đã có sẵn trong nền tảng.** `expo-location/next` được
+> xây trên `CLLocationUpdate.liveUpdates` (roadmap iOS **#1** của thư viện này) và ship một
+> `LocationProvider` Android không-Play-Services (roadmap **#5**, "hoãn lại"). Đó là xác nhận độc
+> lập rằng cả hai hướng đi đều đúng — và là một bản tham chiếu được bảo trì để đọc thay vì tự nghĩ
+> ra. Nó **không** khiến thư viện này trở nên thừa: `liveUpdates` là *cơ chế* lấy fix liên tục,
+> không phải *tầng chính sách* phát hiện dừng / geofence / hàng đợi / sync mà dự án này sinh ra để
+> cung cấp. Hình hài dài hạn sạch sẽ là tầng chính sách của thư viện này đặt trên `liveUpdates` ở
+> nơi khả dụng — đúng như ghi chú tier iOS bên dưới mô tả.
+
+**Quy tắc chung.** Nếu app cần *"người dùng đang ở đâu lúc này / stream khi app đang mở / thỉnh
+thoảng lấy fix ở background,"* hãy chọn `expo-location/next` — nó nhẹ hơn và bám theo nền tảng.
+Nếu app cần geofencing, một hàng đợi bền offline, tiết kiệm pin theo chuyển động, một odometer,
+hoặc sync lên server sống sót qua process death, thì đó là việc của thư viện này và
+`expo-location/next` không làm.
+
+---
+
 ## Geolocation
 
 | Option | Trạng thái | Ghi chú |
@@ -51,6 +102,16 @@ cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một 
 > đứng yên `stationaryRadius` được thay bằng cơ chế phát hiện đứng yên của chính nền tảng. **Tier này
 > đã viết và compile nhưng CHƯA xác minh trên thiết bị** — đừng đọc các dấu ✅/🟢 của nó là đã xác nhận
 > trên thiết bị iOS 17+.
+>
+> `expo-location/next` của chính Expo (SDK 58) được xây trên cùng stack `liveUpdates` +
+> `CLBackgroundActivitySession`, điều này xác nhận tier — nhưng nó **bỏ qua**
+> `CLLocationUpdate.isStationary` và nhường hoàn toàn pause/resume cho OS, bởi một binding mỏng
+> không có state machine, odometer hay `motionchange` nào để nạp vào. `LiveUpdatesDriver` của chúng
+> ta đọc `isStationary` và định tuyến qua `onPlatformStationary` nên việc hạ cấp, đoạn odometer và
+> row kiểm toán wake đều sống sót — chỗ duy nhất tier này cố ý làm *nhiều hơn* `expo-location/next`.
+> Xem `architecture.md` → "iOS: nền tảng giờ đã làm một phần công việc của chúng ta" để biết bản đối
+> chiếu đầy đủ (gồm cả lưu ý `CLServiceSession(.always)` phải khởi động ở foreground mà code của họ
+> không bảo vệ).
 
 ## Motion / phát hiện dừng
 
