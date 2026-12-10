@@ -27,6 +27,43 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started. **Update this table in 
 
 > Not on the numbered roadmap but **done + verified**: the `event` audit rows (`motionchange`/`geofence`/`activitychange`) and the battery-optimization / OEM auto-start reliability flow. See the CLAUDE.md status table.
 
+### Verifying iOS on a physical device with a *free* Apple ID
+
+A paid Apple Developer Program membership ($99/yr) is **not** required to close the iOS
+verification gaps above. A free Apple ID + Xcode "personal team" provisioning can deploy to your
+own iPhone, and it is enough for everything that needs verifying here — because background location
+rides on an `Info.plist` background mode (which the config plugin already sets) plus a runtime
+permission, **not** on a paid entitlement.
+
+What a free account gates: Push Notifications, App Groups, iCloud, Associated Domains, and the
+location **push** service extension (`CLLocationPushServiceExtension`). Only the last matters to us,
+and it backs the **force-quit** survival route — which is an explicit anti-goal (see `parity.md`), so
+nothing on the slice-2/3 verification list is blocked. `liveUpdates`, `CLBackgroundActivitySession`,
+`CLServiceSession(.always)`, `CLMonitor` geofencing and OS background-relaunch all sign and run.
+
+Steps (this repo's `example/` dev-build harness):
+
+1. Add your Apple ID in Xcode → Settings → Accounts (free; no enrollment).
+2. Open `example/ios/bggeoexample.xcworkspace`, select the `bggeoexample` target →
+   Signing & Capabilities → "Automatically manage signing" → Team = *(Your Name) (Personal Team)*.
+   Xcode may need to make the bundle id unique.
+3. From `example/`: `npx expo run:ios --device`, then pick the physical device.
+4. On the phone: Settings → General → VPN & Device Management → trust the developer certificate.
+
+Caveats that matter for these specific tests:
+
+- **7-day expiry.** Free provisioning profiles stop launching the app after 7 days. Fine for a test
+  session; not for a multi-week unattended soak.
+- **Unplug before testing relaunch.** The Xcode debugger keeps the app alive and masks the real
+  suspend → terminate → OS-relaunch behaviour (`TODO(live-verify)`). Launch from the home screen,
+  unplug, and let it background/suspend naturally.
+- **Read results from SQLite, not the UI** — same method used on Android. Pull the app container via
+  Xcode → Window → Devices and Simulators → your device → the app → "Download Container", and inspect
+  the `location` rows (`event`, `geofence_*`, `is_moving`, timestamps). Live logs via Console.app,
+  filtered to the app.
+
+This is what flips the `parity.md` OS-terminate/boot row from 🟡 to ✅.
+
 ## Context
 
 The repo has been pushed to `anhtuank7c/expo-background-geolocation` (private). The 7 pages of

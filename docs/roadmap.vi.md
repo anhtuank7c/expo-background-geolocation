@@ -27,6 +27,42 @@ Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nh�
 
 > Không nằm trong roadmap đánh số nhưng **đã xong + kiểm chứng**: các audit row `event` (`motionchange`/`geofence`/`activitychange`) và luồng battery-optimization / OEM auto-start. Xem bảng trạng thái trong CLAUDE.md.
 
+### Xác minh iOS trên thiết bị thật với Apple ID *miễn phí*
+
+**Không** cần tài khoản Apple Developer Program trả phí ($99/năm) để đóng các khoảng trống xác minh
+iOS ở trên. Một Apple ID miễn phí + provisioning "personal team" của Xcode là đủ để chạy lên iPhone
+của chính bạn, và đủ cho mọi thứ cần xác minh ở đây — vì background location dựa trên một background
+mode trong `Info.plist` (config plugin đã khai báo sẵn) cộng với một quyền runtime, **không** dựa
+trên entitlement trả phí.
+
+Những gì tài khoản miễn phí chặn: Push Notifications, App Groups, iCloud, Associated Domains, và
+location **push** service extension (`CLLocationPushServiceExtension`). Chỉ cái cuối liên quan tới ta,
+và nó phục vụ đường sống sót sau **force-quit** — vốn là anti-goal cố ý (xem `parity.md`), nên không
+có mục nào trong danh sách xác minh slice 2/3 bị chặn. `liveUpdates`, `CLBackgroundActivitySession`,
+`CLServiceSession(.always)`, geofencing `CLMonitor` và OS background-relaunch đều ký và chạy được.
+
+Các bước (dùng harness dev-build trong `example/`):
+
+1. Thêm Apple ID trong Xcode → Settings → Accounts (miễn phí; không cần đăng ký).
+2. Mở `example/ios/bggeoexample.xcworkspace`, chọn target `bggeoexample` →
+   Signing & Capabilities → "Automatically manage signing" → Team = *(Tên bạn) (Personal Team)*.
+   Xcode có thể cần đổi bundle id cho duy nhất.
+3. Từ `example/`: `npx expo run:ios --device`, rồi chọn thiết bị thật.
+4. Trên điện thoại: Settings → General → VPN & Device Management → tin cậy chứng chỉ developer.
+
+Những lưu ý quan trọng cho đúng các test này:
+
+- **Hết hạn sau 7 ngày.** Provisioning profile miễn phí ngừng mở app sau 7 ngày. Ổn cho một phiên
+  test; không ổn cho soak nhiều tuần không giám sát.
+- **Rút cáp trước khi test relaunch.** Debugger của Xcode giữ app sống và che mất hành vi thật
+  suspend → terminate → OS-relaunch (`TODO(live-verify)`). Mở app từ màn hình chính, rút cáp, để nó
+  tự background/suspend.
+- **Đọc kết quả từ SQLite, không phải UI** — cùng cách dùng trên Android. Lấy app container qua
+  Xcode → Window → Devices and Simulators → thiết bị → app → "Download Container", và soi các hàng
+  `location` (`event`, `geofence_*`, `is_moving`, timestamp). Log trực tiếp qua Console.app, lọc theo app.
+
+Đây là thứ lật hàng OS-terminate/boot trong `parity.md` từ 🟡 sang ✅.
+
 ## Context
 
 Repo vừa đẩy lên `anhtuank7c/expo-background-geolocation` (private). Sơ đồ
