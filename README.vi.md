@@ -83,6 +83,38 @@ Cố tình **chưa** làm (mỗi chỗ đều có `TODO` tại vị trí tương
 - **iOS background `URLSession`** — upload hiện vẫn cần app còn thức.
 - **Sống sót sau force-quit** — xem bên dưới.
 
+## So với `expo-location/next` của Expo
+
+Kể từ Expo SDK 58, câu hỏi hiển nhiên là *"tại sao không dùng luôn module location mới của chính
+Expo?"* Hai thứ nằm ở các tầng khác nhau của stack. `expo-location/next` (beta) là một **binding
+nền tảng hiện đại** — lấy một fix, watch khi app đang mở, nhận fix ở background qua một task
+`expo-task-manager`. Thư viện này là một **sản phẩm tracking** — một mô hình chuyển động, một hàng
+đợi bền và HTTP sync dựng trên cùng lớp API nền tảng đó.
+
+| Khả năng | expo-background-geolocation (thư viện này) | `expo-location/next` |
+|---|---|---|
+| Phát hiện dừng theo chuyển động + odometer | ✅ | ❌ (thay bằng *profile* nguồn thô) |
+| Geofencing (+ paging vô hạn) | ✅ ⚠️ chưa verify trên thiết bị | ❌ |
+| Hàng đợi SQLite bền + HTTP sync | ✅ ⚠️ sync chưa chạy thật với server | ❌ (tự lưu trữ) |
+| Nhận dạng hoạt động + bộ event phong phú | ✅ | ❌ |
+| Chọn provider Android (kể cả không Play Services) | ❌ (roadmap) | ✅ `LocationProvider` |
+| Đường liên tục iOS | `CLLocationManager` (16.x) → `liveUpdates` (17+, ⚠️ chưa verify) | `CLLocationUpdate.liveUpdates` (17+) |
+| Reverse-geocode / geocode | ❌ | ✅ |
+| Độ chín | tiền-1.0, phần lớn chưa verify trên thiết bị | Expo core; beta, nhưng đã chạy thử rộng rãi |
+
+Đáng chú ý, `expo-location/next` đã ship sẵn trên `CLLocationUpdate.liveUpdates` (roadmap iOS #1
+của thư viện này) và một `LocationProvider` Android không-Play-Services (roadmap #5) — xác nhận độc
+lập cho cả hai hướng đi, và là một bản tham chiếu được bảo trì để đọc thay vì tự nghĩ ra.
+
+**Quy tắc chung:** cần *"người dùng đang ở đâu lúc này / stream khi app đang mở / thỉnh thoảng lấy
+fix ở background"*? Hãy chọn `expo-location/next` — nó nhẹ hơn và bám theo nền tảng. Cần geofencing,
+một hàng đợi bền offline, tiết kiệm pin theo chuyển động, một odometer, hoặc sync sống sót qua
+process death? Đó là việc của thư viện này.
+
+Bản đối chiếu đầy đủ từng option — gồm cả SDK thương mại `react-native-background-geolocation` mà dự
+án này hiện thực lại, và cách tier iOS 17+ so với source `liveUpdates` của `expo-location/next` — ở
+trong [`docs/parity.md`](docs/parity.md).
+
 ## Vấn đề force-quit trên iOS
 
 Apple chỉ ghi nhận việc relaunch một app đã bị terminate cho các dịch vụ significant-change, visits và

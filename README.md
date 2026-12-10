@@ -90,6 +90,38 @@ Explicitly **not** done (each marked `TODO` at its site):
 - **iOS background `URLSession`** — uploads currently need the app to be awake.
 - **Force-quit survival** — see below.
 
+## Compared to Expo's `expo-location/next`
+
+Since Expo SDK 58 the obvious question is *"why not just use Expo's own new location module?"*
+The two sit at different levels of the stack. `expo-location/next` (beta) is a modern **platform
+binding** — read a fix, watch while the app is open, receive background fixes via an
+`expo-task-manager` task. This library is a **tracking product** — a motion model, a durable
+queue and HTTP sync built on top of those same platform APIs.
+
+| Capability | expo-background-geolocation (this) | `expo-location/next` |
+|---|---|---|
+| Motion stop-detection + odometer | ✅ | ❌ (coarse power *profiles* instead) |
+| Geofencing (+ infinite paging) | ✅ ⚠️ device-unverified | ❌ |
+| Durable SQLite queue + HTTP sync | ✅ ⚠️ sync server-unexercised | ❌ (persist it yourself) |
+| Activity recognition + rich event set | ✅ | ❌ |
+| Android provider choice (incl. no Play Services) | ❌ (roadmap) | ✅ `LocationProvider` |
+| iOS continuous path | `CLLocationManager` (16.x) → `liveUpdates` (17+, ⚠️ unverified) | `CLLocationUpdate.liveUpdates` (17+) |
+| Reverse-geocode / geocode | ❌ | ✅ |
+| Maturity | pre-1.0, mostly device-unverified | Expo core; beta, but broadly exercised |
+
+Notably, `expo-location/next` already ships on `CLLocationUpdate.liveUpdates` (this library's
+iOS roadmap #1) and a Play-Services-free Android `LocationProvider` (roadmap #5) — independent
+confirmation of both directions, and a maintained reference to read rather than invent.
+
+**Rule of thumb:** need *"where is the user now / stream while the app is open / occasional
+background fixes"*? Reach for `expo-location/next` — it is lighter and tracks the platform. Need
+geofencing, an offline-durable queue, motion-aware battery savings, an odometer, or sync that
+survives process death? That is this library's job.
+
+Full option-by-option parity — including the commercial `react-native-background-geolocation`
+SDK this project reimplements, and how the iOS 17+ tier compares to `expo-location/next`'s
+`liveUpdates` source — is in [`docs/parity.md`](docs/parity.md).
+
 ## The iOS force-quit problem
 
 Apple documents relaunch of a terminated app only for the significant-change,
