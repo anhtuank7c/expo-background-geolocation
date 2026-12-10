@@ -69,6 +69,53 @@ Nếu app cần geofencing, một hàng đợi bền offline, tiết kiệm pin 
 hoặc sync lên server sống sót qua process death, thì đó là việc của thư viện này và
 `expo-location/next` không làm.
 
+### Ba bên: SDK thương mại vs. nền tảng vs. dự án này
+
+Nhìn rộng ra cả ba lựa chọn mà người dùng cân nhắc — SDK thương mại mà dự án này hiện thực lại,
+module của chính Expo, và dự án này — chúng là ba *loại* khác nhau:
+
+| | Thực chất là gì |
+|---|---|
+| **Transistorsoft `react-native-background-geolocation`** | **SDK dẫn đầu thị trường thương mại** — một SDK tracking trả phí, độc quyền, đã kiểm nghiệm thực chiến. Chính là sản phẩm mà dự án này hiện thực lại. |
+| **`expo-location/next`** | **Binding nền tảng hiện đại, miễn phí** của Expo (beta). Một lớp bọc mỏng, đúng đắn trên CoreLocation / FusedLocation. Không phải sản phẩm tracking. |
+| **dự án này** | Một **bản hiện thực lại từ đầu, MIT, miễn phí** của nhóm tính năng thương mại — cùng phạm vi tính năng, không có binary độc quyền — nhưng tiền-1.0 và phần lớn chưa verify trên thiết bị. |
+
+| Hạng mục | Transistorsoft RNBG | `expo-location/next` | dự án này |
+|---|---|---|---|
+| Chi phí | **Trả phí** — license cho release build trên **cả hai** nền tảng (debug miễn phí + trial 30 ngày) | Miễn phí (một phần của `expo-location`) | Miễn phí (MIT) |
+| Mã nguồn | Độc quyền — binary native đóng | Mở (Expo core) | Mở (MIT) |
+| Tầng trong stack | Sản phẩm tracking đầy đủ | Binding nền tảng | Sản phẩm tracking đầy đủ |
+| Phát hiện dừng theo chuyển động + odometer | ✅ (điểm bán chính) | ❌ (chỉ *profile* nguồn thô) | ✅ ⚠️ chưa verify trên iOS |
+| Geofencing + paging vô hạn | ✅ (lý do chính người ta trả tiền) | ❌ | ✅ ⚠️ chưa verify trên thiết bị |
+| Hàng đợi SQLite bền + HTTP sync | ✅ | ❌ (tự lưu trữ) | ✅ ⚠️ sync chưa chạy thật với server |
+| Nhận dạng hoạt động | ✅ | ❌ | ✅ |
+| Sống sót sau terminate / boot | ✅ (thế mạnh khó giành được) | relaunch dựa trên task | **ngoài phạm vi** (cố ý) |
+| Chiến lược native iOS | độc quyền, tinh chỉnh cả thập kỷ | `CLLocationUpdate.liveUpdates` (17+) | chia tier → `liveUpdates` (17+, chưa verify) |
+| Độ chín | nhiều năm trong production, kiểm nghiệm trên OEM, có hỗ trợ trả phí | beta, Expo bảo trì | tiền-1.0, phần lớn chưa verify trên thiết bị (iOS chưa bao giờ chạy trên iPhone thật) |
+
+**Điều thực sự tạo khác biệt.** Hào của RNBG không phải thuật toán — mà là cả thập kỷ tinh chỉnh ở
+mức thiết bị, kiểm nghiệm thực chiến trên OEM, sống sót terminate/boot, và hỗ trợ trả phí (đúng như
+"cả một thập kỷ tinh chỉnh ở mức thiết bị, không phải một thuật toán" mà tài liệu này mở đầu).
+`expo-location/next` theo triết lý ngược lại: làm ít hơn, nhưng làm đúng nền tảng và miễn phí, để lại
+tầng chính sách tracking cho bạn — và nó đã ship sẵn hai hạng mục từ roadmap của dự án này
+(`liveUpdates` #1, provider không-GMS #5), nên dự án này xem nó là sự xác nhận, không phải đối thủ. Dự
+án này nằm giữa: phạm vi tính năng của RNBG, mở và miễn phí, trên cùng lớp API nền tảng mở mà
+`expo-location/next` dùng — nhưng chưa được chứng minh trên phần cứng, nhất là iOS.
+
+**Nên chọn cái nào.**
+- **Ship sản phẩm ngay, tracking không được fail trên các OEM giá rẻ/Trung Quốc, có ngân sách mua
+  license → RNBG.** Nó là lựa chọn an toàn chính vì phần tinh chỉnh và hỗ trợ bạn trả tiền để có.
+- **Cần "người dùng đang ở đâu lúc này / stream khi app đang mở / thỉnh thoảng lấy fix ở background,"
+  muốn miễn phí + Expo-native + được bảo trì, sẵn sàng tự viết lưu trữ và chính sách →
+  `expo-location/next`.**
+- **Muốn bộ tính năng của RNBG, mã nguồn mở và miễn phí, và sẵn sàng tự lo verify trên thiết bị (hoặc
+  chờ) → dự án này** — với điều kiện hiểu rõ rằng nó tiền-1.0 và độ tin cậy mà RNBG bán thì chưa được
+  chứng minh ở đây.
+
+Nói thẳng: RNBG là sản phẩm, `expo-location/next` là nền tảng, còn dự án này là bản hiện thực lại mã
+nguồn mở, đặt cược rằng nền tảng đã bắt kịp đủ để khiến binary độc quyền trở nên không cần thiết — một
+canh bạc *hợp lý* nhưng **chưa được chứng minh trên thiết bị**.
+
 ---
 
 ## Geolocation

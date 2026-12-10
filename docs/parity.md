@@ -70,6 +70,53 @@ platform. If it needs geofencing, an offline-durable queue, motion-aware battery
 odometer, or server sync that survives process death, that is this library's job and
 `expo-location/next` does not attempt it.
 
+### Three-way: the commercial SDK vs. the platform vs. this project
+
+Zooming out to all three options an adopter weighs — the commercial SDK this project
+reimplements, Expo's own module, and this project — they are three different *kinds* of thing:
+
+| | What it actually is |
+|---|---|
+| **Transistorsoft `react-native-background-geolocation`** | The **commercial category leader** — a paid, proprietary, battle-tested tracking SDK. The product this project reimplements. |
+| **`expo-location/next`** | Expo's **free, modern platform binding** (beta). A thin, correct wrapper over CoreLocation / FusedLocation. Not a tracking product. |
+| **this project** | A **free, MIT, from-scratch reimplementation** of the commercial category — same feature scope, no proprietary binary — but pre-1.0 and mostly device-unverified. |
+
+| Dimension | Transistorsoft RNBG | `expo-location/next` | this project |
+|---|---|---|---|
+| Cost | **Paid** — license for release builds on **both** platforms (free debug + 30-day trial) | Free (part of `expo-location`) | Free (MIT) |
+| Source | Proprietary — closed native binary | Open (Expo core) | Open (MIT) |
+| Stack level | Full tracking product | Platform binding | Full tracking product |
+| Motion stop-detection + odometer | ✅ (its core selling point) | ❌ (coarse power *profiles*) | ✅ ⚠️ unverified on iOS |
+| Geofencing + infinite paging | ✅ (the main reason people pay) | ❌ | ✅ ⚠️ device-unverified |
+| Durable SQLite queue + HTTP sync | ✅ | ❌ (you persist yourself) | ✅ ⚠️ sync server-unexercised |
+| Activity recognition | ✅ | ❌ | ✅ |
+| Survives terminate / boot | ✅ (a hard-won strength) | task-based relaunch | **out of scope** (deliberate) |
+| iOS native strategy | proprietary, tuned over a decade | `CLLocationUpdate.liveUpdates` (17+) | tiered → `liveUpdates` (17+, unverified) |
+| Maturity | years in production, OEM-battle-tested, paid support | beta, Expo-maintained | pre-1.0, mostly device-unverified (iOS never on a physical iPhone) |
+
+**What actually separates them.** RNBG's moat is not the algorithm — it is a decade of
+device-level tuning, OEM battle-testing, terminate/boot survival, and paid support (exactly the
+"decade of device-level tuning, not an algorithm" this document opens with). `expo-location/next`
+is the opposite philosophy: do less, but do it platform-correctly and for free, leaving the
+tracking policy to you — and it already ships two items from this project's roadmap (`liveUpdates`
+#1, GMS-free provider #5), which is why this project cites it as validation, not competition. This
+project sits between them: RNBG's feature scope, open and free, on the same open platform APIs
+`expo-location/next` uses — but unproven on hardware, iOS especially.
+
+**Who should pick what.**
+- **Ship a product now, tracking must not fail across cheap/Chinese OEMs, budget for a license →
+  RNBG.** It is the safe choice precisely because of the tuning and support you pay for.
+- **Need "where is the user now / stream while open / occasional background fixes," want free +
+  Expo-native + maintained, willing to write your own persistence and policy →
+  `expo-location/next`.**
+- **Want RNBG's feature set, open-source and free, and willing to drive device verification
+  yourself (or wait for it) → this project** — eyes open that it is pre-1.0 and the reliability
+  RNBG sells is not proven here yet.
+
+Blunt version: RNBG is the product, `expo-location/next` is the platform, and this project is the
+open reimplementation betting the platform has caught up enough to make the proprietary binary
+unnecessary — a bet that is *plausible* but **not yet proven on devices**.
+
 ---
 
 ## Geolocation
