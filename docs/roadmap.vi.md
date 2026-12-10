@@ -126,6 +126,17 @@ Bám trang "iOS tiered strategy". Floor thực tế là **16.4**, nên có ba t�
 | 17 | `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession` | phiên ngầm | `CLMonitor` | nền tảng (machine làm *policy*) |
 | 18+ | như 17 | `CLServiceSession(.always)`, chỉ tạo khi app **ở foreground** | `CLMonitor` | nền tảng |
 
+> **Được `expo-location/next` của chính Expo (SDK 58) xác nhận.** Module mới của Expo được xây đúng
+> trên stack này — `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`, `CLServiceSession(.always)`
+> trên iOS 18+, với relaunch significant-change chỉ ở fallback `CLLocationManager` cũ — điều này xác nhận
+> độc lập cách chia tier ở trên. Chỗ khác biệt cố ý duy nhất: `expo-location/next` **bỏ qua**
+> `CLLocationUpdate.isStationary` và nhường hoàn toàn pause/resume cho OS, trong khi `LiveUpdatesDriver`
+> của ta đọc nó và định tuyến qua `onPlatformStationary` nên `motionchange`, đoạn odometer và row kiểm
+> toán wake đều sống sót. Source của họ là một bản tham chiếu được bảo trì cho slice 3 — nhưng lưu ý
+> đường background của họ tạo `CLServiceSession(.always)` mà **không bảo vệ điều kiện khởi động ở
+> foreground**; hãy giữ kỷ luật của ta. Bản đối chiếu đầy đủ ở `architecture.md` → "iOS: nền tảng giờ đã
+> làm một phần công việc của chúng ta".
+
 Thiết kế:
 - **`ios/LocationDriver.swift`:** protocol gồm `start(config)`, `stop()`, `requestSingleFix` và callback `onFix` / `onStationaryHint`.
   - `LegacyLocationDriver`: tách từ `LocationEngine.swift` hiện tại.
@@ -270,6 +281,12 @@ text notification Android tiến triển và tín hiệu Tier 2 kích hoạt tr�
 
 `watchPosition`, fallback `LocationManager` không cần GMS, background `URLSession` trên iOS, logger.
 Chưa lên kế hoạch chi tiết.
+
+> **Fallback không-GMS (roadmap #5) được `expo-location/next` của Expo (SDK 58) xác nhận.** Module mới
+> của họ ship một `LocationProvider` Android cắm-thay-được — `.Gms()` (fused của Play Services),
+> `.Android()` (framework `LocationManager`, không cần Play Services) và `.Fallback([...])` (thử theo thứ
+> tự) — xác nhận cả nhu cầu lẫn hình hài của đường không-Play-Services. Một bản tham chiếu được bảo trì để
+> đọc khi milestone này được bắt tay làm.
 
 ---
 

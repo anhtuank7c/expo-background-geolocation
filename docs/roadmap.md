@@ -126,6 +126,16 @@ Follows the "iOS tiered strategy" page. The real floor is **16.4**, which gives 
 | 17 | `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession` | implicit session | `CLMonitor` | the platform (machine acts as *policy*) |
 | 18+ | as 17 | `CLServiceSession(.always)`, can only be created while the app is **in the foreground** | `CLMonitor` | the platform |
 
+> **Validated by Expo's own `expo-location/next` (SDK 58).** Expo's new module is built on exactly
+> this stack — `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`, `CLServiceSession(.always)`
+> on iOS 18+, with significant-change relaunch only on its legacy `CLLocationManager` fallback — which
+> independently confirms the tiering above. The one deliberate divergence: `expo-location/next`
+> **discards** `CLLocationUpdate.isStationary` and leaves pause/resume wholly to the OS, whereas our
+> `LiveUpdatesDriver` reads it and routes it through `onPlatformStationary` so `motionchange`, the
+> odometer segment and the wake audit row survive. Their source is a maintained reference for slice 3 —
+> but note their background path creates `CLServiceSession(.always)` with **no foreground-start guard**;
+> keep our discipline. Full cross-check in `architecture.md` → "iOS: the platform now does part of our job".
+
 Design:
 - **`ios/LocationDriver.swift`:** a protocol with `start(config)`, `stop()`, `requestSingleFix` and the `onFix` / `onStationaryHint` callbacks.
   - `LegacyLocationDriver`: split out of today's `LocationEngine.swift`.
@@ -273,6 +283,12 @@ the Android notification text advances and the Tier 2 signal fires on the wake p
 
 `watchPosition`, a GMS-free `LocationManager` fallback, iOS background `URLSession`, the logger.
 Not planned in detail yet.
+
+> **The GMS-free fallback (roadmap #5) is validated by Expo's `expo-location/next` (SDK 58).** Its new
+> module ships a pluggable Android `LocationProvider` — `.Gms()` (Play Services fused), `.Android()`
+> (framework `LocationManager`, no Play Services) and `.Fallback([...])` (try in order) — confirming
+> both the demand and the shape of the no-Play-Services path. A maintained reference to read when this
+> milestone is picked up.
 
 ---
 
