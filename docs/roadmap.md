@@ -281,14 +281,23 @@ the Android notification text advances and the Tier 2 signal fires on the wake p
 
 ## Milestone 6 — Deferred
 
-`watchPosition`, a GMS-free `LocationManager` fallback, iOS background `URLSession`, the logger.
-Not planned in detail yet.
+`watchPosition`, iOS background `URLSession`, the logger. Not planned in detail yet.
 
-> **The GMS-free fallback (roadmap #5) is validated by Expo's `expo-location/next` (SDK 58).** Its new
-> module ships a pluggable Android `LocationProvider` — `.Gms()` (Play Services fused), `.Android()`
-> (framework `LocationManager`, no Play Services) and `.Fallback([...])` (try in order) — confirming
-> both the demand and the shape of the no-Play-Services path. A maintained reference to read when this
-> milestone is picked up.
+**The GMS-free `LocationManager` fallback — 🟡 LANDED (location only), device-UNVERIFIED.** A
+`LocationProvider` interface (`GmsLocationProvider` / `AndroidLocationProvider`) now backs
+continuous updates and single fixes, selected by the `locationProvider` config
+(`'auto' | 'gms' | 'android'`, default `'auto'` = GMS-if-available-else-framework). The pure
+selection (`LocationProvider.choose`) is JVM-tested; the framework `LocationManager` path compiles
+and unit-tests pass but has **not run on a GMS-free device**. Still GMS-only, so unfinished for a
+truly Play-Services-free device: **activity recognition** (no framework equivalent) and
+**geofencing** (`GeofencingClient` — the stationary-wake mechanism), tracked by
+`TODO(gms-free-geofence)`. `play-services-location` stays an `implementation` dep, so this is a
+runtime switch, not yet a GMS-free binary — same trade-off `expo-location/next` makes.
+
+> **Validated by Expo's `expo-location/next` (SDK 58).** Its new module ships a pluggable Android
+> `LocationProvider` — `.Gms()` (Play Services fused), `.Android()` (framework `LocationManager`, no
+> Play Services) and `.Fallback([...])` (try in order) — confirming both the demand and the shape of
+> the no-Play-Services path, and a maintained reference for finishing the geofence/activity half.
 
 ---
 

@@ -97,7 +97,7 @@ nền tảng hiện đại** — lấy một fix, watch khi app đang mở, nh�
 | Geofencing (+ paging vô hạn) | ✅ ⚠️ chưa verify trên thiết bị | ❌ |
 | Hàng đợi SQLite bền + HTTP sync | ✅ ⚠️ sync chưa chạy thật với server | ❌ (tự lưu trữ) |
 | Nhận dạng hoạt động + bộ event phong phú | ✅ | ❌ |
-| Chọn provider Android (kể cả không Play Services) | ❌ (roadmap) | ✅ `LocationProvider` |
+| Chọn provider Android (kể cả không Play Services) | ✅ `locationProvider` ⚠️ đường framework chưa verify trên thiết bị | ✅ `LocationProvider` |
 | Đường liên tục iOS | `CLLocationManager` (16.x) → `liveUpdates` (17+, ⚠️ chưa verify) | `CLLocationUpdate.liveUpdates` (17+) |
 | Reverse-geocode / geocode | ❌ | ✅ |
 | Độ chín | tiền-1.0, phần lớn chưa verify trên thiết bị | Expo core; beta, nhưng đã chạy thử rộng rãi |

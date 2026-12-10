@@ -6,29 +6,25 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.ActivityRecognition
 import com.google.android.gms.location.ActivityTransition
 import com.google.android.gms.location.ActivityTransitionRequest
 import com.google.android.gms.location.DetectedActivity
-import com.google.android.gms.location.FusedLocationProviderClient
-import com.google.android.gms.location.LocationCallback
-import com.google.android.gms.location.LocationRequest
-import com.google.android.gms.location.LocationResult
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 
 /**
- * Thin wrapper over FusedLocationProviderClient and activity recognition.
- *
- * Deliberately dumb: it starts and stops hardware when told to and forwards
+ * Drives location hardware and activity recognition on behalf of the state
+ * machine. Deliberately dumb: it starts/stops when told and forwards
  * observations. All policy lives in [MotionStateMachine].
  *
- * GMS-free devices (Huawei outside China, some AOSP builds, degoogled ROMs) are
- * a real segment for this library's audience. The fallback to the platform
- * LocationManager is wired below — see [requestSingleFixLegacy] — but
- * continuous legacy updates are still TODO.
+ * Continuous updates and single fixes are delegated to a [LocationProvider]
+ * resolved from [Config.locationProvider] — Google Play Services' fused provider
+ * or the framework LocationManager — so tracking works on GMS-free devices.
+ *
+ * Activity recognition stays here and is **Play-Services-only**: the framework has
+ * no equivalent, so on a GMS-free device it is simply skipped and the stationary
+ * geofence is the only wake mechanism (which is itself GMS-backed — see
+ * [GeofenceEngine] and `TODO(gms-free-geofence)`).
  */
 class LocationEngine(private val context: Context) {
 
@@ -40,11 +36,8 @@ class LocationEngine(private val context: Context) {
 
     var listener: Listener? = null
 
-    private val fused: FusedLocationProviderClient by lazy {
-        LocationServices.getFusedLocationProviderClient(context)
-    }
-
-    private var callback: LocationCallback? = null
+    /** The provider backing the active continuous session, if any. */
+    private var provider: LocationProvider? = null
 
     val hasForegroundPermission: Boolean
         get() = ContextCompat.checkSelfPermission(
@@ -71,48 +64,31 @@ class LocationEngine(private val context: Context) {
     // Continuous updates
     // -----------------------------------------------------------------------
 
-    @SuppressLint("MissingPermission")
     fun startUpdates(config: Config, distanceFilter: Float, intervalMs: Long) {
         if (!hasForegroundPermission) {
             listener?.onLocationError(1, "Location permission not granted")
             return
         }
-        stopUpdates()
-
-        val request = LocationRequest.Builder(priorityFor(config.desiredAccuracy), intervalMs)
-            .setMinUpdateDistanceMeters(distanceFilter)
-            // Never deliver faster than half the nominal interval; without this
-            // the fused provider will happily flood us with other apps' fixes.
-            // An explicit fastestLocationUpdateInterval overrides that default.
-            .setMinUpdateIntervalMillis(
-                if (config.fastestLocationUpdateInterval > 0) config.fastestLocationUpdateInterval
-                else intervalMs / 2
-            )
-            .setWaitForAccurateLocation(config.desiredAccuracy <= DesiredAccuracyNavigation)
-            .build()
-
-        val cb = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) {
-                result.locations.forEach { listener?.onLocation(it) }
-            }
-        }
-        callback = cb
-        fused.requestLocationUpdates(request, cb, Looper.getMainLooper())
-            .addOnFailureListener { error ->
-                listener?.onLocationError(0, error.message ?: "requestLocationUpdates failed")
-            }
+        val p = LocationProvider.resolve(context, config)
+        provider = p
+        p.startUpdates(
+            config,
+            distanceFilter,
+            intervalMs,
+            onLocation = { listener?.onLocation(it) },
+            onError = { code, message -> listener?.onLocationError(code, message) },
+        )
     }
 
     fun stopUpdates() {
-        callback?.let { fused.removeLocationUpdates(it) }
-        callback = null
+        provider?.stopUpdates()
+        provider = null
     }
 
     // -----------------------------------------------------------------------
     // Single fix
     // -----------------------------------------------------------------------
 
-    @SuppressLint("MissingPermission")
     fun requestSingleFix(
         config: Config,
         timeoutMs: Long,
@@ -122,41 +98,23 @@ class LocationEngine(private val context: Context) {
             onResult(null)
             return
         }
-        val request = LocationRequest.Builder(priorityFor(config.desiredAccuracy), 0)
-            .setMaxUpdates(1)
-            .setDurationMillis(timeoutMs)
-            .build()
-        var settled = false
-        val cb = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) {
-                if (settled) return
-                settled = true
-                fused.removeLocationUpdates(this)
-                onResult(result.lastLocation)
-            }
-        }
-        fused.requestLocationUpdates(request, cb, Looper.getMainLooper())
-            .addOnFailureListener {
-                if (!settled) { settled = true; onResult(null) }
-            }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun requestSingleFixLegacy(onResult: (Location?) -> Unit) {
-        // TODO(gms-free): wire LocationManager.requestSingleUpdate / getCurrentLocation
-        // for devices without Play Services. Detect via
-        // GoogleApiAvailability.isGooglePlayServicesAvailable and branch in
-        // startUpdates/requestSingleFix.
-        onResult(null)
+        // Reuse the streaming provider if one is active; otherwise resolve a
+        // throwaway one from config.
+        val p = provider ?: LocationProvider.resolve(context, config)
+        p.requestSingleFix(config, timeoutMs, onResult)
     }
 
     // -----------------------------------------------------------------------
-    // Activity recognition
+    // Activity recognition (Play Services only — no framework equivalent)
     // -----------------------------------------------------------------------
 
     @SuppressLint("MissingPermission")
     fun startActivityUpdates(config: Config) {
         if (config.disableMotionActivityUpdates) return
+        // ActivityRecognition is a Play Services API with no framework fallback.
+        // On a GMS-free device there is nothing to start; the state machine falls
+        // back to the stationary geofence alone.
+        if (!LocationProvider.isGmsAvailable(context)) return
         if (android.os.Build.VERSION.SDK_INT >= 29 &&
             ContextCompat.checkSelfPermission(
                 context, Manifest.permission.ACTIVITY_RECOGNITION
@@ -183,22 +141,14 @@ class LocationEngine(private val context: Context) {
     }
 
     fun stopActivityUpdates() {
+        if (!LocationProvider.isGmsAvailable(context)) return
         runCatching {
             ActivityRecognition.getClient(context)
                 .removeActivityTransitionUpdates(TransitionReceiver.activityPendingIntent(context))
         }
     }
 
-    private fun priorityFor(desiredAccuracy: Int): Int = when {
-        desiredAccuracy <= -1 -> Priority.PRIORITY_HIGH_ACCURACY
-        desiredAccuracy <= 100 -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
-        desiredAccuracy <= 1000 -> Priority.PRIORITY_LOW_POWER
-        else -> Priority.PRIORITY_PASSIVE
-    }
-
     companion object {
-        private const val DesiredAccuracyNavigation = -2
-
         private val TRACKED_ACTIVITIES = listOf(
             DetectedActivity.STILL,
             DetectedActivity.WALKING,

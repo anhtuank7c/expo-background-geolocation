@@ -24,6 +24,17 @@ data class Config(
     val locationTimeout: Long = 30_000L,
     val locationUpdateInterval: Long = 0L,
     val fastestLocationUpdateInterval: Long = 0L,
+    /**
+     * Android only. Which location provider backs continuous updates and single
+     * fixes: `"auto"` (default) uses Google Play Services' FusedLocationProvider
+     * when it is available and falls back to the framework `LocationManager`
+     * otherwise; `"gms"` forces Play Services (errors if absent); `"android"`
+     * forces the framework provider, so tracking runs on a GMS-free device.
+     * Note: activity recognition is Play-Services-only on both settings — there
+     * is no framework equivalent — so `"android"` relies on the stationary
+     * geofence alone to wake. No-op on iOS. See [LocationProvider].
+     */
+    val locationProvider: String = "auto",
     val geofenceInitialTriggerEntry: Boolean = true,
     val heartbeatInterval: Long = 0L,
 
@@ -156,6 +167,7 @@ data class Config(
         put("locationTimeout", locationTimeout)
         put("locationUpdateInterval", locationUpdateInterval)
         put("fastestLocationUpdateInterval", fastestLocationUpdateInterval)
+        put("locationProvider", locationProvider)
         put("geofenceInitialTriggerEntry", geofenceInitialTriggerEntry)
         put("heartbeatInterval", heartbeatInterval)
         put("isMoving", isMoving)
@@ -313,6 +325,7 @@ data class Config(
                 locationTimeout = json.optLong("locationTimeout", d.locationTimeout),
                 locationUpdateInterval = json.optLong("locationUpdateInterval", d.locationUpdateInterval),
                 fastestLocationUpdateInterval = json.optLong("fastestLocationUpdateInterval", d.fastestLocationUpdateInterval),
+                locationProvider = json.optString("locationProvider", d.locationProvider),
                 geofenceInitialTriggerEntry = json.optBoolean("geofenceInitialTriggerEntry", d.geofenceInitialTriggerEntry),
                 heartbeatInterval = json.optLong("heartbeatInterval", d.heartbeatInterval),
                 isMoving = json.optBoolean("isMoving", d.isMoving),
