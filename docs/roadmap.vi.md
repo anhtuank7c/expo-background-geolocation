@@ -279,14 +279,22 @@ text notification Android tiến triển và tín hiệu Tier 2 kích hoạt tr�
 
 ## Milestone 6 — Deferred
 
-`watchPosition`, fallback `LocationManager` không cần GMS, background `URLSession` trên iOS, logger.
-Chưa lên kế hoạch chi tiết.
+`watchPosition`, background `URLSession` trên iOS, logger. Chưa lên kế hoạch chi tiết.
 
-> **Fallback không-GMS (roadmap #5) được `expo-location/next` của Expo (SDK 58) xác nhận.** Module mới
-> của họ ship một `LocationProvider` Android cắm-thay-được — `.Gms()` (fused của Play Services),
-> `.Android()` (framework `LocationManager`, không cần Play Services) và `.Fallback([...])` (thử theo thứ
-> tự) — xác nhận cả nhu cầu lẫn hình hài của đường không-Play-Services. Một bản tham chiếu được bảo trì để
-> đọc khi milestone này được bắt tay làm.
+**Fallback `LocationManager` không-GMS — 🟡 ĐÃ LÀM (chỉ location), CHƯA verify trên thiết bị.** Một
+interface `LocationProvider` (`GmsLocationProvider` / `AndroidLocationProvider`) nay backing cập nhật
+liên tục và single fix, chọn bởi config `locationProvider` (`'auto' | 'gms' | 'android'`, mặc định
+`'auto'` = GMS-nếu-có-else-framework). Phần chọn thuần (`LocationProvider.choose`) có test JVM; đường
+framework `LocationManager` biên dịch và test đơn vị pass nhưng **chưa chạy trên thiết bị không-GMS**.
+Vẫn chỉ-GMS, nên chưa xong cho thiết bị thực sự không-Play-Services: **nhận dạng hoạt động** (không có
+tương đương framework) và **geofencing** (`GeofencingClient` — cơ chế wake đứng yên), theo dõi bằng
+`TODO(gms-free-geofence)`. `play-services-location` vẫn là dep `implementation`, nên đây là công tắc
+runtime, chưa phải binary không-GMS — cùng đánh đổi mà `expo-location/next` chọn.
+
+> **Được `expo-location/next` của Expo (SDK 58) xác nhận.** Module mới của họ ship một `LocationProvider`
+> Android cắm-thay-được — `.Gms()` (fused của Play Services), `.Android()` (framework `LocationManager`,
+> không cần Play Services) và `.Fallback([...])` (thử theo thứ tự) — xác nhận cả nhu cầu lẫn hình hài của
+> đường không-Play-Services, và là bản tham chiếu được bảo trì để làm nốt nửa geofence/activity.
 
 ---
 

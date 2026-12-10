@@ -49,7 +49,7 @@ wake, HTTP sync, and geofencing (incl. paging). None of those have a counterpart
 | Geofencing / infinite paging | ❌ | ✅ (⚠️ device-unverified) |
 | Durable on-device queue + HTTP sync | ❌ (you persist yourself) | ✅ (⚠️ sync server-unexercised) |
 | Activity recognition + rich event set | ❌ | ✅ |
-| Android provider choice (incl. no Play Services) | ✅ `LocationProvider` | ❌ (FusedLocation only; roadmap #5) |
+| Android provider choice (incl. no Play Services) | ✅ `LocationProvider` | ✅ `locationProvider` ⚠️ framework path device-unverified |
 | iOS continuous path | `CLLocationUpdate.liveUpdates` (17+) | `CLLocationManager` (16.x) → liveUpdates (17+, ⚠️ unverified) |
 | Reverse-geocode / geocode | ✅ | ❌ |
 | Maintenance | Expo core, broadly exercised | pre-1.0, mostly device-unverified (see CLAUDE.md status table) |
@@ -63,6 +63,20 @@ wake, HTTP sync, and geofencing (incl. paging). None of those have a counterpart
 > sync *policy layer* this project exists to provide. The clean long-term shape is this
 > library's policy layer sitting on `liveUpdates` where available — exactly what the iOS tier
 > note below describes.
+
+> **Provider choice (roadmap #5) — now implemented, matching `expo-location/next`.** The config
+> option `locationProvider: 'auto' | 'gms' | 'android'` (Android only, default `'auto'`) selects
+> the source of continuous updates and single fixes. `'auto'` uses Google Play Services'
+> FusedLocationProvider when available and falls back to the framework `LocationManager`
+> otherwise — the same default as `expo-location/next`'s `Fallback([Gms, Android])`; `'gms'`
+> forces Play Services; `'android'` forces the framework provider so tracking runs on a GMS-free
+> device. Like `expo-location/next`, `play-services-location` stays a normal `implementation`
+> dependency, so the choice is **runtime**, not a GMS-free *binary*. The selection
+> (`LocationProvider.choose`) is a pure, JVM-tested function; the framework `LocationManager` path
+> compiles and unit-tests pass, but it is **device-unverified**. One honest limit: **activity
+> recognition and geofencing remain Play-Services-only** (no framework equivalent), so on a truly
+> GMS-free device the activity backstop and the geofence wake are unavailable — continuous
+> delivery works, but stationary→moving wake degrades (`TODO(gms-free-geofence)`).
 
 **Rule of thumb.** If an app needs *"where is the user now / stream while the app is open /
 occasional background fixes,"* reach for `expo-location/next` — it is lighter and tracks the

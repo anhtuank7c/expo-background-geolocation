@@ -70,6 +70,20 @@ export const MotionActivityType = {
 } as const;
 export type MotionActivityType = (typeof MotionActivityType)[keyof typeof MotionActivityType];
 
+/**
+ * Android only. Which location provider backs continuous updates and single
+ * fixes. See {@link Config.locationProvider}.
+ */
+export const LocationProvider = {
+  /** Play Services if available, else the framework LocationManager. */
+  Auto: 'auto',
+  /** Force Google Play Services' FusedLocationProvider (errors if absent). */
+  Gms: 'gms',
+  /** Force the framework LocationManager — runs on a GMS-free device. */
+  Android: 'android',
+} as const;
+export type LocationProvider = (typeof LocationProvider)[keyof typeof LocationProvider];
+
 export const TrackingMode = {
   /** Full location tracking with the motion state machine. */
   Location: 1,
@@ -576,6 +590,16 @@ export interface Config {
   notification?: NotificationConfig;
   /** Android 10+ activity-recognition interval, ms. */
   activityRecognitionInterval?: number;
+  /**
+   * Android only. Which location provider backs continuous updates and single
+   * fixes. `'auto'` (default) uses Google Play Services' FusedLocationProvider
+   * when available and falls back to the framework `LocationManager`; `'gms'`
+   * forces Play Services (errors if absent); `'android'` forces the framework
+   * provider, so tracking runs on a GMS-free device. Activity recognition is
+   * Play-Services-only regardless, so `'android'` relies on the stationary
+   * geofence alone to wake. No-op on iOS.
+   */
+  locationProvider?: LocationProvider;
   /**
    * Prominent disclosure shown before the background-location prompt (a Play
    * requirement). Android only. See {@link BackgroundPermissionRationale}.

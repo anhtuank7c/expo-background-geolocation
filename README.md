@@ -104,7 +104,7 @@ queue and HTTP sync built on top of those same platform APIs.
 | Geofencing (+ infinite paging) | ✅ ⚠️ device-unverified | ❌ |
 | Durable SQLite queue + HTTP sync | ✅ ⚠️ sync server-unexercised | ❌ (persist it yourself) |
 | Activity recognition + rich event set | ✅ | ❌ |
-| Android provider choice (incl. no Play Services) | ❌ (roadmap) | ✅ `LocationProvider` |
+| Android provider choice (incl. no Play Services) | ✅ `locationProvider` ⚠️ framework path device-unverified | ✅ `LocationProvider` |
 | iOS continuous path | `CLLocationManager` (16.x) → `liveUpdates` (17+, ⚠️ unverified) | `CLLocationUpdate.liveUpdates` (17+) |
 | Reverse-geocode / geocode | ❌ | ✅ |
 | Maturity | pre-1.0, mostly device-unverified | Expo core; beta, but broadly exercised |

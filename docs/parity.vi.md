@@ -49,7 +49,7 @@ không-JS, HTTP sync, và geofencing (gồm cả paging). Không thứ nào tron
 | Geofencing / paging vô hạn | ❌ | ✅ (⚠️ chưa verify trên thiết bị) |
 | Hàng đợi bền trên thiết bị + HTTP sync | ❌ (tự lưu trữ) | ✅ (⚠️ sync chưa chạy thật với server) |
 | Nhận dạng hoạt động + bộ event phong phú | ❌ | ✅ |
-| Chọn provider Android (kể cả không Play Services) | ✅ `LocationProvider` | ❌ (chỉ FusedLocation; roadmap #5) |
+| Chọn provider Android (kể cả không Play Services) | ✅ `LocationProvider` | ✅ `locationProvider` ⚠️ đường framework chưa verify trên thiết bị |
 | Đường liên tục iOS | `CLLocationUpdate.liveUpdates` (17+) | `CLLocationManager` (16.x) → liveUpdates (17+, ⚠️ chưa verify) |
 | Reverse-geocode / geocode | ✅ | ❌ |
 | Bảo trì | Expo core, chạy thử rộng rãi | tiền-1.0, phần lớn chưa verify trên thiết bị (xem bảng trạng thái CLAUDE.md) |
@@ -62,6 +62,19 @@ không-JS, HTTP sync, và geofencing (gồm cả paging). Không thứ nào tron
 > không phải *tầng chính sách* phát hiện dừng / geofence / hàng đợi / sync mà dự án này sinh ra để
 > cung cấp. Hình hài dài hạn sạch sẽ là tầng chính sách của thư viện này đặt trên `liveUpdates` ở
 > nơi khả dụng — đúng như ghi chú tier iOS bên dưới mô tả.
+
+> **Chọn provider (roadmap #5) — nay đã hiện thực, khớp với `expo-location/next`.** Option config
+> `locationProvider: 'auto' | 'gms' | 'android'` (chỉ Android, mặc định `'auto'`) chọn nguồn cho
+> cập nhật liên tục và single fix. `'auto'` dùng FusedLocationProvider của Google Play Services khi
+> có và lùi về framework `LocationManager` khi không — cùng mặc định với `Fallback([Gms, Android])`
+> của `expo-location/next`; `'gms'` ép Play Services; `'android'` ép framework để tracking chạy trên
+> thiết bị không-GMS. Như `expo-location/next`, `play-services-location` vẫn là dependency
+> `implementation` thường, nên lựa chọn là **runtime**, không phải binary không-GMS. Phần chọn
+> (`LocationProvider.choose`) là hàm thuần, có test JVM; đường framework `LocationManager` biên dịch
+> và test đơn vị pass, nhưng **chưa verify trên thiết bị**. Một giới hạn trung thực: **nhận dạng hoạt
+> động và geofencing vẫn chỉ-Play-Services** (không có tương đương framework), nên trên thiết bị
+> thực sự không-GMS, backstop hoạt động và wake bằng geofence không khả dụng — giao liên tục vẫn
+> chạy, nhưng wake đứng-yên→chuyển-động suy giảm (`TODO(gms-free-geofence)`).
 
 **Quy tắc chung.** Nếu app cần *"người dùng đang ở đâu lúc này / stream khi app đang mở / thỉnh
 thoảng lấy fix ở background,"* hãy chọn `expo-location/next` — nó nhẹ hơn và bám theo nền tảng.
