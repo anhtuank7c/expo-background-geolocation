@@ -225,6 +225,28 @@ authorization and the `AppDelegate` background-relaunch rebuild are **not yet im
 (roadmap M1 slice 3; `TODO(live-relaunch)`). Until the modern tier has run on hardware, it is
 written code, not a working feature.
 
+> **Cross-check: Expo's own `expo-location/next` (SDK 58) ships this same tier — and confirms
+> the design.** Its iOS path is `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`
+> (iOS 18: `CLServiceSession(.always)`), with significant-change relaunch only on its legacy
+> `CLLocationManager` fallback — the exact split in the table above. Two points fall out of
+> reading its source (`packages/expo-location/ios/next/Position/`):
+> - **Our `onPlatformStationary` hook is the deliberate extra, not a gap.** `expo-location/next`
+>   never reads `CLLocationUpdate.isStationary`; it yields `update.location` and treats the
+>   `nil` of a stationary update as "emit nothing, keep waiting," delegating pause/resume wholly
+>   to the OS. It can afford to — it has no state machine, odometer, `motionchange` event or
+>   stationary audit row. We cannot: `LiveUpdatesDriver` reads `update.isStationary`
+>   (`LiveUpdatesDriver.swift:102`) precisely so the demotion reaches the shared policy and the
+>   wake is observable. A thin binding discards the signal; a tracker must keep it.
+> - **Do not copy their authorization pattern when wiring slice 3.** `expo-location/next` creates
+>   `CLServiceSession(.always)` unconditionally on its background path, with no foreground-start
+>   guard — whereas `CLServiceSession(.always)` can only be *started* in the foreground. Our iOS
+>   18 row keeps that discipline ("started in foreground — not yet wired"); honour it rather than
+>   inherit their unguarded construction.
+>
+> `CLMonitor` scope matches on both sides: on the modern tier it monitors user geofences only
+> (`CLMonitorRegionMonitor.swift:20`), because `liveUpdates` owns stationary detection — which
+> also keeps the `ios-clmonitor-crash` blast radius on the geofencing feature, not core tracking.
+
 > Diagram page: **"iOS tiered strategy"**.
 
 ## What is deliberately not in the architecture

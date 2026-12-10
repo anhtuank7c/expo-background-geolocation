@@ -20,6 +20,58 @@ decade of device-level tuning, not an algorithm.
 
 ---
 
+## Positioning vs. `expo-location/next`
+
+The tables in this document are about the **commercial** SDK this project replaces. But since
+Expo SDK 58 there is a second, closer question every adopter asks first: *why not just use
+Expo's own new module, `expo-location/next`?* The honest answer is that the two sit at
+different levels of the stack.
+
+`expo-location/next` (**beta** as of SDK 58 — Expo's own docs warn "the API might change
+between SDK versions") is a **modern platform binding**: read a fix once (`getPosition`), watch
+while the app is open (`watchPosition`), receive fixes in the background through an
+`expo-task-manager` task (`defineLocationTask` + `LocationUpdatesHandle`), an Android
+foreground-service helper (`ensureBackgroundSessionStarted`), a pluggable Android provider
+(`LocationProvider.Gms()` / `.Android()` / `.Fallback()`), plus geocoding. It carries **no
+tracking policy of its own** — battery behaviour comes from coarse `LocationProfile` presets
+(`DEFAULT`, `FITNESS`, `LOW_POWER`, `AUTOMOTIVE_NAVIGATION`, …), not a motion model.
+
+This library is a **tracking product** built on the same class of platform APIs: a motion
+state machine with stop detection, an odometer, a durable SQLite queue that survives a JS-less
+wake, HTTP sync, and geofencing (incl. paging). None of those have a counterpart in
+`expo-location/next`.
+
+| Concern | `expo-location/next` | this library |
+|---|---|---|
+| One-shot / foreground watch | ✅ `getPosition` / `watchPosition` | ✅ |
+| Background delivery | ✅ task + (Android) foreground session | ✅ |
+| Motion stop-detection + odometer | ❌ (offers power *profiles* instead) | ✅ |
+| Geofencing / infinite paging | ❌ | ✅ (⚠️ device-unverified) |
+| Durable on-device queue + HTTP sync | ❌ (you persist yourself) | ✅ (⚠️ sync server-unexercised) |
+| Activity recognition + rich event set | ❌ | ✅ |
+| Android provider choice (incl. no Play Services) | ✅ `LocationProvider` | ❌ (FusedLocation only; roadmap #5) |
+| iOS continuous path | `CLLocationUpdate.liveUpdates` (17+) | `CLLocationManager` (16.x) → liveUpdates (17+, ⚠️ unverified) |
+| Reverse-geocode / geocode | ✅ | ❌ |
+| Maintenance | Expo core, broadly exercised | pre-1.0, mostly device-unverified (see CLAUDE.md status table) |
+
+> **Two of this library's roadmap items are already shipping in the platform.**
+> `expo-location/next` is built on `CLLocationUpdate.liveUpdates` (this library's iOS roadmap
+> **#1**) and ships a Play-Services-free Android `LocationProvider` (roadmap **#5**, "deferred").
+> That is independent confirmation that both directions are right — and a maintained reference
+> implementation to read rather than invent. It does **not** make this library redundant:
+> `liveUpdates` is the continuous-fix *mechanism*, not the stop-detection / geofence / queue /
+> sync *policy layer* this project exists to provide. The clean long-term shape is this
+> library's policy layer sitting on `liveUpdates` where available — exactly what the iOS tier
+> note below describes.
+
+**Rule of thumb.** If an app needs *"where is the user now / stream while the app is open /
+occasional background fixes,"* reach for `expo-location/next` — it is lighter and tracks the
+platform. If it needs geofencing, an offline-durable queue, motion-aware battery savings, an
+odometer, or server sync that survives process death, that is this library's job and
+`expo-location/next` does not attempt it.
+
+---
+
 ## Geolocation
 
 | Option | Status | Notes |
@@ -51,6 +103,16 @@ decade of device-level tuning, not an algorithm.
 > relaunches the app itself), and the stationary `stationaryRadius` fence is replaced by the
 > platform's own stationary detection. **This tier is written and compiles but is UNVERIFIED
 > on device** — do not read its ✅/🟢 verdicts as device-confirmed on iOS 17+.
+>
+> Expo's own `expo-location/next` (SDK 58) is built on the same `liveUpdates` +
+> `CLBackgroundActivitySession` stack, which confirms the tier — but it **discards**
+> `CLLocationUpdate.isStationary` and leaves pause/resume entirely to the OS, because a thin
+> binding has no state machine, odometer or `motionchange` to feed. Our `LiveUpdatesDriver`
+> reads `isStationary` and routes it through `onPlatformStationary` so the demotion, the
+> odometer segment and the wake audit row survive — the one place this tier deliberately does
+> *more* than `expo-location/next`. See `architecture.md` → "iOS: the platform now does part of
+> our job" for the full cross-check (incl. the `CLServiceSession(.always)` foreground-start
+> caveat their code does not guard).
 
 ## Motion / stop detection
 
