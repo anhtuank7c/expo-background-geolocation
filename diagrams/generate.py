@@ -207,14 +207,14 @@ pages.append(p)
 p = Page("iOS tiered strategy", 1169, 990)
 p.text("iOS — tier by deployment target", 40, 18, 700, 28)
 p.text("Apple moved most of the stationary/moving problem into the platform. The tiering seam (LocationDriver / "
-       "RegionMonitor) is implemented in slices 1a–2b: on iOS 17+ the state machine demotes from hardware controller "
+       "RegionMonitor) is implemented in slices 1a–3a: on iOS 17+ the state machine demotes from hardware controller "
        "to policy engine. The iOS 17/18 paths compile but are UNVERIFIED on device — see roadmap M1.", 40, 44, 1060, 32, SUB)
 
 cols = [("iOS 18+", 235, GREEN), ("iOS 17", 545, BLUE), ("iOS 16.4 – 16.x", 855, GREY)]
 rows = ["Hardware control", "Authorization", "Region monitoring", "Stop detection owned by"]
 cells = [
     ["CLLocationUpdate.liveUpdates (self-pausing)\n→ LiveUpdatesDriver\n(written; UNVERIFIED on device)",
-     "CLServiceSession(.always)\n— started in the FOREGROUND\nNOT YET WIRED (slice 3)",
+     "CLServiceSession(.always)\nheld by LiveUpdatesDriver\n(slice 3, wired; UNVERIFIED)",
      "CLMonitor → CLMonitorRegionMonitor\n(written; UNVERIFIED on device)",
      "the platform"],
     ["CLLocationUpdate.liveUpdates\n+ CLBackgroundActivitySession\n→ LiveUpdatesDriver (written; UNVERIFIED)",

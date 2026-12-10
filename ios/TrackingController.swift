@@ -101,16 +101,16 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   private func resumeAfterRelaunch() {
     log("resuming after relaunch in state \(machine.state.rawValue)")
     if isPlatformManaged {
-      // TODO(live-relaunch): slice 3 rebuilds the liveUpdates loop + background
-      // session (+ iOS 18 CLServiceSession) from the AppDelegate's
-      // didFinishLaunching, which Apple requires to happen early, before JS.
-      // Until then, best-effort restart when the module first initializes:
-      // liveUpdates self-manages pause/resume, so one start covers both states.
-      if machine.state != .stopped {
-        locationDriver.startUpdates(
-          config: config, distanceFilter: machine.effectiveDistanceFilter(speed: nil)
-        )
-      }
+      // Slice 3 (roadmap M1): on iOS 17+ rebuild the liveUpdates loop, its
+      // CLBackgroundActivitySession and (iOS 18+) its CLServiceSession(.always)
+      // right here — reached from the AppDelegate's didFinishLaunching, which
+      // Apple requires to happen early, before the JS bundle loads. One
+      // startUpdates covers both MOVING and STATIONARY because liveUpdates
+      // self-manages pause/resume; the region monitor is rebuilt by
+      // repageGeofences() below. ⚠️ device-UNVERIFIED — see TODO(live-verify).
+      locationDriver.startUpdates(
+        config: config, distanceFilter: machine.effectiveDistanceFilter(speed: nil)
+      )
     } else {
       switch machine.state {
       case .moving:

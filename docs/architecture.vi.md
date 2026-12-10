@@ -218,8 +218,13 @@ foreground đã xác minh trên simulator ban đầu. Tier iOS 17 (`LiveUpdatesD
 `CLMonitorRegionMonitor`) **đã viết và compile trên simulator nhưng CHƯA xác minh trên thiết bị**:
 self-pause/resume, background session, và độ trễ hàng phút của biên `CLMonitor` chỉ có thể thử trên
 iPhone thật. Authorization `CLServiceSession(.always)` của iOS 18 và việc rebuild relaunch trong
-`AppDelegate` **chưa được hiện thực** (roadmap M1 slice 3; `TODO(live-relaunch)`). Cho tới khi tier
-hiện đại chạy trên phần cứng, nó là code đã viết, không phải một tính năng chạy được.
+`AppDelegate` nay **đã nối dây (slice 3):** `resumeAfterRelaunch()` rebuild vòng `liveUpdates`,
+`CLBackgroundActivitySession` và (iOS 18+) `CLServiceSession(.always)` của nó từ `didFinishLaunching`,
+trước JS; `LiveUpdatesDriver` giữ service session suốt phiên. Phần này **compile trên simulator nhưng
+vẫn CHƯA xác minh trên thiết bị** — relaunch, giao hàng background và hành vi session iOS 18 chỉ có thể
+thử trên iPhone thật (`TODO(live-verify)`). Phần hardening còn lại của slice 3 (`@MainActor`, sửa
+`decodeIfPresent` cho Store/Config) là riêng và vẫn còn mở. Cho tới khi tier hiện đại chạy trên phần
+cứng, nó là code đã viết, không phải một tính năng chạy được.
 
 > Trang diagram: **"iOS tiered strategy"**.
 
