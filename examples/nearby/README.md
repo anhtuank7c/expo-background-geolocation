@@ -23,17 +23,35 @@ fan-out across a friend graph** with **privacy as a first-class concern**: you
 only ever see friends who have accepted you, and ghost mode hides your position
 without stopping your own tracking.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/login.png" width="30%" alt="Sign in" />
+  &nbsp;
+  <img src="docs/map.png" width="30%" alt="A friend live on the map" />
+  &nbsp;
+  <img src="docs/ghost.png" width="30%" alt="Ghost mode — sharing paused" />
+</p>
+
+<p align="center"><em>Sign in · a friend live on the map (battery, moving, last-seen) · ghost mode hides the pin and shows "paused"</em></p>
+
+> Captured on the iOS Simulator (iPhone 17) running against the live server — a
+> second user streaming location is shown as the friend "Alice".
+
 ## Two parts
 
 | | What | Verified |
 |---|---|---|
 | [`server/`](./server) | Express + PostGIS + Socket.IO, clean architecture, TS strict; **opt-in Redis scale-out** (adapter + hash/GEO + Streams) | ✅ typecheck, lint, 15 tests; **both modes run against the real stack** — presence fan-out, ghost masking, place events, and a **cross-instance** test (two servers sharing Redis) with uuid idempotency confirmed |
-| [`app/`](./app) | One Expo app: sign in, friend graph, live map, ghost toggle, places; Redux Toolkit + Socket.IO | ⚠️ **typechecks** (`tsc`, real toolchain); **not yet built/run on a device** |
+| [`app/`](./app) | One Expo app: sign in, friend graph, live map, ghost toggle, places; Redux Toolkit + Socket.IO | ⚠️ **UI + live-server path run on the iOS Simulator** against the real server (sign-in, friend graph, live map, ghost — the screenshots above); **unverified:** Android / physical iOS, and the device-side *sharing* path (a library iOS `CLMonitor` crash blocks it on the simulator) |
 
-The honesty split is deliberate and matches the repo's rule: the server is
-exercised here and the app typechecks, but the app's native paths have not been
-run, so they are marked unverified until someone does `npx expo run:ios` /
-`run:android`.
+The honesty split is deliberate and matches the repo's rule. The server is
+exercised here; the app's **viewer** path is now verified running on the iOS
+Simulator against the live server (that's what the screenshots show). What
+remains unverified: Android and a physical iPhone, and the app's own
+location-*sharing* path — the library's iOS geofence monitor currently crashes on
+the simulator (`CLMonitor: "Monitor name is not valid"`) when tracking starts, so
+`startSharing` is not exercised in these runs. See [`app/README.md`](./app/README.md).
 
 ## Quick start
 
