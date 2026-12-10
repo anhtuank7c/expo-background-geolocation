@@ -102,7 +102,8 @@ module của chính Expo, và dự án này — chúng là ba *loại* khác nha
 | Geofencing + paging vô hạn | ✅ (lý do chính người ta trả tiền) | ❌ | ✅ ⚠️ chưa verify trên thiết bị |
 | Hàng đợi SQLite bền + HTTP sync | ✅ | ❌ (tự lưu trữ) | ✅ ⚠️ sync chưa chạy thật với server |
 | Nhận dạng hoạt động | ✅ | ❌ | ✅ |
-| Sống sót sau terminate / boot | ✅ (thế mạnh khó giành được) | relaunch dựa trên task | **ngoài phạm vi** (cố ý) |
+| Phục hồi sau OS-terminate / boot | ✅ (thế mạnh khó giành được) | ✅ (relaunch dựa trên task) | 🟡 đã dựng khung ⚠️ chưa verify trên thiết bị — boot (`startOnBoot`) + memory-kill (`START_STICKY`) của Android đã có; relaunch iOS Legacy đã nối dây, iOS 17+ `TODO(live-relaunch)` |
+| Sống sót sau **user** force-quit | ✅ | ❌ | ❌ **ngoài phạm vi** (cố ý; iOS sẽ cần `CLLocationPushServiceExtension` + server) |
 | Chiến lược native iOS | độc quyền, tinh chỉnh cả thập kỷ | `CLLocationUpdate.liveUpdates` (17+) | chia tier → `liveUpdates` (17+, chưa verify) |
 | Độ chín | nhiều năm trong production, kiểm nghiệm trên OEM, có hỗ trợ trả phí | beta, Expo bảo trì | tiền-1.0, phần lớn chưa verify trên thiết bị (iOS chưa bao giờ chạy trên iPhone thật) |
 
