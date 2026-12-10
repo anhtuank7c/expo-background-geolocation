@@ -355,6 +355,24 @@ On Android the foreground service is not optional in this design — it is the m
 keeps the process alive and keeps the platform's background-start restriction from applying.
 Making it switchable would ship a configuration that silently stops working.
 
+### Reverse-geocode / geocode
+
+A convenience lookup (coordinates ↔ address) with no bearing on tracking: it touches none of the
+state machine, the queue, the wake path or battery. The commercial SDK this project reimplements
+does not offer it either, so it is not a parity gap — the ✅ in the three-way table above belongs
+to `expo-location/next`, and that is the point. An app that wants geocoding should use
+`expo-location`, which is free, better-maintained for that one job, and almost certainly already a
+dependency.
+
+Bundling it would also import problems that are not this library's to own: the platform geocoders
+are rate-limited (iOS `CLGeocoder` ~1 sustained request/min; Android `Geocoder` network-bound and
+throttled) and Android reverse-geocoding is frequently Play-Services-backed (`Geocoder.isPresent()`
+can be `false`), which cuts directly against the GMS-free `locationProvider: 'android'` path.
+
+For the one real use case — showing a human-readable address while tracking — do it app-side on the
+`onLocation` event, or, better for the synced track, **reverse-geocode server-side**: cacheable,
+not per-device rate-limited, and far cheaper at volume.
+
 ---
 
 ## Method and event parity

@@ -350,6 +350,23 @@ Trên Android, foreground service không phải tùy chọn trong thiết kế n
 sống và giữ cho hạn chế background-start của nền tảng không bị áp dụng. Biến nó thành có thể bật/tắt sẽ
 ship ra một cấu hình âm thầm ngừng hoạt động.
 
+### Reverse-geocode / geocode
+
+Một lookup tiện lợi (toạ độ ↔ địa chỉ) chẳng liên quan gì tới tracking: nó không đụng tới state machine,
+hàng đợi, đường wake hay pin. SDK thương mại mà dự án này hiện thực lại cũng không có nó, nên đây không
+phải một lỗ hổng parity — dấu ✅ trong bảng ba bên ở trên là của `expo-location/next`, và đó chính là
+điểm mấu chốt. App nào cần geocoding nên dùng `expo-location`: miễn phí, được bảo trì tốt hơn cho đúng
+việc đó, và gần như chắc chắn đã là một dependency sẵn có.
+
+Gộp nó vào còn kéo theo những vấn đề không thuộc về thư viện này: các geocoder của nền tảng bị giới hạn
+tần suất (iOS `CLGeocoder` ~1 request/phút bền vững; Android `Geocoder` phụ thuộc mạng và bị throttle) và
+reverse-geocoding trên Android thường dựa vào Play Services (`Geocoder.isPresent()` có thể `false`), điều
+này đi ngược trực tiếp với đường không-GMS `locationProvider: 'android'`.
+
+Với ca dùng thực sự duy nhất — hiển thị địa chỉ dễ đọc khi đang tracking — hãy làm phía app trên event
+`onLocation`, hoặc, tốt hơn cho track đã sync, **reverse-geocode phía server**: cache được, không bị giới
+hạn tần suất theo thiết bị, và rẻ hơn nhiều khi ở quy mô lớn.
+
 ---
 
 ## Tương đương về method và event
