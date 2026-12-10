@@ -204,7 +204,7 @@ p.node("Consequences to keep in mind\n"
 pages.append(p)
 
 # ───────────────────────────────── 4. iOS tiered strategy
-p = Page("iOS tiered strategy", 1169, 880)
+p = Page("iOS tiered strategy", 1169, 990)
 p.text("iOS — tier by deployment target", 40, 18, 700, 28)
 p.text("Apple moved most of the stationary/moving problem into the platform. The tiering seam (LocationDriver / "
        "RegionMonitor) is implemented in slices 1a–2b: on iOS 17+ the state machine demotes from hardware controller "
@@ -264,6 +264,16 @@ p.node("Migration note: on the first two tiers the policy half of MotionStateMac
        "input onPlatformStationary(isStationary:) carries the platform's pause/resume into that shared policy "
        "(set via platformManagesMotion); Android never calls it. Keep the twin-file rule holding.",
        40, 820, 1090, 46, NOTE + YELLOW)
+
+p.node("Validated by Expo's own expo-location/next (SDK 58, beta)\n"
+       "Expo's new location module is built on this exact stack — CLLocationUpdate.liveUpdates + "
+       "CLBackgroundActivitySession, CLServiceSession(.always) on iOS 18+, significant-change relaunch only on its "
+       "legacy CLLocationManager fallback — independent confirmation of the tiering above (roadmap #1). One deliberate "
+       "divergence: expo-location/next DISCARDS CLLocationUpdate.isStationary and leaves pause/resume wholly to the OS; "
+       "our LiveUpdatesDriver reads it (→ onPlatformStationary) so motionchange / the odometer segment / the wake audit "
+       "row survive. Caveat: their background path creates CLServiceSession(.always) with NO foreground-start guard — "
+       "see the red note above; keep our discipline.",
+       40, 880, 1090, 96, NOTE + GREEN)
 pages.append(p)
 
 
