@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "bundleIdentifier": "com.example.nearby",
+      "bundleIdentifier": "vn.meohamhoc.nearby",
       "supportsTablet": true,
       "infoPlist": {
         "UIBackgroundModes": ["location"]
@@ -33,7 +33,8 @@
             "negativeAction": "Cancel"
           }
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ]
   }
 }
