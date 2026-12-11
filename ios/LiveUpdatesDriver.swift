@@ -153,10 +153,14 @@ final class LiveUpdatesDriver: LocationDriver {
   }
 
   /// Deliver on the main queue, where the Legacy delegate path already runs.
-  private func deliver(_ body: @escaping (LocationDriverDelegate, LocationDriver) -> Void) {
+  /// `LocationDriverDelegate` is `@MainActor`; the hop to the main queue is what
+  /// makes `MainActor.assumeIsolated` valid here.
+  private func deliver(
+    _ body: @escaping @MainActor (LocationDriverDelegate, LocationDriver) -> Void
+  ) {
     DispatchQueue.main.async { [weak self] in
       guard let self, let delegate = self.driverDelegate else { return }
-      body(delegate, self)
+      MainActor.assumeIsolated { body(delegate, self) }
     }
   }
 

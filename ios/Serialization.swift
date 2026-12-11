@@ -49,9 +49,12 @@ enum Serialization {
       ]
     }
     // Config-level extras (constant metadata on every location) are the base;
-    // per-record extras win on key conflicts. Read from the live config so no
-    // serializer call site changes. enableTimestampMeta adds raw clocks.
-    let config = TrackingController.shared.config
+    // per-record extras win on key conflicts. Read the persisted config (not the
+    // @MainActor controller's in-memory copy) so this stays callable off the main
+    // actor — e.g. from SyncService's background upload — without an isolation
+    // hop; every config mutation saves, so the two are equal. enableTimestampMeta
+    // adds raw clocks.
+    let config = Config.load()
     let merged = config.extras.mapValues(\.value)
       .merging(record.extras ?? [:]) { _, record in record }
     if !merged.isEmpty { out["extras"] = merged }

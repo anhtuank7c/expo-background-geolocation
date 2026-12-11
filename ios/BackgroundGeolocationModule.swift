@@ -7,6 +7,16 @@ import Foundation
 
  As on Android, keep this file free of tracking logic. The module is created and
  destroyed with the React context; tracking is not.
+
+ `TrackingController` is `@MainActor` (slice 3b). Expo's `ModuleDefinition` result
+ builder cannot type-check `@MainActor` closures (it fails with "failed to produce
+ diagnostic"), so instead each body hops to the main actor explicitly:
+ - value-returning `AsyncFunction`s are `async` and wrap their work in
+   `await MainActor.run { … }`;
+ - `Promise`-style and `OnCreate`/`OnDestroy` bodies hop with `Task { @MainActor }`
+   or `DispatchQueue.main.async` + `MainActor.assumeIsolated` (lifecycle hooks run
+   on the JS thread, not main, so a plain `assumeIsolated` would trap).
+ This is the façade half of formalising the "everything on main" invariant.
  */
 public class BackgroundGeolocationModule: Module {
 
@@ -28,56 +38,80 @@ public class BackgroundGeolocationModule: Module {
     )
 
     OnCreate {
-      TrackingController.shared.initializeIfNeeded()
-      TrackingController.shared.eventSink = { [weak self] event, payload in
-        self?.sendEvent(event, payload)
+      // Lifecycle hooks run on the JS thread; dispatch to main, where the
+      // @MainActor controller lives, before touching it.
+      DispatchQueue.main.async { [weak self] in
+        MainActor.assumeIsolated {
+          TrackingController.shared.initializeIfNeeded()
+          TrackingController.shared.eventSink = { [weak self] event, payload in
+            self?.sendEvent(event, payload)
+          }
+        }
       }
     }
 
     OnDestroy {
-      TrackingController.shared.eventSink = nil
+      DispatchQueue.main.async {
+        MainActor.assumeIsolated { TrackingController.shared.eventSink = nil }
+      }
     }
 
     // MARK: Lifecycle
 
-    AsyncFunction("ready") { (config: [String: Any]) -> [String: Any] in
-      TrackingController.shared.initializeIfNeeded()
-      TrackingController.shared.applyConfig(config)
-      return TrackingController.shared.state()
+    AsyncFunction("ready") { (config: [String: Any]) async -> [String: Any] in
+      await MainActor.run {
+        TrackingController.shared.initializeIfNeeded()
+        TrackingController.shared.applyConfig(config)
+        return TrackingController.shared.state()
+      }
     }
 
-    AsyncFunction("setConfig") { (config: [String: Any]) -> [String: Any] in
-      TrackingController.shared.applyConfig(config)
-      return TrackingController.shared.state()
+    AsyncFunction("setConfig") { (config: [String: Any]) async -> [String: Any] in
+      await MainActor.run {
+        TrackingController.shared.applyConfig(config)
+        return TrackingController.shared.state()
+      }
     }
 
-    AsyncFunction("reset") { (config: [String: Any]) -> [String: Any] in
-      TrackingController.shared.resetConfig(config)
-      return TrackingController.shared.state()
+    AsyncFunction("reset") { (config: [String: Any]) async -> [String: Any] in
+      await MainActor.run {
+        TrackingController.shared.resetConfig(config)
+        return TrackingController.shared.state()
+      }
     }
 
-    AsyncFunction("getState") { TrackingController.shared.state() }
-
-    AsyncFunction("start") { () -> [String: Any] in
-      TrackingController.shared.start(trackingMode: 1)
-      return TrackingController.shared.state()
+    AsyncFunction("getState") { () async -> [String: Any] in
+      await MainActor.run { TrackingController.shared.state() }
     }
 
-    AsyncFunction("stop") { () -> [String: Any] in
-      TrackingController.shared.stop()
-      return TrackingController.shared.state()
+    AsyncFunction("start") { () async -> [String: Any] in
+      await MainActor.run {
+        TrackingController.shared.start(trackingMode: 1)
+        return TrackingController.shared.state()
+      }
     }
 
-    AsyncFunction("startGeofences") { () -> [String: Any] in
-      TrackingController.shared.start(trackingMode: 0)
-      return TrackingController.shared.state()
+    AsyncFunction("stop") { () async -> [String: Any] in
+      await MainActor.run {
+        TrackingController.shared.stop()
+        return TrackingController.shared.state()
+      }
+    }
+
+    AsyncFunction("startGeofences") { () async -> [String: Any] in
+      await MainActor.run {
+        TrackingController.shared.start(trackingMode: 0)
+        return TrackingController.shared.state()
+      }
     }
 
     // MARK: Motion
 
-    AsyncFunction("changePace") { (isMoving: Bool) -> [String: Any] in
-      TrackingController.shared.changePace(isMoving)
-      return TrackingController.shared.state()
+    AsyncFunction("changePace") { (isMoving: Bool) async -> [String: Any] in
+      await MainActor.run {
+        TrackingController.shared.changePace(isMoving)
+        return TrackingController.shared.state()
+      }
     }
 
     // MARK: Geolocation
@@ -85,11 +119,13 @@ public class BackgroundGeolocationModule: Module {
     AsyncFunction("getCurrentPosition") { (options: [String: Any], promise: Promise) in
       let timeout = (options["timeout"] as? Double).map { $0 / 1000 }
       let persist = options["persist"] as? Bool ?? true
-      TrackingController.shared.requestSingleFix(timeout: timeout, persist: persist) { record in
-        guard let record else {
-          return promise.reject("E_LOCATION_TIMEOUT", "Could not acquire a location fix")
+      Task { @MainActor in
+        TrackingController.shared.requestSingleFix(timeout: timeout, persist: persist) { record in
+          guard let record else {
+            return promise.reject("E_LOCATION_TIMEOUT", "Could not acquire a location fix")
+          }
+          promise.resolve(Serialization.locationDictionary(record))
         }
-        promise.resolve(Serialization.locationDictionary(record))
       }
     }
 
@@ -102,63 +138,75 @@ public class BackgroundGeolocationModule: Module {
 
     // MARK: Odometer
 
-    AsyncFunction("getOdometer") { TrackingController.shared.odometer }
+    AsyncFunction("getOdometer") { () async -> Double in
+      await MainActor.run { TrackingController.shared.odometer }
+    }
 
-    AsyncFunction("setOdometer") { (value: Double) -> Double in
-      TrackingController.shared.setOdometer(value)
+    AsyncFunction("setOdometer") { (value: Double) async -> Double in
+      await MainActor.run { TrackingController.shared.setOdometer(value) }
     }
 
     // MARK: Geofencing
 
-    AsyncFunction("addGeofence") { (geofence: [String: Any]) -> Bool in
+    AsyncFunction("addGeofence") { (geofence: [String: Any]) async throws -> Bool in
       let record = try Self.geofenceRecord(from: geofence)
-      TrackingController.shared.addGeofences([record])
+      await MainActor.run { TrackingController.shared.addGeofences([record]) }
       return true
     }
 
-    AsyncFunction("addGeofences") { (geofences: [[String: Any]]) -> Bool in
+    AsyncFunction("addGeofences") { (geofences: [[String: Any]]) async throws -> Bool in
       let records = try geofences.map(Self.geofenceRecord(from:))
-      TrackingController.shared.addGeofences(records)
+      await MainActor.run { TrackingController.shared.addGeofences(records) }
       return true
     }
 
-    AsyncFunction("removeGeofence") { (identifier: String) -> Bool in
-      TrackingController.shared.removeGeofences(identifiers: [identifier])
+    AsyncFunction("removeGeofence") { (identifier: String) async -> Bool in
+      await MainActor.run { TrackingController.shared.removeGeofences(identifiers: [identifier]) }
       return true
     }
 
-    AsyncFunction("removeGeofences") { (identifiers: [String]) -> Bool in
-      TrackingController.shared.removeGeofences(identifiers: identifiers)
+    AsyncFunction("removeGeofences") { (identifiers: [String]) async -> Bool in
+      await MainActor.run { TrackingController.shared.removeGeofences(identifiers: identifiers) }
       return true
     }
 
-    AsyncFunction("getGeofences") {
-      TrackingController.shared.locations.geofences().map(Serialization.geofenceDictionary)
+    AsyncFunction("getGeofences") { () async -> [[String: Any]] in
+      await MainActor.run {
+        TrackingController.shared.locations.geofences().map(Serialization.geofenceDictionary)
+      }
     }
 
-    AsyncFunction("getGeofence") { (identifier: String) -> [String: Any]? in
-      TrackingController.shared.locations.geofence(identifier: identifier)
-        .map(Serialization.geofenceDictionary)
+    AsyncFunction("getGeofence") { (identifier: String) async -> [String: Any]? in
+      await MainActor.run {
+        TrackingController.shared.locations.geofence(identifier: identifier)
+          .map(Serialization.geofenceDictionary)
+      }
     }
 
-    AsyncFunction("geofenceExists") { (identifier: String) -> Bool in
-      TrackingController.shared.locations.geofence(identifier: identifier) != nil
+    AsyncFunction("geofenceExists") { (identifier: String) async -> Bool in
+      await MainActor.run {
+        TrackingController.shared.locations.geofence(identifier: identifier) != nil
+      }
     }
 
     // MARK: Persistence
 
-    AsyncFunction("getLocations") { (query: [String: Any]) -> [[String: Any]] in
-      TrackingController.shared.locations.query(
-        start: (query["start"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) },
-        end: (query["end"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) },
-        limit: query["limit"] as? Int,
-        descending: (query["order"] as? String)?.uppercased() == "DESC"
-      ).map(Serialization.locationDictionary)
+    AsyncFunction("getLocations") { (query: [String: Any]) async -> [[String: Any]] in
+      await MainActor.run {
+        TrackingController.shared.locations.query(
+          start: (query["start"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) },
+          end: (query["end"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) },
+          limit: query["limit"] as? Int,
+          descending: (query["order"] as? String)?.uppercased() == "DESC"
+        ).map(Serialization.locationDictionary)
+      }
     }
 
-    AsyncFunction("getCount") { TrackingController.shared.locations.count() }
+    AsyncFunction("getCount") { () async -> Int in
+      await MainActor.run { TrackingController.shared.locations.count() }
+    }
 
-    AsyncFunction("insertLocation") { (location: [String: Any]) -> String in
+    AsyncFunction("insertLocation") { (location: [String: Any]) async -> String in
       let coords = location["coords"] as? [String: Any] ?? [:]
       let record = LocationRecord(
         timestamp: Date(),
@@ -167,49 +215,58 @@ public class BackgroundGeolocationModule: Module {
         accuracy: coords["accuracy"] as? Double ?? 0,
         extras: location["extras"] as? [String: Any]
       )
-      return TrackingController.shared.locations.insert(record)
+      return await MainActor.run { TrackingController.shared.locations.insert(record) }
     }
 
-    AsyncFunction("destroyLocation") { (uuid: String) -> Bool in
-      TrackingController.shared.locations.delete(uuids: [uuid])
+    AsyncFunction("destroyLocation") { (uuid: String) async -> Bool in
+      await MainActor.run { TrackingController.shared.locations.delete(uuids: [uuid]) }
       return true
     }
 
-    AsyncFunction("destroyLocations") { () -> Bool in
-      TrackingController.shared.locations.deleteAll()
+    AsyncFunction("destroyLocations") { () async -> Bool in
+      await MainActor.run { TrackingController.shared.locations.deleteAll() }
       return true
     }
 
     AsyncFunction("sync") { (promise: Promise) in
-      TrackingController.shared.syncNow { uploaded in
-        promise.resolve(uploaded.map(Serialization.locationDictionary))
+      Task { @MainActor in
+        TrackingController.shared.syncNow { uploaded in
+          promise.resolve(uploaded.map(Serialization.locationDictionary))
+        }
       }
     }
 
     // MARK: Permissions & device
 
     AsyncFunction("requestPermission") { (permission: String?, promise: Promise) in
-      let engine = TrackingController.shared.engine
       if permission == "motion" {
         // CoreMotion prompts on first use; there is no explicit request API.
         return promise.resolve(3)
       }
-      let wantsAlways = TrackingController.shared.config.locationAuthorizationRequest != "WhenInUse"
-      engine.requestAuthorization(always: wantsAlways)
-      // The delegate callback is what actually reports the outcome; resolve
-      // with the current value and let JS subscribe to `providerchange` for
-      // the transition. Resolving only on the callback deadlocks when the user
-      // has already answered and iOS does not re-prompt.
-      promise.resolve(TrackingController.shared.providerState()["status"] ?? 0)
-    }
-
-    AsyncFunction("requestTemporaryFullAccuracy") { (purpose: String, promise: Promise) in
-      TrackingController.shared.engine.requestTemporaryFullAccuracy(purposeKey: purpose) {
-        promise.resolve($0)
+      Task { @MainActor in
+        let engine = TrackingController.shared.engine
+        let wantsAlways =
+          TrackingController.shared.config.locationAuthorizationRequest != "WhenInUse"
+        engine.requestAuthorization(always: wantsAlways)
+        // The delegate callback is what actually reports the outcome; resolve
+        // with the current value and let JS subscribe to `providerchange` for
+        // the transition. Resolving only on the callback deadlocks when the user
+        // has already answered and iOS does not re-prompt.
+        promise.resolve(TrackingController.shared.providerState()["status"] ?? 0)
       }
     }
 
-    AsyncFunction("getProviderState") { TrackingController.shared.providerState() }
+    AsyncFunction("requestTemporaryFullAccuracy") { (purpose: String, promise: Promise) in
+      Task { @MainActor in
+        TrackingController.shared.engine.requestTemporaryFullAccuracy(purposeKey: purpose) {
+          promise.resolve($0)
+        }
+      }
+    }
+
+    AsyncFunction("getProviderState") { () async -> [String: Any] in
+      await MainActor.run { TrackingController.shared.providerState() }
+    }
 
     AsyncFunction("getSensors") { () -> [String: Any] in
       [
