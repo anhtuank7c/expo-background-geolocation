@@ -10,7 +10,7 @@ Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nh�
 | Milestone | Trạng thái | Ghi chú |
 |---|---|---|
 | Phase 0 — chuẩn bị | ✅ xong | TS compile; Android build + chạy trên máy thật; iOS build + chạy trên simulator; `example/` chạy; đã có harness unit-test JVM cho `MotionStateMachine` (`:expo-background-geolocation:testDebugUnitTest`) |
-| M1 — Viết lại iOS theo tier (CoreLocation hiện đại) | 🟡 đang làm | Chia thành 4 PR. ✅ **1a**: input twin `onPlatformStationary()` + harness unit-test Kotlin (9 test pass). ✅ **1b**: seam `LocationDriver`/`RegionMonitor` — controller áp dụng effect qua protocol; `LocationEngine`/`GeofenceEngine` là bản Legacy. 🟡 **2a** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + tier iOS-17 — machine hạ xuống policy qua `platformManagesMotion` (cờ twin), nối `onPlatformStationary` với pause/resume của nền tảng, `apply()` bỏ qua effect phần cứng ở tier managed. 🟡 **2b** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `CLMonitorRegionMonitor` — geofence người dùng chạy trên `CLMonitor` cho iOS 17+ (một monitor có tên sống lâu, đăng ký `events` một lần duy nhất có chống tạo trùng do actor reentrancy, giới hạn 20 vùng → ghi log `.unmonitored`, tự lọc vào/ra theo từng fence vì `CLMonitor` không có sẵn); sự kiện biên giao qua `RegionMonitorDelegate`. Thêm/xóa geofence được chuyển khỏi façade module vào `TrackingController` (bất biến #1) để luôn đi qua monitor theo tier. ✅ **4** docs/diagram: viết lại phần iOS trong `architecture.md` từ "dự kiến" sang đã-hiện-thực-nhưng-CHƯA-xác-minh (seam, conformer theo từng tier, trạng thái trung thực), thêm callout tier iOS trong `parity.md` (ngữ nghĩa option ở tier hiện đại + chưa xác minh), tạo lại trang 4 "iOS tiered strategy" (tên conformer, các phần còn thiếu của slice 3, input twin) — EN + VI. Còn lại: **3** `CLServiceSession` + relaunch (`TODO(live-relaunch)`) + `@MainActor` + sửa Store/Config (iOS 18+) — slice cuối cùng còn lại, phụ thuộc iPhone. Cũng xử lý `TODO(oem-wake)`. Tier 17/18 cần **iPhone thật** để xác minh (`TODO(live-verify)`) |
+| M1 — Viết lại iOS theo tier (CoreLocation hiện đại) | 🟡 đang làm | Chia thành 4 PR. ✅ **1a**: input twin `onPlatformStationary()` + harness unit-test Kotlin (9 test pass). ✅ **1b**: seam `LocationDriver`/`RegionMonitor` — controller áp dụng effect qua protocol; `LocationEngine`/`GeofenceEngine` là bản Legacy. 🟡 **2a** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + tier iOS-17 — machine hạ xuống policy qua `platformManagesMotion` (cờ twin), nối `onPlatformStationary` với pause/resume của nền tảng, `apply()` bỏ qua effect phần cứng ở tier managed. 🟡 **2b** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `CLMonitorRegionMonitor` — geofence người dùng chạy trên `CLMonitor` cho iOS 17+ (một monitor có tên sống lâu, đăng ký `events` một lần duy nhất có chống tạo trùng do actor reentrancy, giới hạn 20 vùng → ghi log `.unmonitored`, tự lọc vào/ra theo từng fence vì `CLMonitor` không có sẵn); sự kiện biên giao qua `RegionMonitorDelegate`. Thêm/xóa geofence được chuyển khỏi façade module vào `TrackingController` (bất biến #1) để luôn đi qua monitor theo tier. ✅ **4** docs/diagram: viết lại phần iOS trong `architecture.md` từ "dự kiến" sang đã-hiện-thực-nhưng-CHƯA-xác-minh (seam, conformer theo từng tier, trạng thái trung thực), thêm callout tier iOS trong `parity.md` (ngữ nghĩa option ở tier hiện đại + chưa xác minh), tạo lại trang 4 "iOS tiered strategy" (tên conformer, các phần còn thiếu của slice 3, input twin) — EN + VI. 🟡 **3a** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): relaunch background nay là hạng nhất — `resumeAfterRelaunch()` rebuild vòng `liveUpdates` + `CLBackgroundActivitySession` + (iOS 18+) `CLServiceSession(.always)` từ `didFinishLaunching`, trước JS; `LiveUpdatesDriver` giữ service session suốt phiên (`TODO(live-relaunch)` đã xử lý). Còn lại: **3b** `@MainActor` + sửa `decodeIfPresent` cho Store/Config (iOS 18+). Cũng xử lý `TODO(oem-wake)`. Tier 17/18 cần **iPhone thật** để xác minh (`TODO(live-verify)`) |
 | M2 — Geofence paging ("infinite geofencing") | 🟡 đã làm, ⚠️ CHƯA verify thiết bị | Chia 2 PR. ✅ **1**: `GeofencePager` — lớp quyết định thuần (cặp song sinh): N gần nhất + proximity fence tự tính bán kính + diff on/off, 7 test JVM. ✅ **2**: ghép vào cả hai `TrackingController` — `repageGeofences()` đăng ký tập đã page, ra khỏi proximity fence thì re-page (không cần JS, invariant #4), phát `geofenceschange`; tập id đang giám sát được lưu bền (SharedPreferences/UserDefaults) để sống qua process death; add/remove geofence định tuyến qua controller (invariant #1); `GeofenceEngine.sync` legacy của iOS giờ reconcile để khớp tầng CLMonitor. Đã verify biên dịch cả hai nền tảng. Knob `geofenceProximityRadius` cố ý **không** expose — bán kính được tính tới mép của geofence chưa giám sát gần nhất (đảm bảo mạnh hơn bán kính cố định). Còn lại: bài đi bộ ~500 fence trên phần cứng (`TODO(paging-verify)`); wake khi ra khỏi proximity chịu chung rủi ro OEM chặn broadcast / trễ region 3–5 phút như phần còn lại của đường geofence |
 | M3 — Android headless JS | ⬜ chưa bắt đầu | `HeadlessDispatcher` còn stub; `TODO(headless)` ×2 |
 | M4 — Cheap parity wins | 🟡 đang làm | ✅ `isAutoStartEnabled()`. Còn lại: ~18 option config, bước disclosure cho `requestPermission`, docs `enableBackgroundLocation:false` là đường chính, bộ lọc speed-jump (`TODO(speed-jump)` ×2) |
@@ -20,12 +20,48 @@ Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nh�
 **Khoảng trống kiểm chứng** (không phải milestone — theo dõi tính trung thực, xem [CLAUDE.md](../CLAUDE.md)):
 
 - ⬜ Phân phối nền/suspended trên iOS trên **iPhone thật** (iOS mới chỉ chạy simulator)
-- ⬜ Đường `liveUpdates` iOS 17+ (slice 2a) — đã viết, compile trên sim, **chưa chạy trên thiết bị**; self-pause/resume và background session không thể thử trên simulator (`TODO(live-verify)`, `TODO(live-relaunch)`)
+- ⬜ Đường `liveUpdates` iOS 17+ (slice 2a) — đã viết, compile trên sim, **chưa chạy trên thiết bị**; self-pause/resume, background session và relaunch background (slice 3, nay đã nối dây) không thể thử trên simulator (`TODO(live-verify)`)
 - ⬜ Region monitoring `CLMonitor` iOS 17+ (slice 2b) — đã viết, compile trên sim, **chưa chạy trên thiết bị**; sự kiện qua biên có độ trễ 3–5 phút (tệ hơn trên simulator) và cần **iPhone thật** để xác nhận một fence thực sự kích hoạt (`TODO(live-verify)`)
 - ⬜ Đường `CMMotionActivityManager → onActivity` trên iOS (cần thiết bị; nửa persistence đã kiểm chứng trên sim)
 - ⬜ **HTTP sync** đầu-cuối (chưa nối server)
 
 > Không nằm trong roadmap đánh số nhưng **đã xong + kiểm chứng**: các audit row `event` (`motionchange`/`geofence`/`activitychange`) và luồng battery-optimization / OEM auto-start. Xem bảng trạng thái trong CLAUDE.md.
+
+### Xác minh iOS trên thiết bị thật với Apple ID *miễn phí*
+
+**Không** cần tài khoản Apple Developer Program trả phí ($99/năm) để đóng các khoảng trống xác minh
+iOS ở trên. Một Apple ID miễn phí + provisioning "personal team" của Xcode là đủ để chạy lên iPhone
+của chính bạn, và đủ cho mọi thứ cần xác minh ở đây — vì background location dựa trên một background
+mode trong `Info.plist` (config plugin đã khai báo sẵn) cộng với một quyền runtime, **không** dựa
+trên entitlement trả phí.
+
+Những gì tài khoản miễn phí chặn: Push Notifications, App Groups, iCloud, Associated Domains, và
+location **push** service extension (`CLLocationPushServiceExtension`). Chỉ cái cuối liên quan tới ta,
+và nó phục vụ đường sống sót sau **force-quit** — vốn là anti-goal cố ý (xem `parity.md`), nên không
+có mục nào trong danh sách xác minh slice 2/3 bị chặn. `liveUpdates`, `CLBackgroundActivitySession`,
+`CLServiceSession(.always)`, geofencing `CLMonitor` và OS background-relaunch đều ký và chạy được.
+
+Các bước (dùng harness dev-build trong `example/`):
+
+1. Thêm Apple ID trong Xcode → Settings → Accounts (miễn phí; không cần đăng ký).
+2. Mở `example/ios/bggeoexample.xcworkspace`, chọn target `bggeoexample` →
+   Signing & Capabilities → "Automatically manage signing" → Team = *(Tên bạn) (Personal Team)*.
+   Xcode có thể cần đổi bundle id cho duy nhất.
+3. Từ `example/`: `npx expo run:ios --device`, rồi chọn thiết bị thật.
+4. Trên điện thoại: Settings → General → VPN & Device Management → tin cậy chứng chỉ developer.
+
+Những lưu ý quan trọng cho đúng các test này:
+
+- **Hết hạn sau 7 ngày.** Provisioning profile miễn phí ngừng mở app sau 7 ngày. Ổn cho một phiên
+  test; không ổn cho soak nhiều tuần không giám sát.
+- **Rút cáp trước khi test relaunch.** Debugger của Xcode giữ app sống và che mất hành vi thật
+  suspend → terminate → OS-relaunch (`TODO(live-verify)`). Mở app từ màn hình chính, rút cáp, để nó
+  tự background/suspend.
+- **Đọc kết quả từ SQLite, không phải UI** — cùng cách dùng trên Android. Lấy app container qua
+  Xcode → Window → Devices and Simulators → thiết bị → app → "Download Container", và soi các hàng
+  `location` (`event`, `geofence_*`, `is_moving`, timestamp). Log trực tiếp qua Console.app, lọc theo app.
+
+Đây là thứ lật hàng OS-terminate/boot trong `parity.md` từ 🟡 sang ✅.
 
 ## Context
 

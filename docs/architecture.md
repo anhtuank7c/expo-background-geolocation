@@ -221,9 +221,14 @@ originally sim-verified foreground path. The iOS 17 tier (`LiveUpdatesDriver`,
 `CLMonitorRegionMonitor`) is **written and compiles on the simulator but is UNVERIFIED on
 device**: self-pause/resume, the background session, and `CLMonitor`'s minutes-long boundary
 latency can only be exercised on a physical iPhone. The iOS 18 `CLServiceSession(.always)`
-authorization and the `AppDelegate` background-relaunch rebuild are **not yet implemented**
-(roadmap M1 slice 3; `TODO(live-relaunch)`). Until the modern tier has run on hardware, it is
-written code, not a working feature.
+authorization and the `AppDelegate` background-relaunch rebuild are now **wired (slice 3):**
+`resumeAfterRelaunch()` rebuilds the `liveUpdates` loop, its `CLBackgroundActivitySession` and
+(iOS 18+) its `CLServiceSession(.always)` from `didFinishLaunching`, before JS;
+`LiveUpdatesDriver` holds the service session for the whole session. This **compiles on the
+simulator but is still UNVERIFIED on device** — relaunch, background delivery and the iOS 18
+session behaviour can only be exercised on a physical iPhone (`TODO(live-verify)`). The remaining
+slice-3 hardening (`@MainActor`, Store/Config `decodeIfPresent`) is separate and still open. Until
+the modern tier has run on hardware, it is written code, not a working feature.
 
 > **Cross-check: Expo's own `expo-location/next` (SDK 58) ships this same tier — and confirms
 > the design.** Its iOS path is `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`

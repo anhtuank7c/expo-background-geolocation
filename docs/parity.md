@@ -104,7 +104,7 @@ reimplements, Expo's own module, and this project — they are three different *
 | Geofencing + infinite paging | ✅ (the main reason people pay) | ❌ | ✅ ⚠️ device-unverified |
 | Durable SQLite queue + HTTP sync | ✅ | ❌ (you persist yourself) | ✅ ⚠️ sync server-unexercised |
 | Activity recognition | ✅ | ❌ | ✅ |
-| OS-terminate / boot recovery | ✅ (a hard-won strength) | ✅ (task-based relaunch) | 🟡 scaffolded ⚠️ device-unverified — Android boot (`startOnBoot`) + memory-kill (`START_STICKY`) built; iOS Legacy relaunch wired, iOS 17+ `TODO(live-relaunch)` |
+| OS-terminate / boot recovery | ✅ (a hard-won strength) | ✅ (task-based relaunch) | 🟡 scaffolded ⚠️ device-unverified — Android boot (`startOnBoot`) + memory-kill (`START_STICKY`) built; iOS relaunch wired on all tiers (Legacy + 17/18 `liveUpdates` rebuild incl. `CLServiceSession`) |
 | Survives **user** force-quit | ✅ | ❌ | ❌ **out of scope** (deliberate; iOS would need a `CLLocationPushServiceExtension` + server) |
 | iOS native strategy | proprietary, tuned over a decade | `CLLocationUpdate.liveUpdates` (17+) | tiered → `liveUpdates` (17+, unverified) |
 | Maturity | years in production, OEM-battle-tested, paid support | beta, Expo-maintained | pre-1.0, mostly device-unverified (iOS never on a physical iPhone) |

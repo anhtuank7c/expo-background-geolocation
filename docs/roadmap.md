@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started. **Update this table in 
 | Milestone | Status | Notes |
 |---|---|---|
 | Phase 0 — prerequisites | ✅ done | TS compiles; Android builds + runs on a real device; iOS builds + runs on a simulator; `example/` runs; JVM unit-test harness for `MotionStateMachine` now in place (`:expo-background-geolocation:testDebugUnitTest`) |
-| M1 — Tiered iOS rewrite (modern CoreLocation) | 🟡 in progress | Sliced into 4 PRs. ✅ **1a**: `onPlatformStationary()` twin input + Kotlin unit-test harness (9 tests green). ✅ **1b**: `LocationDriver`/`RegionMonitor` seam — controller drives effects through protocols; `LocationEngine`/`GeofenceEngine` are the Legacy conformers. 🟡 **2a** (⚠️ compiles on sim, **UNVERIFIED on device**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + iOS-17 tiering — machine demoted to policy via `platformManagesMotion` (twin flag), `onPlatformStationary` wired to the platform's pause/resume, `apply()` ignores hardware effects on the managed tier. 🟡 **2b** (⚠️ compiles on sim, **UNVERIFIED on device**): `CLMonitorRegionMonitor` — user geofences on `CLMonitor` for iOS 17+ (one long-lived named monitor, single `events` subscription guarded against actor-reentrant creation, 20-region cap → `.unmonitored` logged, per-fence entry/exit filtering since `CLMonitor` has none); boundaries delivered via `RegionMonitorDelegate`. Geofence add/remove moved out of the module façade into `TrackingController` (invariant #1) so it always routes through the tiered monitor. ✅ **4** docs/diagram: `architecture.md` iOS section rewritten from "planned" to implemented-but-UNVERIFIED (seam, per-tier conformers, honesty status), `parity.md` iOS-tier callout (modern-tier option semantics + unverified), diagram page 4 "iOS tiered strategy" regenerated (conformer names, slice-3 gaps, twin input) — EN + VI. Left: **3** `CLServiceSession` + relaunch (`TODO(live-relaunch)`) + `@MainActor` + Store/Config fixes (iOS 18+) — the one remaining slice, iPhone-gated. Also resolves `TODO(oem-wake)`. Tiers 17/18 need a **physical iPhone** to verify (`TODO(live-verify)`) |
+| M1 — Tiered iOS rewrite (modern CoreLocation) | 🟡 in progress | Sliced into 4 PRs. ✅ **1a**: `onPlatformStationary()` twin input + Kotlin unit-test harness (9 tests green). ✅ **1b**: `LocationDriver`/`RegionMonitor` seam — controller drives effects through protocols; `LocationEngine`/`GeofenceEngine` are the Legacy conformers. 🟡 **2a** (⚠️ compiles on sim, **UNVERIFIED on device**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + iOS-17 tiering — machine demoted to policy via `platformManagesMotion` (twin flag), `onPlatformStationary` wired to the platform's pause/resume, `apply()` ignores hardware effects on the managed tier. 🟡 **2b** (⚠️ compiles on sim, **UNVERIFIED on device**): `CLMonitorRegionMonitor` — user geofences on `CLMonitor` for iOS 17+ (one long-lived named monitor, single `events` subscription guarded against actor-reentrant creation, 20-region cap → `.unmonitored` logged, per-fence entry/exit filtering since `CLMonitor` has none); boundaries delivered via `RegionMonitorDelegate`. Geofence add/remove moved out of the module façade into `TrackingController` (invariant #1) so it always routes through the tiered monitor. ✅ **4** docs/diagram: `architecture.md` iOS section rewritten from "planned" to implemented-but-UNVERIFIED (seam, per-tier conformers, honesty status), `parity.md` iOS-tier callout (modern-tier option semantics + unverified), diagram page 4 "iOS tiered strategy" regenerated (conformer names, slice-3 gaps, twin input) — EN + VI. 🟡 **3a** (⚠️ compiles on sim, **UNVERIFIED on device**): background relaunch now first-class — `resumeAfterRelaunch()` rebuilds the `liveUpdates` loop + `CLBackgroundActivitySession` + (iOS 18+) `CLServiceSession(.always)` from `didFinishLaunching`, before JS; `LiveUpdatesDriver` holds the service session for the whole session (`TODO(live-relaunch)` resolved). Left: **3b** `@MainActor` + Store/Config `decodeIfPresent` fixes (iOS 18+). Also resolves `TODO(oem-wake)`. Tiers 17/18 need a **physical iPhone** to verify (`TODO(live-verify)`) |
 | M2 — Geofence paging ("infinite geofencing") | 🟡 landed, ⚠️ device-UNVERIFIED | Sliced into 2 PRs. ✅ **1**: `GeofencePager` — pure twin decision layer (nearest-N + auto-sized proximity fence + on/off diff), 7 JVM tests. ✅ **2**: wired into both `TrackingController`s — `repageGeofences()` registers the paged set, proximity-fence exit re-pages (no JS, invariant #4), emits `geofenceschange`; monitored-id set persisted (SharedPreferences/UserDefaults) to survive process death; geofence add/remove routed through the controller (invariant #1); legacy iOS `GeofenceEngine.sync` now reconciles to match the CLMonitor tier. Compile-verified both platforms. `geofenceProximityRadius` knob intentionally **not** exposed — the radius is computed to the nearest unmonitored fence's edge (a stronger guarantee than a fixed radius). Left: a ~500-fence walk-out on hardware (`TODO(paging-verify)`); the proximity-exit wake shares the OEM-suppression / 3–5 min region-latency risk of the rest of the geofence path |
 | M3 — Android headless JS | ⬜ not started | `HeadlessDispatcher` stub; `TODO(headless)` ×2 |
 | M4 — Cheap parity wins | 🟡 in progress | ✅ `isAutoStartEnabled()`. Left: ~18 config options, `requestPermission` disclosure step, `enableBackgroundLocation:false` primary-path docs, speed-jump filter (`TODO(speed-jump)` ×2) |
@@ -20,12 +20,49 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started. **Update this table in 
 **Verification gaps** (not milestones — honesty-tracked, see [CLAUDE.md status](../CLAUDE.md)):
 
 - ⬜ iOS background/suspended delivery on a **physical iPhone** (iOS has only run on a simulator)
-- ⬜ iOS 17+ `liveUpdates` path (slice 2a) — written, compiles on the sim, **never run on a device**; the self-pause/resume and background session can't be exercised on a simulator (`TODO(live-verify)`, `TODO(live-relaunch)`)
+- ⬜ iOS 17+ `liveUpdates` path (slice 2a) — written, compiles on the sim, **never run on a device**; the self-pause/resume, background session and background relaunch (slice 3, now wired) can't be exercised on a simulator (`TODO(live-verify)`)
 - ⬜ iOS 17+ `CLMonitor` region monitoring (slice 2b) — written, compiles on the sim, **never run on a device**; boundary crossings have 3–5 min latency (worse on the simulator) and need a **physical iPhone** to confirm a fence actually fires (`TODO(live-verify)`)
 - ⬜ iOS `CMMotionActivityManager → onActivity` **delivery** (needs a device; persistence twin is sim-verified)
 - ⬜ **HTTP sync** end to end (no server wired)
 
 > Not on the numbered roadmap but **done + verified**: the `event` audit rows (`motionchange`/`geofence`/`activitychange`) and the battery-optimization / OEM auto-start reliability flow. See the CLAUDE.md status table.
+
+### Verifying iOS on a physical device with a *free* Apple ID
+
+A paid Apple Developer Program membership ($99/yr) is **not** required to close the iOS
+verification gaps above. A free Apple ID + Xcode "personal team" provisioning can deploy to your
+own iPhone, and it is enough for everything that needs verifying here — because background location
+rides on an `Info.plist` background mode (which the config plugin already sets) plus a runtime
+permission, **not** on a paid entitlement.
+
+What a free account gates: Push Notifications, App Groups, iCloud, Associated Domains, and the
+location **push** service extension (`CLLocationPushServiceExtension`). Only the last matters to us,
+and it backs the **force-quit** survival route — which is an explicit anti-goal (see `parity.md`), so
+nothing on the slice-2/3 verification list is blocked. `liveUpdates`, `CLBackgroundActivitySession`,
+`CLServiceSession(.always)`, `CLMonitor` geofencing and OS background-relaunch all sign and run.
+
+Steps (this repo's `example/` dev-build harness):
+
+1. Add your Apple ID in Xcode → Settings → Accounts (free; no enrollment).
+2. Open `example/ios/bggeoexample.xcworkspace`, select the `bggeoexample` target →
+   Signing & Capabilities → "Automatically manage signing" → Team = *(Your Name) (Personal Team)*.
+   Xcode may need to make the bundle id unique.
+3. From `example/`: `npx expo run:ios --device`, then pick the physical device.
+4. On the phone: Settings → General → VPN & Device Management → trust the developer certificate.
+
+Caveats that matter for these specific tests:
+
+- **7-day expiry.** Free provisioning profiles stop launching the app after 7 days. Fine for a test
+  session; not for a multi-week unattended soak.
+- **Unplug before testing relaunch.** The Xcode debugger keeps the app alive and masks the real
+  suspend → terminate → OS-relaunch behaviour (`TODO(live-verify)`). Launch from the home screen,
+  unplug, and let it background/suspend naturally.
+- **Read results from SQLite, not the UI** — same method used on Android. Pull the app container via
+  Xcode → Window → Devices and Simulators → your device → the app → "Download Container", and inspect
+  the `location` rows (`event`, `geofence_*`, `is_moving`, timestamps). Live logs via Console.app,
+  filtered to the app.
+
+This is what flips the `parity.md` OS-terminate/boot row from 🟡 to ✅.
 
 ## Context
 

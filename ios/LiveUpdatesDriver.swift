@@ -31,6 +31,11 @@ import Foundation
    to match where the Legacy `CLLocationManagerDelegate` path already runs.
  - Significant-change is a no-op: liveUpdates relaunches a terminated app itself,
    which is the job the significant-change backstop does on the Legacy tier.
+ - On iOS 18+ a `CLServiceSession(.always)` is held alongside the background
+   session (roadmap M1 slice 3). It is the authorization mechanism that lets
+   `liveUpdates` keep delivering in the background and relaunch the app; without
+   it, iOS 18 withholds background delivery. See `startUpdates` for why creating
+   it on a background relaunch is valid despite the "foreground-start" rule.
  */
 @available(iOS 17.0, *)
 final class LiveUpdatesDriver: LocationDriver {
@@ -39,6 +44,10 @@ final class LiveUpdatesDriver: LocationDriver {
 
   private var updatesTask: Task<Void, Never>?
   private var backgroundSession: CLBackgroundActivitySession?
+  /// Invalidation closure for the iOS 18+ `CLServiceSession(.always)`. Stored as
+  /// a closure so the iOS-18-only type is never a stored property on this
+  /// iOS-17-available class.
+  private var invalidateServiceSession: (() -> Void)?
 
   private var liveConfiguration: CLLocationUpdate.LiveConfiguration = .default
   /// Software distance filter (metres); liveUpdates has none of its own.
@@ -58,6 +67,23 @@ final class LiveUpdatesDriver: LocationDriver {
     // backgrounds. One session covers the whole tracking session.
     backgroundSession = CLBackgroundActivitySession()
 
+    // iOS 18+: hold a CLServiceSession(.always) for the whole tracking session.
+    // It declares the app's ongoing intent to use Always authorization, which
+    // iOS 18 requires for liveUpdates to keep delivering — and to relaunch us —
+    // in the background.
+    //
+    // The "CLServiceSession(.always) can only be *started* in the foreground"
+    // rule is about the authorization *prompt*: creating a session when Always
+    // is ALREADY granted does not prompt and is valid in the background. We only
+    // reach startUpdates with a tracking session active — a fresh start() runs in
+    // the foreground, and a background relaunch happens only when a prior session
+    // (hence Always) existed — so the session is always created against
+    // already-granted Always. This is why slice 3's relaunch path is safe.
+    if #available(iOS 18.0, *), invalidateServiceSession == nil {
+      let session = CLServiceSession(authorization: .always)
+      invalidateServiceSession = { session.invalidate() }
+    }
+
     let configuration = liveConfiguration
     updatesTask = Task { [weak self] in
       do {
@@ -76,6 +102,8 @@ final class LiveUpdatesDriver: LocationDriver {
     updatesTask = nil
     backgroundSession?.invalidate()
     backgroundSession = nil
+    invalidateServiceSession?()
+    invalidateServiceSession = nil
     lastAccepted = nil
     wasStationary = false
   }
