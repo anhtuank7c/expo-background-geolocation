@@ -8,10 +8,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "bundleIdentifier": "com.example.fooddelivery",
+      "bundleIdentifier": "vn.meohamhoc.fooddelivery",
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": ["location"]
+        "UIBackgroundModes": ["location"],
+        "NSSupportsLiveActivities": true
       }
     },
     "android": {
@@ -34,7 +35,8 @@
           }
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      "@bacons/apple-targets"
     ]
   }
 }

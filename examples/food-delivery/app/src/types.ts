@@ -60,3 +60,11 @@ export interface OrderTracking {
   order: Order;
   snapshot: TrackingSnapshot | null;
 }
+
+export interface AvailableOrders {
+  orders: Order[];
+}
+
+export interface ActiveOrder {
+  order: Order | null;
+}

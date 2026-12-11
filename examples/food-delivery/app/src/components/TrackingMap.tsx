@@ -1,6 +1,7 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Camera, Map as MapLibreMap, Marker } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Layer, Map as MapLibreMap, Marker } from '@maplibre/maplibre-react-native';
+import { lngLat } from '../geo';
 import type { LatLng, Order, TrackingSnapshot } from '../types';
 
 /**
@@ -12,26 +13,65 @@ import type { LatLng, Order, TrackingSnapshot } from '../types';
  */
 const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
-const lngLat = (c: LatLng): [number, number] => [c.longitude, c.latitude];
+function lineFeature(coords: LatLng[]): GeoJSON.Feature {
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'LineString', coordinates: coords.map(lngLat) },
+  };
+}
 
 /**
- * The customer's live map: restaurant, destination, and the driver's current
- * position. Memoised so unrelated store updates don't re-render the map; the
- * camera follows the driver as snapshots arrive. Renders OpenStreetMap tiles via
- * MapLibre, so it needs no maps API key on either platform.
+ * The live delivery map, shared by the customer (watching) and the driver
+ * (delivering). It draws:
+ *   - the planned pickup→dropoff line (faint, dashed),
+ *   - the driver's actual travelled route (solid, accumulated from every
+ *     snapshot — this is the "live route" the customer follows),
+ *   - restaurant / destination / live driver markers.
+ *
+ * The camera follows the driver as snapshots arrive. Memoised so unrelated store
+ * updates don't re-render it. Renders OpenStreetMap tiles via MapLibre, so it
+ * needs no maps API key on either platform.
  */
 export const TrackingMap = memo(function TrackingMap({
   order,
   snapshot,
+  trail,
 }: {
   order: Order;
   snapshot: TrackingSnapshot | null;
+  trail: LatLng[];
 }) {
   const center = snapshot?.coords ?? order.dropoff;
 
+  const planned = useMemo(() => lineFeature([order.restaurant, order.dropoff]), [order.restaurant, order.dropoff]);
+  const travelled = useMemo(() => (trail.length >= 2 ? lineFeature(trail) : null), [trail]);
+
   return (
     <MapLibreMap style={styles.map} mapStyle={MAP_STYLE_URL} compass={false}>
-      <Camera center={lngLat(center)} zoom={13} />
+      <Camera center={lngLat(center)} zoom={snapshot ? 15 : 14} />
+
+      {/* Planned route: a faint dashed straight line from restaurant to dropoff. */}
+      <GeoJSONSource id="planned" data={planned}>
+        <Layer
+          id="planned-line"
+          type="line"
+          layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+          paint={{ 'line-color': '#9ca3af', 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': 0.8 }}
+        />
+      </GeoJSONSource>
+
+      {/* Travelled route: the driver's actual path so far. */}
+      {travelled && (
+        <GeoJSONSource id="travelled" data={travelled}>
+          <Layer
+            id="travelled-line"
+            type="line"
+            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            paint={{ 'line-color': '#2563eb', 'line-width': 4 }}
+          />
+        </GeoJSONSource>
+      )}
 
       <Marker id="restaurant" lngLat={lngLat(order.restaurant)} anchor="bottom">
         <LabelledPin color="#f59e0b" label="Restaurant" />

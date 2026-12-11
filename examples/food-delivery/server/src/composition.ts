@@ -11,8 +11,10 @@ import { AssignDriver } from './application/use-cases/assign-driver';
 import { AuthenticateCustomer, AuthenticateDriver } from './application/use-cases/authenticate';
 import { CreateOrder } from './application/use-cases/create-order';
 import { FindNearbyDrivers } from './application/use-cases/find-nearby-drivers';
+import { GetDriverActiveOrder } from './application/use-cases/get-driver-active-order';
 import { GetOrderTracking } from './application/use-cases/get-order-tracking';
 import { IngestLocationBatch } from './application/use-cases/ingest-location-batch';
+import { ListAvailableOrders } from './application/use-cases/list-available-orders';
 import { UpdateOrderStatus } from './application/use-cases/update-order-status';
 import type { CurrentLocationStore, SnapshotCache, TokenPayload } from './domain/ports';
 import type { AppConfig } from './infrastructure/config';
@@ -104,6 +106,8 @@ export function buildContainer(args: {
     assignDriver: new AssignDriver(orders, drivers, systemClock),
     updateStatus: new UpdateOrderStatus(orders, drivers, systemClock),
     getTracking: new GetOrderTracking(orders, locations, eta),
+    listAvailable: new ListAvailableOrders(orders),
+    getDriverActiveOrder: new GetDriverActiveOrder(orders),
     findNearby: new FindNearbyDrivers(currentLocation, drivers),
     ingestPipeline: pipeline,
   });

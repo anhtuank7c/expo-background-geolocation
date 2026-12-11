@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import type { AssignDriver } from '../../../application/use-cases/assign-driver';
 import type { CreateOrder } from '../../../application/use-cases/create-order';
+import type { GetDriverActiveOrder } from '../../../application/use-cases/get-driver-active-order';
 import type { GetOrderTracking } from '../../../application/use-cases/get-order-tracking';
+import type { ListAvailableOrders } from '../../../application/use-cases/list-available-orders';
 import type { UpdateOrderStatus } from '../../../application/use-cases/update-order-status';
 import { latLng } from '../../../domain/coordinates';
 import { AuthError } from '../../../domain/errors';
@@ -15,6 +17,8 @@ export interface OrderUseCases {
   readonly assignDriver: AssignDriver;
   readonly updateStatus: UpdateOrderStatus;
   readonly getTracking: GetOrderTracking;
+  readonly listAvailable: ListAvailableOrders;
+  readonly getDriverActiveOrder: GetDriverActiveOrder;
 }
 
 /** Order lifecycle + the tracking read model. All routes require authentication. */
@@ -35,6 +39,41 @@ export function orderRoutes(uc: OrderUseCases): Router {
         dropoff: latLng(body.dropoff.latitude, body.dropoff.longitude),
       });
       res.status(201).json(order);
+    }),
+  );
+
+  // Driver dispatch feed: pending orders waiting for a driver. Registered before
+  // `/:id` so "available"/"active" are not swallowed as an order id.
+  router.get(
+    '/available',
+    requireRole('driver'),
+    asyncHandler(async (_req, res) => {
+      const orders = await uc.listAvailable.execute();
+      res.json({ orders });
+    }),
+  );
+
+  // The driver's own active order (recover after reload / cold start).
+  router.get(
+    '/active',
+    requireRole('driver'),
+    asyncHandler(async (req, res) => {
+      const driverId = req.user?.sub;
+      if (!driverId) throw new AuthError('no principal');
+      const order = await uc.getDriverActiveOrder.execute(driverId);
+      res.json({ order });
+    }),
+  );
+
+  // A driver accepts a pending order (self-assign — driver taken from the token).
+  router.post(
+    '/:id/accept',
+    requireRole('driver'),
+    asyncHandler(async (req, res) => {
+      const driverId = req.user?.sub;
+      if (!driverId) throw new AuthError('no principal');
+      const order = await uc.assignDriver.execute(pathParam(req, 'id'), driverId);
+      res.json(order);
     }),
   );
 

@@ -1,0 +1,6 @@
+{
+  "name": "live-activity",
+  "version": "1.0.0",
+  "description": "Local Expo module: controls the iOS delivery Live Activity via ActivityKit.",
+  "main": "index.ts"
+}

@@ -9,8 +9,10 @@ import type {
 } from '../../application/use-cases/authenticate';
 import type { CreateOrder } from '../../application/use-cases/create-order';
 import type { FindNearbyDrivers } from '../../application/use-cases/find-nearby-drivers';
+import type { GetDriverActiveOrder } from '../../application/use-cases/get-driver-active-order';
 import type { GetOrderTracking } from '../../application/use-cases/get-order-tracking';
 import type { IngestPipeline } from '../../application/ingest-pipeline';
+import type { ListAvailableOrders } from '../../application/use-cases/list-available-orders';
 import type { UpdateOrderStatus } from '../../application/use-cases/update-order-status';
 import type { TokenService } from '../../domain/ports';
 import type { Logger } from '../../infrastructure/logger';
@@ -32,6 +34,8 @@ export interface HttpDeps {
   readonly assignDriver: AssignDriver;
   readonly updateStatus: UpdateOrderStatus;
   readonly getTracking: GetOrderTracking;
+  readonly listAvailable: ListAvailableOrders;
+  readonly getDriverActiveOrder: GetDriverActiveOrder;
   readonly findNearby: FindNearbyDrivers;
   readonly ingestPipeline: IngestPipeline;
 }
