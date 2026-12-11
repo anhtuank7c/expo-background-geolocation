@@ -4,7 +4,7 @@
     "slug": "bg-geo-example",
     "version": "1.0.0",
     "ios": {
-      "bundleIdentifier": "com.example.bggeo",
+      "bundleIdentifier": "vn.meohamhoc.bglocation",
       "supportsTablet": true
     },
     "android": {
