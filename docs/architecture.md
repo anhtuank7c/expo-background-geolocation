@@ -227,8 +227,13 @@ authorization and the `AppDelegate` background-relaunch rebuild are now **wired 
 `LiveUpdatesDriver` holds the service session for the whole session. This **compiles on the
 simulator but is still UNVERIFIED on device** — relaunch, background delivery and the iOS 18
 session behaviour can only be exercised on a physical iPhone (`TODO(live-verify)`). The remaining
-slice-3 hardening (`@MainActor`, Store/Config `decodeIfPresent`) is separate and still open. Until
-the modern tier has run on hardware, it is written code, not a working feature.
+slice-3 hardening is now landed too (slice 3b, compile-only): `TrackingController` and its three
+callback protocols are `@MainActor`, so the "everything on main" invariant is compiler-enforced
+(off-actor boundaries — CoreLocation delivery, the `CLMonitor`/liveUpdates hops, the ticker, the
+background-queue sync callbacks — reach it through `MainActor.assumeIsolated`/`Task { @MainActor }`),
+and `Config.load()` now overlays persisted keys onto a default rather than failing the whole decode
+when a field is missing. Until the modern tier has run on hardware, it is written code, not a working
+feature.
 
 > **Cross-check: Expo's own `expo-location/next` (SDK 58) ships this same tier — and confirms
 > the design.** Its iOS path is `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`

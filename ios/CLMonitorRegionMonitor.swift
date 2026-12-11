@@ -67,12 +67,16 @@ final class CLMonitorRegionMonitor: RegionMonitor {
 
   private func forward(identifier: String, isInside: Bool) {
     // Hop to the main queue, where the Legacy delegate path already delivers.
+    // `RegionMonitorDelegate` is `@MainActor`; the hop is what makes
+    // `MainActor.assumeIsolated` valid here.
     DispatchQueue.main.async { [weak self] in
       guard let self, let delegate = self.delegate else { return }
-      if isInside {
-        delegate.regionMonitor(self, didEnter: identifier)
-      } else {
-        delegate.regionMonitor(self, didExit: identifier)
+      MainActor.assumeIsolated {
+        if isInside {
+          delegate.regionMonitor(self, didEnter: identifier)
+        } else {
+          delegate.regionMonitor(self, didExit: identifier)
+        }
       }
     }
   }

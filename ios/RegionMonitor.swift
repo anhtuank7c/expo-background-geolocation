@@ -36,8 +36,12 @@ protocol RegionMonitor: AnyObject {
  this exists only for the out-of-band `CLMonitor.events` stream. Calls land on
  the main queue. `identifier` may be `GeofenceEngine.stationaryIdentifier`; the
  delegate routes that to stop detection and anything else to a user geofence,
- exactly as `TrackingController.onRegionEnter/onRegionExit` already do.
+ exactly as `TrackingController.onRegionEnter/onRegionExit` already do. The
+ conformer (`TrackingController`) is `@MainActor`, so this protocol is too — the
+ `CLMonitor.events` stream is consumed off-actor and hopped to the main queue
+ before delivery here.
  */
+@MainActor
 protocol RegionMonitorDelegate: AnyObject {
   func regionMonitor(_ monitor: RegionMonitor, didEnter identifier: String)
   func regionMonitor(_ monitor: RegionMonitor, didExit identifier: String)

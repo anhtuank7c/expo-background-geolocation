@@ -9,6 +9,7 @@ import UIKit
  relaunch the app straight into the background for a region event: the module
  may be constructed long after tracking has already resumed, or never.
  */
+@MainActor
 final class TrackingController: NSObject, LocationEngine.Listener, LocationDriverDelegate,
   RegionMonitorDelegate
 {
@@ -70,7 +71,10 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   /// A paging round ran before any fix was available; re-page on the next one.
   private var pendingGeofenceRepage = false
 
-  private override init() {
+  // nonisolated so the `shared` singleton can be constructed from the static
+  // initializer without a main-actor hop; the stored-property defaults it runs
+  // (Config.load(), LocationStore.shared, nils) are all nonisolated-safe.
+  private nonisolated override init() {
     super.init()
   }
 
@@ -333,9 +337,11 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     SyncService.shared.sync(
       config: config,
       onHttp: { [weak self] success, status, text in
-        self?.emit(
-          "http", ["success": success, "status": status, "responseText": text]
-        )
+        // SyncService delivers this on a URLSession background queue; hop to the
+        // main actor before touching the controller and emitting to JS.
+        Task { @MainActor in
+          self?.emit("http", ["success": success, "status": status, "responseText": text])
+        }
       },
       completion: { completion?(queued) }
     )
@@ -539,9 +545,13 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     stopTicker()
     // Fires stop detection when CoreLocation goes quiet because the device has
     // genuinely stopped — the case where waiting for the next fix never resolves.
+    // The Timer is scheduled on (and fires on) the main run loop, so reaching the
+    // main-actor controller through `assumeIsolated` is valid.
     ticker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-      guard let self else { return }
-      self.apply(self.machine.onTick())
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.apply(self.machine.onTick())
+      }
     }
   }
 

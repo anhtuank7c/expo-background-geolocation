@@ -10,6 +10,12 @@ import Foundation
  */
 final class LocationEngine: NSObject, CLLocationManagerDelegate {
 
+  // @MainActor: the conformer (TrackingController) is main-actor-isolated.
+  // CLLocationManager delivers its delegate callbacks on the thread its manager
+  // was created on — here, the main thread — so the delegate methods below reach
+  // the listener via `MainActor.assumeIsolated`, which is valid precisely because
+  // that delivery is already on main.
+  @MainActor
   protocol Listener: AnyObject {
     func onLocation(_ location: CLLocation)
     func onLocationError(code: Int, message: String)
@@ -28,7 +34,7 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
 
   private let motionManager = CMMotionActivityManager()
   private var isUpdating = false
-  private var singleFixHandlers: [(CLLocation?) -> Void] = []
+  private var singleFixHandlers: [@MainActor (CLLocation?) -> Void] = []
   private var singleFixTimer: Timer?
 
   override init() {
@@ -79,7 +85,9 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
 
   func startUpdates(config: Config, distanceFilter: Double) {
     guard hasAnyAuthorization else {
-      listener?.onLocationError(code: 1, message: "Location authorization not granted")
+      MainActor.assumeIsolated {
+        listener?.onLocationError(code: 1, message: "Location authorization not granted")
+      }
       return
     }
     manager.desiredAccuracy = clAccuracy(for: config.desiredAccuracy)
@@ -123,8 +131,16 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
 
   // MARK: - Single fix
 
-  func requestSingleFix(timeout: TimeInterval, completion: @escaping (CLLocation?) -> Void) {
-    guard hasAnyAuthorization else { return completion(nil) }
+  // completion is @MainActor: TrackingController's single-fix closure touches the
+  // main-actor-isolated controller. Every call path below runs on the main thread
+  // (CLLocationManager was created on main; the timeout Timer is scheduled on the
+  // main run loop), so reaching it through `MainActor.assumeIsolated` is valid.
+  func requestSingleFix(
+    timeout: TimeInterval, completion: @escaping @MainActor (CLLocation?) -> Void
+  ) {
+    guard hasAnyAuthorization else {
+      return MainActor.assumeIsolated { completion(nil) }
+    }
     singleFixHandlers.append(completion)
     manager.requestLocation()
 
@@ -139,7 +155,7 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
     singleFixTimer = nil
     let handlers = singleFixHandlers
     singleFixHandlers.removeAll()
-    handlers.forEach { $0(location) }
+    MainActor.assumeIsolated { handlers.forEach { $0(location) } }
   }
 
   // MARK: - Activity
@@ -150,11 +166,14 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
     else { return }
     motionManager.startActivityUpdates(to: .main) { [weak self] activity in
       guard let activity else { return }
-      self?.listener?.onActivity(
-        type: Self.activityName(activity),
-        // CoreMotion gives a three-level confidence, unlike Android's 0-100.
-        confidence: Self.confidenceValue(activity.confidence)
-      )
+      // Delivered to the .main queue, so the main-actor listener is reachable.
+      MainActor.assumeIsolated {
+        self?.listener?.onActivity(
+          type: Self.activityName(activity),
+          // CoreMotion gives a three-level confidence, unlike Android's 0-100.
+          confidence: Self.confidenceValue(activity.confidence)
+        )
+      }
     }
   }
 
@@ -171,7 +190,9 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
       // running the same fix is legitimately interesting to the state machine.
       if !isUpdating { return }
     }
-    locations.forEach { listener?.onLocation($0) }
+    // CLLocationManager delivers on the thread its manager was created on (main),
+    // so the main-actor listener is reachable via assumeIsolated.
+    MainActor.assumeIsolated { locations.forEach { listener?.onLocation($0) } }
   }
 
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -182,19 +203,21 @@ final class LocationEngine: NSObject, CLLocationManagerDelegate {
     default: code = 0
     }
     if !singleFixHandlers.isEmpty { flushSingleFix(nil) }
-    listener?.onLocationError(code: code, message: error.localizedDescription)
+    MainActor.assumeIsolated {
+      listener?.onLocationError(code: code, message: error.localizedDescription)
+    }
   }
 
   func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
-    listener?.onRegionEnter(identifier: region.identifier)
+    MainActor.assumeIsolated { listener?.onRegionEnter(identifier: region.identifier) }
   }
 
   func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-    listener?.onRegionExit(identifier: region.identifier)
+    MainActor.assumeIsolated { listener?.onRegionExit(identifier: region.identifier) }
   }
 
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-    listener?.onAuthorizationChange()
+    MainActor.assumeIsolated { listener?.onAuthorizationChange() }
   }
 
   // MARK: - Mapping

@@ -144,9 +144,18 @@ extension Config {
 
   static func load() -> Config {
     guard let data = UserDefaults.standard.data(forKey: configKey),
-          let config = try? JSONDecoder().decode(Config.self, from: data)
+          let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     else { return Config() }
-    return config
+    // Overlay the persisted keys onto a default Config rather than decoding
+    // straight into Config.self. Swift's synthesized Decodable throws
+    // `keyNotFound` for any missing non-optional key, so a config saved before a
+    // field was added would fail to decode whole — and `try?` would silently
+    // drop the user's entire saved configuration back to defaults on the first
+    // launch after an app update. `merged(with:)` keeps the default for absent
+    // keys (and ignores unknown ones), which is the forward/backward-compatible
+    // behaviour this persisted-across-updates store needs. Twin of the Kotlin
+    // `optString(..., default)` fromJson pattern.
+    return Config().merged(with: dict)
   }
 
   func save() {

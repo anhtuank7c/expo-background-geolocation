@@ -222,9 +222,13 @@ iPhone thật. Authorization `CLServiceSession(.always)` của iOS 18 và việc
 `CLBackgroundActivitySession` và (iOS 18+) `CLServiceSession(.always)` của nó từ `didFinishLaunching`,
 trước JS; `LiveUpdatesDriver` giữ service session suốt phiên. Phần này **compile trên simulator nhưng
 vẫn CHƯA xác minh trên thiết bị** — relaunch, giao hàng background và hành vi session iOS 18 chỉ có thể
-thử trên iPhone thật (`TODO(live-verify)`). Phần hardening còn lại của slice 3 (`@MainActor`, sửa
-`decodeIfPresent` cho Store/Config) là riêng và vẫn còn mở. Cho tới khi tier hiện đại chạy trên phần
-cứng, nó là code đã viết, không phải một tính năng chạy được.
+thử trên iPhone thật (`TODO(live-verify)`). Phần hardening còn lại của slice 3 nay cũng đã landed
+(slice 3b, chỉ compile): `TrackingController` và ba protocol callback của nó là `@MainActor`, nên bất
+biến "mọi thứ trên main" được compiler ép buộc (các biên ngoài-actor — giao hàng CoreLocation, các hop
+`CLMonitor`/liveUpdates, ticker, các callback sync chạy trên background queue — vào qua
+`MainActor.assumeIsolated`/`Task { @MainActor }`), và `Config.load()` nay phủ các key đã lưu lên một
+default thay vì fail toàn bộ decode khi thiếu một field. Cho tới khi tier hiện đại chạy trên phần cứng,
+nó là code đã viết, không phải một tính năng chạy được.
 
 > Trang diagram: **"iOS tiered strategy"**.
 

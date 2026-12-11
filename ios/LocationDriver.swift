@@ -49,9 +49,12 @@ protocol LocationDriver: AnyObject {
  How a driver pushes observations back to the controller.
 
  Only `LiveUpdatesDriver` uses this (the Legacy `LocationEngine` delivers through
- its `CLLocationManagerDelegate` → `Listener`). Calls may arrive off the main
- thread; the conformer hops to the main actor before touching controller state.
+ its `CLLocationManagerDelegate` → `Listener`). The conformer (`TrackingController`)
+ is `@MainActor`, so this protocol is too: the driver's `for await` loop produces
+ updates off the main thread and must hop to the main actor (which it already
+ does via `DispatchQueue.main.async`) before delivering here.
  */
+@MainActor
 protocol LocationDriverDelegate: AnyObject {
   func locationDriver(_ driver: LocationDriver, didUpdate location: CLLocation)
   func locationDriver(_ driver: LocationDriver, didFailWithCode code: Int, message: String)
