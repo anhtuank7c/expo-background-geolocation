@@ -8,7 +8,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.example.bggeo"
+      "package": "vn.meohamhoc.bglocation"
     },
     "plugins": [
       [

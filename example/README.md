@@ -50,7 +50,7 @@ The home screen has the controls; the event log at the bottom shows what the nat
 4. **Add geofence here**, walk out and back in → confirm `geofence EXIT` / `ENTER`.
 5. **Sync now** with a `url` configured → confirm an `http` event and the queued count dropping.
 6. Background the app and repeat 1–3.
-7. Android: `adb shell am kill com.example.bggeo`, then walk — the stationary geofence should start
+7. Android: `adb shell am kill vn.meohamhoc.bglocation`, then walk — the stationary geofence should start
    the process again (events are persisted and will sync regardless; the headless callback is a work
    in progress).
 8. iOS: force-quit from the app switcher and walk 1 km — see the

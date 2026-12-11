@@ -98,13 +98,13 @@ hãy soi trực tiếp hàng đợi native — đây là cách mọi tuyên bố
 
 ```bash
 # dump toàn bộ bảng locations
-adb shell "run-as com.example.bggeo sqlite3 \
-  /data/data/com.example.bggeo/databases/expo_background_geolocation.db \
+adb shell "run-as vn.meohamhoc.bglocation sqlite3 \
+  /data/data/vn.meohamhoc.bglocation/databases/expo_background_geolocation.db \
   'SELECT datetime(timestamp/1000,\"unixepoch\"),is_moving,event,geofence_action,odometer FROM locations ORDER BY timestamp;'"
 ```
 
 Nếu máy không có `sqlite3`, copy DB ra ngoài:
-`adb shell "run-as com.example.bggeo cat databases/expo_background_geolocation.db" > dump.db` rồi mở
+`adb shell "run-as vn.meohamhoc.bglocation cat databases/expo_background_geolocation.db" > dump.db` rồi mở
 `dump.db` trên máy tính.
 
 **iOS**: Xcode → **Window → Devices and Simulators** → iPhone → chọn app → menu bánh răng →

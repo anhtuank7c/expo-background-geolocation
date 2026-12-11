@@ -50,7 +50,7 @@ Màn hình chính có các điều khiển; nhật ký sự kiện ở dưới c
 4. **Add geofence here**, đi ra ngoài rồi vào lại → xác nhận `geofence EXIT` / `ENTER`.
 5. **Sync now** khi đã cấu hình một `url` → xác nhận một event `http` và số lượng trong queue giảm xuống.
 6. Đưa ứng dụng ra background và lặp lại bước 1–3.
-7. Android: `adb shell am kill com.example.bggeo`, rồi đi bộ — stationary geofence sẽ khởi động lại
+7. Android: `adb shell am kill vn.meohamhoc.bglocation`, rồi đi bộ — stationary geofence sẽ khởi động lại
    process (các event được lưu bền và sẽ sync bất kể thế nào; headless callback vẫn đang được làm dở).
 8. iOS: force-quit từ app switcher và đi bộ 1 km — xem
    [lưu ý về force-quit](../README.md#the-ios-force-quit-problem) trước khi mong đợi điều gì ở đây.

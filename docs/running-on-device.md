@@ -102,13 +102,13 @@ was measured.
 
 ```bash
 # dump the whole locations table
-adb shell "run-as com.example.bggeo sqlite3 \
-  /data/data/com.example.bggeo/databases/expo_background_geolocation.db \
+adb shell "run-as vn.meohamhoc.bglocation sqlite3 \
+  /data/data/vn.meohamhoc.bglocation/databases/expo_background_geolocation.db \
   'SELECT datetime(timestamp/1000,\"unixepoch\"),is_moving,event,geofence_action,odometer FROM locations ORDER BY timestamp;'"
 ```
 
 If the device has no `sqlite3`, copy the DB out instead:
-`adb shell "run-as com.example.bggeo cat databases/expo_background_geolocation.db" > dump.db` and open
+`adb shell "run-as vn.meohamhoc.bglocation cat databases/expo_background_geolocation.db" > dump.db` and open
 `dump.db` locally.
 
 **iOS**: Xcode → **Window → Devices and Simulators** → your iPhone → select the app → gear menu →
