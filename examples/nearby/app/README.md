@@ -5,16 +5,15 @@ handle, and see each other move on a live map — sharing your own location
 continuously via `expo-background-geolocation`. State is managed with **Redux
 Toolkit**; live presence arrives over Socket.IO.
 
-> **Status — iOS Simulator (iPhone 17), run against the live server.** The app's
-> UI and live-server path are **verified running**: sign-in, the friend graph,
-> live presence on the map over Socket.IO, and ghost mode — the screenshots below
-> are real captures driven by a second user streaming location. Two things are
-> **not** yet verified: it has not run on Android or a physical iOS device, and
-> the **device-side *sharing*** path (`startSharing`) is not exercised in these
-> captures because the library's iOS geofence monitor currently **crashes on the
-> simulator** (`NSInternalInconsistencyException: Monitor name is not valid`, in
-> `CLMonitorRegionMonitor`) the moment tracking starts — a known library bug, not
-> an app bug. The viewer path above does not depend on it.
+> **Status — run on real devices (Android + iOS) against the live server.** The
+> app's UI and live-server path are **verified running on a physical Android phone
+> (Redmi Note 8 Pro) and a physical iPhone**: sign-in, the friend graph, live
+> presence on the map over Socket.IO, **your own location on the map**, and ghost
+> mode. Sharing starts on sign-in, and the earlier iOS geofence-monitor crash
+> (`NSInternalInconsistencyException: Monitor name is not valid`, in
+> `CLMonitorRegionMonitor`) is **fixed** — it was a library bug: a `CLMonitor`
+> name may contain only letters and digits. Still **not** rigorously measured
+> on-device: long-running background / suspended location *delivery* on iOS.
 
 ## Screenshots
 
@@ -40,7 +39,7 @@ src/
     socketMiddleware.ts one long-lived Socket.IO connection → presence:update / place:event
     hooks.ts            typed useAppDispatch / useAppSelector
   services/geolocation.ts  configures the library for all-day sharing; mirrors places → geofences
-  components/           FriendsMap (react-native-maps), FriendRow  (both memoised)
+  components/           FriendsMap (MapLibre / OpenStreetMap), FriendRow  (both memoised)
   screens/              LoginScreen, MapScreen
 App.tsx                 Provider + signed-in switch
 ```
@@ -77,10 +76,31 @@ is fanned out to friends even while the app is backgrounded. **Ghost mode** is a
 server call only — the device keeps tracking so resuming is instant; the server
 hides the position from friends.
 
+## Maps — OpenStreetMap, no API key
+
+The map is **MapLibre** (`@maplibre/maplibre-react-native`) rendering
+**OpenStreetMap** data, so there is **no Google/Apple Maps API key to configure**
+on either platform, and your own position shows as a location puck. It uses
+OpenFreeMap's hosted `liberty` vector style:
+
+```ts
+// src/components/FriendsMap.tsx
+<Map mapStyle="https://tiles.openfreemap.org/styles/liberty" />
+```
+
+Why not OSM's raw tile server (`tile.openstreetmap.org`) directly: its
+[tile usage policy](https://operations.osmfoundation.org/policies/tiles/) refuses
+MapLibre-Android's default User-Agent, so tiles come back **blocked on Android**
+(iOS's User-Agent slips through). [OpenFreeMap](https://openfreemap.org) is free,
+keyless and rate-limit-free and is built for app use — **self-host it for
+production or heavy traffic**. Swap the style for `positron` or `bright` for a
+different look. The MapLibre config plugin is already listed in `app.json`, so a
+dev build wires up the native side automatically.
+
 ## Run it
 
 Needs a **dev build** (the library has native code — Expo Go won't work) and the
-server running (`../server`, on port 4100).
+server running (`../server`, on port 4100). No maps API key is required.
 
 ```sh
 npm install

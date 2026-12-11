@@ -43,15 +43,16 @@ without stopping your own tracking.
 | | What | Verified |
 |---|---|---|
 | [`server/`](./server) | Express + PostGIS + Socket.IO, clean architecture, TS strict; **opt-in Redis scale-out** (adapter + hash/GEO + Streams) | ✅ typecheck, lint, 15 tests; **both modes run against the real stack** — presence fan-out, ghost masking, place events, and a **cross-instance** test (two servers sharing Redis) with uuid idempotency confirmed |
-| [`app/`](./app) | One Expo app: sign in, friend graph, live map, ghost toggle, places; Redux Toolkit + Socket.IO | ⚠️ **UI + live-server path run on the iOS Simulator** against the real server (sign-in, friend graph, live map, ghost — the screenshots above); **unverified:** Android / physical iOS, and the device-side *sharing* path (a library iOS `CLMonitor` crash blocks it on the simulator) |
+| [`app/`](./app) | One Expo app: sign in, friend graph, live map (MapLibre + OpenStreetMap, no API key), ghost toggle, places; Redux Toolkit + Socket.IO | ✅ **run on real Android + iOS devices** against the real server — sign-in, friend graph, live map with your own location, ghost; the iOS `CLMonitor` crash that blocked sharing is **fixed**. **Not rigorously measured on-device:** long-running background / suspended location delivery on iOS |
 
 The honesty split is deliberate and matches the repo's rule. The server is
-exercised here; the app's **viewer** path is now verified running on the iOS
-Simulator against the live server (that's what the screenshots show). What
-remains unverified: Android and a physical iPhone, and the app's own
-location-*sharing* path — the library's iOS geofence monitor currently crashes on
-the simulator (`CLMonitor: "Monitor name is not valid"`) when tracking starts, so
-`startSharing` is not exercised in these runs. See [`app/README.md`](./app/README.md).
+exercised here; the app's **viewer** path is verified running on **real Android
+(Redmi Note 8 Pro) and iPhone** devices against the live server (sign-in, friend
+graph, live map with your own location, ghost). Sharing starts on sign-in, and
+the library's iOS geofence-monitor crash (`CLMonitor: "Monitor name is not
+valid"`) that previously blocked it is **fixed**. What remains unverified:
+long-running background / suspended location *delivery* on iOS has not been
+rigorously measured on-device. See [`app/README.md`](./app/README.md).
 
 ## Quick start
 
