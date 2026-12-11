@@ -98,7 +98,20 @@ unavailable on the simulator (`isActivityAvailable()` false), so the Core Motion
 that produces the row can only be verified on a physical iPhone. The one remaining observability gap is the
 *internal* wake trigger itself (the stationary-fence exit), still not written as an audit row.
 
-**Still unverified / known-failing — do not describe these as working:** iOS background/suspended delivery
+**M1 (tiered iOS rewrite) is now CODE-COMPLETE — compiles, device-UNVERIFIED (2026-12-11).** The whole
+modern iOS tier is written and builds clean on the simulator (iPhone 18 Pro, Xcode 27.2): the
+`LocationDriver`/`RegionMonitor` seam (slice 1); `LiveUpdatesDriver` over `CLLocationUpdate.liveUpdates`
++ `CLBackgroundActivitySession` and `CLMonitorRegionMonitor` over `CLMonitor` (slice 2); the
+background-relaunch rebuild incl. iOS 18 `CLServiceSession(.always)` held for the session (slice 3a);
+and `@MainActor` isolation across `TrackingController` + its three callback protocols with `Config.load()`
+decode-robustness (slice 3b). **Code-complete is not working:** none of the modern tier's defining
+behaviours — self-pause/resume, background session, background relaunch, the iOS 18 session, `CLMonitor`
+boundary firing, or the concurrency changes over the Legacy path — can be exercised on a simulator. What
+remains for M1 is entirely a **physical-iPhone** verification pass (`TODO(live-verify)`; see the
+free-Apple-ID path in `docs/roadmap.md`).
+
+**Still unverified / known-failing — do not describe these as working:** the entire iOS modern tier
+(code-complete, compiles, but never run on a device — see above); iOS background/suspended delivery
 (iOS has only run on a simulator); HTTP sync (no server wired); and the Android boot/headless path
 (`HeadlessDispatcher` is still a stub). iOS has never run on a physical iPhone. (The Android **field wake
 path with a battery-optimization exemption** and **user-geofence boundary crossing** are now verified — see
@@ -220,9 +233,15 @@ the native toolchain is unavailable, say so rather than claiming a build passed.
 
 ## Roadmap, in priority order
 
-### 1. Rewrite the iOS layer onto the modern CoreLocation API
+### 1. Rewrite the iOS layer onto the modern CoreLocation API — 🟡 CODE-COMPLETE, device-UNVERIFIED
 
-The current iOS implementation uses `CLLocationManager` + `startUpdatingLocation` +
+**Status (2026-12-11): all four slices are written and compile on the simulator; what's left is a
+physical-iPhone verification pass (`TODO(live-verify)`).** See the status section above and
+`docs/roadmap.md` M1. The design below is now implemented, not planned — the Legacy
+`CLLocationManager` path is kept as the iOS 15–16 fallback and the modern tier is wired behind
+`#available`.
+
+The original iOS implementation used `CLLocationManager` + `startUpdatingLocation` +
 `CLCircularRegion`. That is the iOS 15-era approach. Apple has since moved most of this
 into the platform:
 
