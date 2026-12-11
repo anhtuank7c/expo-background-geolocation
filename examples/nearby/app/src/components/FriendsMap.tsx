@@ -1,12 +1,6 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  Camera,
-  Map as MapLibreMap,
-  Marker,
-  UserLocation,
-  type StyleSpecification,
-} from '@maplibre/maplibre-react-native';
+import { Camera, Map as MapLibreMap, Marker, UserLocation } from '@maplibre/maplibre-react-native';
 import type { PresenceUpdate } from '../types';
 
 // Generic San Francisco, as [longitude, latitude] (MapLibre order), used until a
@@ -14,25 +8,17 @@ import type { PresenceUpdate } from '../types';
 const SF: [number, number] = [-122.4194, 37.7749];
 
 /**
- * Free, no-API-key basemap: OpenStreetMap raster tiles rendered by MapLibre.
- * Works identically on Android and iOS with no Google/Apple Maps key.
+ * Free, no-API-key basemap: OpenFreeMap's hosted vector style, built from
+ * OpenStreetMap data. Works identically on Android and iOS with no Google/Apple
+ * Maps key, no token and no rate limit.
  *
- * NOTE: OSM's public tile server is fine for a demo but has a usage policy
- * (https://operations.osmfoundation.org/policies/tiles/) — no heavy or bulk use.
- * A production app should point `tiles` at its own tile source or a provider.
+ * Why not OSM's raw tile server (https://tile.openstreetmap.org): its usage
+ * policy (https://operations.osmfoundation.org/policies/tiles/) blocks default
+ * library User-Agents — iOS's MapLibre UA slips through but Android's OkHttp UA
+ * is refused, so tiles come back blocked. OpenFreeMap (https://openfreemap.org)
+ * is meant for app use; self-host it for heavy production traffic.
  */
-const OSM_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: ['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      attribution: '© OpenStreetMap contributors',
-    },
-  },
-  layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
-};
+const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
 /**
  * The friend map: one colored dot per friend who is live and has a position,
@@ -50,7 +36,7 @@ export const FriendsMap = memo(function FriendsMap({ friends }: { friends: Prese
   }, [located]);
 
   return (
-    <MapLibreMap style={styles.map} mapStyle={OSM_STYLE} compass={false}>
+    <MapLibreMap style={styles.map} mapStyle={MAP_STYLE_URL} compass={false}>
       {/* Center on a located friend when there is one; otherwise follow the
           user so their own position is always on screen. */}
       <Camera
