@@ -33,7 +33,8 @@
             "negativeAction": "Cancel"
           }
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ]
   }
 }

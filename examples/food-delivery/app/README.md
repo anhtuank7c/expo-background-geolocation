@@ -6,10 +6,14 @@ The mobile half of the example: one Expo app that runs as either the **driver**
 with **Redux Toolkit**; live updates arrive over Socket.IO.
 
 > ⚠️ **Device-verified: not yet.** This app **typechecks** against the real
-> toolchain (`tsc` passes with Expo 58 / RN 0.88 / Redux Toolkit /
-> react-native-maps / the library's own types), but it has **not** been built or
-> run on a device/simulator in this repo. Treat the native paths as
-> written-but-unrun until you do `npx expo run:ios` / `run:android`.
+> toolchain (`tsc` passes with Expo 58 / RN 0.88 / Redux Toolkit / MapLibre /
+> the library's own types), but it has **not** been built or run on a
+> device/simulator in this repo. Treat the native paths as written-but-unrun
+> until you do `npx expo run:ios` / `run:android`.
+
+The map is **MapLibre + OpenStreetMap** (OpenFreeMap's hosted `liberty` style),
+so there is **no Google/Apple Maps API key to configure** on either platform —
+same setup as the [Nearby example](../../nearby/app/README.md#maps--openstreetmap-no-api-key).
 
 ## Architecture (Redux Toolkit)
 
@@ -23,7 +27,7 @@ src/
     socketMiddleware.ts one long-lived Socket.IO connection → dispatches tracking:update
     hooks.ts           typed useAppDispatch / useAppSelector
   services/geolocation.ts  configures + starts the library for the driver
-  components/          TrackingMap (react-native-maps), EtaBanner  (both memoised)
+  components/          TrackingMap (MapLibre / OpenStreetMap), EtaBanner  (both memoised)
   screens/             RoleScreen, DriverScreen, CustomerScreen
 App.tsx                Provider + role-based screen switch
 ```
