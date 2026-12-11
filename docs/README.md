@@ -14,6 +14,7 @@ beside it is a secondary translation.
 | [Module reference](modules.md) | Every module and function, with what is unimplemented marked | [vi](modules.vi.md) |
 | [Feature parity](parity.md) | Every commercial-SDK config option with a verdict, plus the anti-goals | [vi](parity.vi.md) |
 | [Platform compliance](platform-compliance.md) | Play Console and App Review requirements, the version timeline, the release checklist | [vi](platform-compliance.vi.md) |
+| [Running on a device](running-on-device.md) | Install the example on a physical Android / iOS device (iOS with a free Apple ID), and read results from the SQLite queue | [vi](running-on-device.vi.md) |
 | [Roadmap](roadmap.md) | Implementation plan, Phase 0 and milestones 1–5 | [vi](roadmap.vi.md) |
 
 See also [`CLAUDE.md`](../CLAUDE.md) at the repository root — the working agreement for Claude Code,

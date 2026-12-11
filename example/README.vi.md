@@ -28,6 +28,10 @@ npx expo run:ios       # first real Swift compile (needs a Mac)
 Sau khi dev build được cài đặt một lần, `npm run example` (từ gốc) hoặc `npx expo start
 --dev-client` (từ `example/`) sẽ khởi động Metro cho các lần reload JS tiếp theo.
 
+Để chạy trên **thiết bị thật** — kể cả iOS với Apple ID miễn phí (không cần chương trình trả phí),
+bật Developer Mode, ký app, và đọc kết quả từ hàng đợi SQLite — xem
+[`docs/running-on-device.md`](../docs/running-on-device.vi.md).
+
 Kiểm tra kiểu mà không cần thiết bị:
 
 ```bash
