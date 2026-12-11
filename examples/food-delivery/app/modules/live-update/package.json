@@ -1,0 +1,6 @@
+{
+  "name": "live-update",
+  "version": "1.0.0",
+  "description": "Local Expo module: the Android 16 'Live Update' (promoted ongoing + ProgressStyle notification) counterpart to the iOS Live Activity.",
+  "main": "index.ts"
+}

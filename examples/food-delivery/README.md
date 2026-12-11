@@ -5,11 +5,13 @@ delivery product would, with the full order lifecycle: a **customer** places an
 order (its drop-off is the phone's real GPS), a **driver** picks it off a
 dispatch feed and starts streaming background location as they move, a **server**
 ingests the fixes and derives ETAs, and the **customer** watches the driver move
-along a live route on a MapLibre map. On iOS the driver also gets a **Live
-Activity** — status, a counting-down ETA and distance-to-drop-off on the lock
-screen (and the Dynamic Island on iPhone 14 Pro and later). It exercises the
-library's HTTP-sync surface for real — `batchSync`, `httpRootProperty`, and JWT
-`authorization`.
+along a live route on a MapLibre map. The driver also gets a native live-tracking
+surface: on iOS a **Live Activity** (status, a counting-down ETA and
+distance-to-drop-off on the lock screen, and the Dynamic Island on iPhone 14 Pro
+and later), and on **Android 16+** the equivalent **Live Update** — a promoted
+ongoing notification with a `ProgressStyle` progress bar, a counting-down ETA and
+a status-bar chip. It exercises the library's HTTP-sync surface for real —
+`batchSync`, `httpRootProperty`, and JWT `authorization`.
 
 ```
           ┌─────────────┐   batch POST (Bearer JWT)    ┌──────────────┐
@@ -159,16 +161,44 @@ The Live Activity is built with [`@bacons/apple-targets`](https://github.com/Eva
 - `app.json` adds the `@bacons/apple-targets` plugin and
   `ios.infoPlist.NSSupportsLiveActivities`.
 
-`src/services/liveActivity.ts` maps order status + the live snapshot onto the
-activity, and `DriverScreen` begins it on an active delivery, refreshes it on each
-fix, and ends it on delivery.
+## Android Live Update, under the hood
+
+Android 16 (API 36) added **Live Updates** — promoted ongoing notifications that
+surface as a status-bar chip and on the lock screen, the platform's answer to iOS
+Live Activities. The driver's Android counterpart lives in a second local module:
+
+- `app/modules/live-update/` — a Kotlin Expo module that posts a promoted ongoing
+  notification built with `Notification.ProgressStyle` (a route progress bar + a
+  tracker icon), `setRequestPromotedOngoing(true)`, a `setShortCriticalText` ETA
+  chip, and a chronometer counting down to arrival. It declares
+  `POST_PROMOTED_NOTIFICATIONS` and gates everything on API 36 +
+  `NotificationManager.canPostPromotedNotifications()`; below that it no-ops.
+
+`src/services/liveActivity.ts` is the one cross-platform seam: it maps order
+status + the live snapshot onto whichever backend the platform has — the iOS Live
+Activity or the Android Live Update — and `DriverScreen` begins it on an active
+delivery, refreshes it on each fix, and ends it on delivery.
+
+### Verification status (honest)
+
+The Android Live Update is **built and integrated, not yet seen rendering**. It
+compiles against API 36, autolinks, merges its permissions into the APK, and the
+app installs, launches and runs on an **Android 16+ runtime** (an API 37
+emulator). What is **not** verified is the promoted notification actually drawing
+during a live delivery: driving a full delivery on the emulator was blocked by the
+library's "allow all the time" permission redirect plus the software-GPU
+emulator's instability, and the only physical Android device on hand is **API 30**
+(Android 11), which predates Live Updates and shows the ordinary ongoing
+tracking notification instead. Treat the on-screen render as pending a real
+Android 16+ device — the same bar as the iOS lock-screen render.
 
 ## What each piece demonstrates
 
 - **Driver** → the library configured for real delivery: batched, authenticated
   uploads to the server; foreground-service notification; honest force-quit
   stance. Plus a dispatch feed (accept a pending order, recover the active one on
-  cold start) and, on iOS, a Live Activity driven off the live fixes.
+  cold start) and a native live-tracking surface driven off the live fixes — an
+  iOS Live Activity or an Android 16+ Live Update.
 - **Server** → how to receive high-frequency geodata (persist first + idempotent
   on `uuid`, throttled fan-out), store it geospatially (PostGIS `geography`, KNN
   dispatch), and relay it live — behind ports, so setting `REDIS_URL` swaps in a

@@ -4,4 +4,8 @@ dist/
 *.log
 ios/
 android/
+# ...but keep local Expo modules' native source — these are hand-written source,
+# not Continuous-Native-Generation output like the app-level ios/ and android/.
+!modules/*/ios/
+!modules/*/android/
 .env

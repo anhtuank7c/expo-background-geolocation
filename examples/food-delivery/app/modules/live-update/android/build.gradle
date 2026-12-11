@@ -1,0 +1,15 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'expo.modules.liveupdate'
+version = '1.0.0'
+
+android {
+    namespace 'expo.modules.liveupdate'
+    defaultConfig {
+        // Live Updates need API 36; the code guards at runtime and no-ops below
+        // it, so the module itself keeps the app's normal min.
+        minSdkVersion 24
+    }
+}
