@@ -109,6 +109,16 @@ export class PgOrderRepository implements OrderRepository {
     );
     return rows[0] ? toOrder(rows[0]) : null;
   }
+
+  async findPending(limit: number): Promise<Order[]> {
+    const { rows } = await this.db.query<OrderRow>(
+      `SELECT ${COLUMNS} FROM orders
+        WHERE status = 'pending'
+        ORDER BY created_at DESC LIMIT $1`,
+      [limit],
+    );
+    return rows.map(toOrder);
+  }
 }
 
 function isUniqueViolation(err: unknown): boolean {

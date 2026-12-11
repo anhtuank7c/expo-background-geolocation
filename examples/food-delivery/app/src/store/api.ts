@@ -1,7 +1,9 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { API_URL } from '../config';
 import type {
+  ActiveOrder,
   AuthResponse,
+  AvailableOrders,
   CustomerProfile,
   DriverProfile,
   LatLng,
@@ -26,7 +28,7 @@ export const api = createApi({
       return headers;
     },
   }),
-  tagTypes: ['Order'],
+  tagTypes: ['Order', 'Available', 'ActiveOrder'],
   endpoints: (build) => ({
     authDriver: build.mutation<AuthResponse<DriverProfile>, { name: string; vehicle: string }>({
       query: (body) => ({ url: '/auth/driver', method: 'POST', body }),
@@ -46,13 +48,35 @@ export const api = createApi({
       }),
       invalidatesTags: (_r, _e, { orderId }) => [{ type: 'Order', id: orderId }],
     }),
+    // Driver dispatch feed: pending orders waiting to be accepted.
+    availableOrders: build.query<AvailableOrders, void>({
+      query: () => '/orders/available',
+      providesTags: ['Available'],
+    }),
+    // The driver's own active order (recover after reload / cold start).
+    activeOrder: build.query<ActiveOrder, void>({
+      query: () => '/orders/active',
+      providesTags: ['ActiveOrder'],
+    }),
+    // A driver accepts a pending order (self-assign from the token).
+    acceptOrder: build.mutation<Order, string>({
+      query: (orderId) => ({ url: `/orders/${orderId}/accept`, method: 'POST' }),
+      invalidatesTags: (order) => [
+        'Available',
+        'ActiveOrder',
+        ...(order ? [{ type: 'Order' as const, id: order.id }] : []),
+      ],
+    }),
     updateStatus: build.mutation<Order, { orderId: string; status: OrderStatus }>({
       query: ({ orderId, status }) => ({
         url: `/orders/${orderId}/status`,
         method: 'PATCH',
         body: { status },
       }),
-      invalidatesTags: (_r, _e, { orderId }) => [{ type: 'Order', id: orderId }],
+      invalidatesTags: (_r, _e, { orderId }) => [
+        { type: 'Order', id: orderId },
+        'ActiveOrder',
+      ],
     }),
     getOrderTracking: build.query<OrderTracking, string>({
       query: (orderId) => `/orders/${orderId}`,
@@ -68,4 +92,7 @@ export const {
   useAssignDriverMutation,
   useUpdateStatusMutation,
   useGetOrderTrackingQuery,
+  useAvailableOrdersQuery,
+  useActiveOrderQuery,
+  useAcceptOrderMutation,
 } = api;

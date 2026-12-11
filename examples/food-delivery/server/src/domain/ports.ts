@@ -71,6 +71,8 @@ export interface OrderRepository {
   updateStatus(orderId: string, status: OrderStatus, at: Date): Promise<Order>;
   /** The driver's current active order, if any. */
   findActiveByDriver(driverId: string): Promise<Order | null>;
+  /** Pending (unassigned) orders a driver can accept, newest first. */
+  findPending(limit: number): Promise<Order[]>;
 }
 
 export interface LocationRepository {

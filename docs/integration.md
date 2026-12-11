@@ -175,6 +175,7 @@ checklist.
 | `stationaryRadius` below 25 m warns / false exits | Neither platform honors a radius that small; GPS jitter triggers false exits. Use 150 m or more. |
 | Uploads never happen | No `url` set, `autoSync` off, or (iOS) the app is suspended — background `URLSession` is not implemented yet, so iOS uploads currently need the app awake. |
 | Geofences past the cap do nothing | Android monitors 100 regions, iOS only 20. Geofence paging ("infinite geofencing") is not implemented yet; see [parity.md](parity.md). |
+| `Failed to create an instance of class androidx.work.impl.WorkDatabase` crash in a **minified release** (Android) | The library syncs via WorkManager, whose internal Room database is loaded reflectively and can be stripped by R8. The library ships consumer keep rules (`android/proguard-rules.pro`) that prevent this, so a normal minified release works. If you still hit it, something is dropping consumer ProGuard rules — don't disable them, and don't pass `-dontobfuscate`-style overrides that exclude `androidx.work.impl.**` / `androidx.room.**`. |
 
 For issues the table does not cover, open a
 [bug report](https://github.com/anhtuank7c/expo-background-geolocation/issues/new?template=bug_report.yml)
