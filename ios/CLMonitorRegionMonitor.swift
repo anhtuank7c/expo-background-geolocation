@@ -25,6 +25,9 @@ import Foundation
 
  ## CLMonitor gotchas respected here (roadmap M1)
 
+ - **The name must be letters and digits only.** An underscore/dot/hyphen/space
+   makes `CLMonitor(_:)` throw `NSInternalInconsistencyException("Monitor name is
+   not valid")` and crash the app (undocumented; device-confirmed iOS 17/18+).
  - **One long-lived named monitor.** Recreating a monitor with the same name too
    soon crashes ("Monitor named … is already in use"). The monitor is created
    once, lazily, and never torn down for the process lifetime. The creation is
@@ -50,7 +53,13 @@ final class CLMonitorRegionMonitor: RegionMonitor {
 
   /// All `CLMonitor` interaction is funneled through this actor, which serialises
   /// creation, add/remove and the single `events` subscription.
-  private let core = Core(name: "__expo_bg_geo_monitor__")
+  ///
+  /// The name must be **letters and digits only**: CoreLocation throws
+  /// `NSInternalInconsistencyException("Monitor name is not valid")` when the
+  /// `CLMonitor(_:)` name contains an underscore, dot, hyphen or space. This is
+  /// undocumented by Apple but reproduces on device (iOS 17/18+) and crashed the
+  /// app at launch with the previous name `__expo_bg_geo_monitor__`.
+  private let core = Core(name: "ExpoBackgroundGeolocationMonitor")
 
   init() {
     // Forward the actor's boundary stream to the delegate. The stream is
