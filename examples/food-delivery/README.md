@@ -139,10 +139,11 @@ Notes and gotchas, all learned building this:
   `xcodebuild … -allowProvisioningUpdates`).
 - The **Dynamic Island** needs an iPhone 14 Pro or later; on older iPhones the
   Live Activity still shows on the lock screen and as a banner.
-- Android Release builds here set `android.enableMinifyInReleaseBuilds=false`:
-  the library ships no consumer ProGuard keep rules yet, so R8 strips its
-  WorkManager/Room classes and the app crashes at launch. (A library fix —
-  shipping `consumerProguardFiles` — is tracked separately.)
+- Android Release builds keep R8 minification **on** (the Expo default). The
+  library ships consumer ProGuard keep rules for the WorkManager/Room classes it
+  loads reflectively, so a minified release does not crash at launch — verified
+  here with R8 full mode. (Earlier builds of this example disabled minification
+  to dodge that crash; the keep rules make that workaround unnecessary.)
 - To hand a driver a pending order without a second phone, seed one via the API:
   `POST /api/v1/auth/customer {"name":"Demo"}` for a token, then
   `POST /api/v1/orders` with `restaurant`/`dropoff` lat-lngs near you.
