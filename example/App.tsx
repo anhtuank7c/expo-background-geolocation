@@ -434,8 +434,9 @@ export default function App() {
           <Btn title="getCurrentPosition" onPress={sampleOnce} />
         </Section>
         <Text style={styles.hint}>
-          Overrides automatic motion detection: “Force moving” turns the GPS on and tracks now; “Force
-          stationary” parks it. Current state shows in the map pill (now: {motionState}).
+          A one-time nudge, not a locked mode: “Force moving” turns the GPS on now, “Force stationary” parks
+          it. Automatic detection then resumes on its own — stay still past stopTimeout → stationary; move →
+          moving. Live state is in the map pill (now: {motionState}).
         </Text>
 
         <Section title="Geofences & odometer">
