@@ -348,6 +348,13 @@ export default function App() {
     <View style={styles.container}>
       <StatusBar style="light" />
 
+      {!enabled && (
+        <Pressable style={styles.offBanner} onPress={toggle}>
+          <Text style={styles.offBannerText}>TRACKING IS OFF</Text>
+          <Text style={styles.offBannerSub}>Tap here to start recording before you head out</Text>
+        </Pressable>
+      )}
+
       <View style={styles.mapWrap}>
         {here ? (
           <MapLibreMap style={styles.map} mapStyle={MAP_STYLE_URL} compass onDidFinishLoadingMap={() => {}}>
@@ -513,6 +520,18 @@ function Btn({ title, onPress, primary }: { title: string; onPress: () => void; 
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0b0f14' },
+  // Unmissable warning when tracking is off, so the Start button is never
+  // forgotten before a hike. Tappable: it starts recording directly. Top inset
+  // is hardcoded to clear the status bar / notch, matching statePill's top: 52.
+  offBanner: {
+    backgroundColor: '#b91c1c',
+    paddingTop: Platform.OS === 'ios' ? 52 : 36,
+    paddingBottom: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  offBannerText: { color: '#ffffff', fontSize: 15, fontWeight: '800', letterSpacing: 1 },
+  offBannerSub: { color: '#fecaca', fontSize: 12, marginTop: 3 },
   mapWrap: { flex: 1, minHeight: 240 },
   map: { flex: 1 },
   mapPlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#111827' },
