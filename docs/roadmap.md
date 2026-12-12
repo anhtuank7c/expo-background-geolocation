@@ -336,6 +336,40 @@ runtime switch, not yet a GMS-free binary — same trade-off `expo-location/next
 > Play Services) and `.Fallback([...])` (try in order) — confirming both the demand and the shape of
 > the no-Play-Services path, and a maintained reference for finishing the geofence/activity half.
 
+**HTTP sync opt-out — `enableHttpSync` (`TODO(http-sync-optout)`).** Make the built-in uploader's
+*declared surface* droppable for apps that only ever bring their own transport (drain the queue in JS;
+see `architecture.md` "Core vs optional: the queue is the contract"). The uploader is already dormant
+at runtime with no `url` configured, so this is about trimming the permission / dependency /
+background-mode footprint a store reviewer sees, not about correctness. Two tiers, the same
+binary-vs-runtime-switch trade-off as the GMS-free path above:
+
+- **Tier A — declared-surface opt-out (achievable, ~1 plugin pass).** Add `enableHttpSync?: boolean`
+  (default `true`) to `BackgroundGeolocationPluginProps` in `plugin/src/index.ts`, threaded into both
+  sub-plugins:
+  - Android (`withAndroid.ts`, `buildPermissions`): when `false`, omit `INTERNET` and
+    `ACCESS_NETWORK_STATE` from the permission array (both are added unconditionally today).
+  - iOS (`withIos.ts`): when `false`, force the `fetch` `UIBackgroundMode` off regardless of
+    `enableBackgroundFetch` (same concern), and add nothing else. No plist usage-description is tied to
+    upload. Precedence rule to document: `enableHttpSync: false` wins over `enableBackgroundFetch: true`.
+  - The Kotlin/Swift uploader stays compiled in but is already a no-op without `url`, so this is zero
+    runtime risk: it only shrinks what the app declares. Document in `modules.md` and `parity.md`.
+  - Cost: trivial. Only subtlety is the iOS `enableBackgroundFetch` precedence above. Batch this with the
+    Milestone 4 compliance work — it is the same "shrink the declared surface" theme as
+    `enableBackgroundLocation: false`.
+
+- **Tier B — true binary compile-out (deferred, larger).** Remove `SyncWorker.kt` + the `androidx.work`
+  dependency and `SyncService.swift` from the build so the bytes are gone. Disproportionate in an Expo
+  module, which is why it is deferred:
+  - Android: a config plugin would have to exclude the source from `sourceSets` and make `androidx.work`
+    conditional in `android/build.gradle`; WorkManager may also arrive transitively, so a clean removal is
+    not guaranteed.
+  - iOS: the podspec compiles every `ios/*.swift`; excluding one file per-app means rewriting the source
+    list, and the call sites in `TrackingController` (`syncNow`, `SyncService.shared.sync`) must compile to
+    no-ops behind a Swift compile-time flag (e.g. `-D BGGEO_NO_SYNC`).
+  - This is the same trade-off the GMS-free `locationProvider` makes (runtime switch now, leaner binary
+    deferred). Not worth doing until there is specific demand for a smaller binary, and ideally only after
+    the uploader is verified end to end, so an unproven path is not compiled out and then wired back.
+
 ---
 
 ## Working conventions
