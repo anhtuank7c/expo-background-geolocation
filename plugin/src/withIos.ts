@@ -21,9 +21,15 @@ const withIos: ConfigPlugin<BackgroundGeolocationPluginProps> = (config, props) 
 
     const modes = new Set<string>(Array.isArray(plist.UIBackgroundModes) ? plist.UIBackgroundModes : []);
     modes.add('location');
-    // `fetch` lets the app opportunistically flush the upload queue; harmless
-    // if the app never schedules a fetch.
-    modes.add('fetch');
+    // `fetch` is opt-in only. On iOS 18+ declaring a background-fetch/processing
+    // mode is reported to destabilise `CLServiceSession(.always)` location
+    // delivery — the modern tier's wake path — so it is NOT added by default.
+    // `location` alone is what tracking requires. See `enableBackgroundFetch`.
+    if (props.enableBackgroundFetch === true) {
+      modes.add('fetch');
+    } else {
+      modes.delete('fetch');
+    }
     plist.UIBackgroundModes = Array.from(modes);
 
     if (props.locationWhenInUsePermission !== undefined) {
