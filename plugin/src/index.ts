@@ -67,6 +67,16 @@ export interface BackgroundGeolocationPluginProps {
    * location delivery after turning it on.
    */
   enableBackgroundFetch?: boolean;
+
+  // TODO(http-sync-optout): add `enableHttpSync?: boolean` (default true). When
+  // false, drop the built-in uploader's declared surface for apps that only ever
+  // bring their own transport (drain the queue in JS). Android: omit INTERNET and
+  // ACCESS_NETWORK_STATE from buildPermissions(). iOS: force the `fetch`
+  // UIBackgroundMode off regardless of enableBackgroundFetch (false wins). The
+  // native uploader stays compiled in but is already a no-op without `url`, so
+  // this trims only what the app declares, not behaviour. Scoped in
+  // docs/roadmap.md (Milestone 6, Tier A); a true binary compile-out is Tier B,
+  // deferred. See docs/architecture.md "Core vs optional: the queue is the contract".
 }
 
 const pkg = { name: 'expo-background-geolocation', version: '0.1.0' };

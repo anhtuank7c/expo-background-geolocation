@@ -145,6 +145,66 @@ explicit claim:
 
 A crash at any point loses nothing and duplicates nothing.
 
+## Core vs optional: the queue is the contract
+
+Not every layer carries the same weight. The capture pipeline (motion decision, location
+hardware, and the durable SQLite queue) is the core value and cannot be moved out of the
+module. HTTP sync is a reference transport: built in and useful, but one replaceable consumer
+of the queue, not part of the core.
+
+The dividing line is invariants #4 and #5. The wake path runs with no JS and must persist
+natively, writing to SQLite before anything else. That rules out any user-space or
+JS-provided store, so persistence is not an extension point. It is the foundation that makes
+"capture while the app is dead" possible at all.
+
+Sync is different. Uploading is not load-bearing for capture: a location is safe the moment it
+is in SQLite, whether or not it is ever uploaded. So the uploader is deliberately kept at
+arm's length from the core:
+
+- It is **opt-in at runtime.** With no `url` configured, both `SyncWorker` (Android) and
+  `SyncService` (iOS) no-op. Android additionally gates on `autoSync` and `autoSyncThreshold`.
+  Nothing uploads until you ask for it.
+- The **queue itself is the public contract.** `getLocations(query)`, `getCount()`,
+  `destroyLocations()` and `insertLocation()` expose the same rows the built-in uploader
+  drains; `sync()` triggers that uploader on demand.
+
+### Bring your own transport
+
+Because the queue is public, replacing the built-in uploader needs no fork and no new native
+code:
+
+1. Leave `url` unset and `autoSync` off.
+2. Read pending rows with `getLocations()`.
+3. Send them with your own client (a backend SDK, gRPC, GraphQL, a signed endpoint, whatever
+   your auth needs).
+4. On success, call `destroyLocations()` to clear the queue.
+
+This path runs only while JS is alive. That is the one thing a custom transport gives up, and
+it is exactly what the built-in uploader exists to provide.
+
+### Why the uploader stays in the module anyway
+
+The part of sync worth keeping native is the part a JS drainer cannot reproduce: draining the
+queue when JS is dead. `SyncWorker` runs under WorkManager, which survives process death and
+Doze; `SyncService` holds a `beginBackgroundTask` assertion (and is slated to move to a
+background `URLSession` so uploads survive suspension, `TODO(background-session)`). A
+user-space drainer only runs in the foreground, so extracting the uploader into a separate
+package would trade away the one sync capability that justifies it being native at all. The
+foreground drain is already free via the queue API; the background drain is the value add.
+
+So the module keeps both, with an explicit boundary: the queue is a stable contract, the
+uploader is a default implementation behind it. If the uploader is ever physically extracted,
+the seam is the queue API, not SQLite, and the cost of that split is losing background upload,
+not losing data. A planned config-plugin flag, `enableHttpSync` (`TODO(http-sync-optout)`),
+would drop the uploader's declared surface (permissions, dependency, background mode) for apps
+that only ever bring their own transport; it is scoped in `roadmap.md` and not yet
+implemented.
+
+> ⚠️ Status: the built-in HTTP sync is unverified end to end (no server has been wired against
+> it), and the iOS background `URLSession` is still a `TODO`. Until both are exercised, treat
+> the built-in uploader as a reference path and prefer bring-your-own-transport if you need
+> upload in production today.
+
 ## Geofence paging ("infinite geofencing")
 
 Both platforms cap simultaneously-monitored regions (iOS 20, Android 100), but an app may

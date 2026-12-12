@@ -146,6 +146,64 @@ claim tường minh:
 
 Một crash ở bất kỳ điểm nào cũng không mất gì và không nhân đôi gì.
 
+## Core và tùy chọn: queue chính là hợp đồng
+
+Không phải lớp nào cũng mang cùng một trọng lượng. Pipeline thu thập (quyết định chuyển động,
+phần cứng định vị, và queue SQLite bền vững) là giá trị cốt lõi và không thể tách khỏi module.
+HTTP sync là một transport tham chiếu: có sẵn và hữu ích, nhưng chỉ là một consumer có thể thay
+thế của queue, không thuộc về core.
+
+Ranh giới nằm ở invariant #4 và #5. Đường wake chạy khi không có JS và phải persist ở mức native,
+ghi vào SQLite trước mọi thứ khác. Điều đó loại bỏ mọi store ở phía user hoặc do JS cung cấp, nên
+persistence không phải là điểm mở rộng. Nó là nền tảng khiến cho việc "thu thập khi app đã chết"
+trở nên khả thi ngay từ đầu.
+
+Sync thì khác. Upload không phải là thứ gánh trọng trách cho việc thu thập: một vị trí đã an toàn
+ngay khi nó nằm trong SQLite, bất kể có bao giờ được upload hay không. Vì vậy uploader được cố ý
+giữ ở khoảng cách với core:
+
+- Nó **opt-in ở runtime.** Khi không cấu hình `url`, cả `SyncWorker` (Android) lẫn `SyncService`
+  (iOS) đều no-op. Android còn gate thêm theo `autoSync` và `autoSyncThreshold`. Không có gì được
+  upload cho tới khi bạn yêu cầu.
+- **Bản thân queue là hợp đồng công khai.** `getLocations(query)`, `getCount()`,
+  `destroyLocations()` và `insertLocation()` phơi bày đúng những hàng mà uploader có sẵn rút ra;
+  `sync()` kích hoạt uploader đó theo yêu cầu.
+
+### Tự mang transport của bạn
+
+Vì queue là công khai, việc thay thế uploader có sẵn không cần fork và không cần thêm code native:
+
+1. Để trống `url` và tắt `autoSync`.
+2. Đọc các hàng đang pending bằng `getLocations()`.
+3. Gửi chúng bằng client của riêng bạn (một backend SDK, gRPC, GraphQL, một endpoint có ký, bất cứ
+   thứ gì mà cơ chế auth của bạn cần).
+4. Khi thành công, gọi `destroyLocations()` để dọn queue.
+
+Đường này chỉ chạy khi JS còn sống. Đó là điều duy nhất mà một transport tùy biến phải từ bỏ, và
+đó cũng chính là thứ mà uploader có sẵn tồn tại để cung cấp.
+
+### Vì sao uploader vẫn nằm trong module
+
+Phần của sync đáng giữ ở mức native là phần mà một drainer phía JS không thể tái tạo: rút queue khi
+JS đã chết. `SyncWorker` chạy dưới WorkManager, thứ sống sót qua cái chết của tiến trình và qua Doze;
+`SyncService` giữ một assertion `beginBackgroundTask` (và dự kiến chuyển sang `URLSession` nền để
+upload sống sót cả khi bị suspend, `TODO(background-session)`). Một drainer phía user chỉ chạy ở
+foreground, nên việc tách uploader thành một package riêng sẽ đánh đổi mất đúng cái năng lực sync duy
+nhất biện minh cho việc nó phải là native. Phần rút ở foreground thì đã miễn phí qua queue API; phần
+rút ở nền mới là giá trị gia tăng.
+
+Vậy nên module giữ cả hai, với một ranh giới tường minh: queue là hợp đồng ổn định, uploader là một
+implementation mặc định nằm phía sau nó. Nếu uploader có bao giờ bị tách ra về mặt vật lý, đường nối
+là queue API, không phải SQLite, và cái giá của việc tách đó là mất khả năng upload ở nền, không phải
+mất dữ liệu. Một cờ config-plugin dự kiến, `enableHttpSync` (`TODO(http-sync-optout)`), sẽ loại
+bỏ bề mặt khai báo của uploader (permission, dependency, background mode) cho các app chỉ luôn
+tự mang transport của mình; nó được phác thảo trong `roadmap.md` và chưa được triển khai.
+
+> ⚠️ Trạng thái: HTTP sync có sẵn chưa được kiểm chứng đầu-cuối (chưa có server nào được đấu nối để
+> thử), và `URLSession` nền trên iOS vẫn còn là `TODO`. Cho tới khi cả hai được chạy thật, hãy coi
+> uploader có sẵn là một đường tham chiếu và ưu tiên tự-mang-transport nếu bạn cần upload cho
+> production ngay hôm nay.
+
 ## Geofence paging ("infinite geofencing")
 
 Cả hai nền tảng giới hạn số region giám sát đồng thời (iOS 20, Android 100), nhưng app có thể

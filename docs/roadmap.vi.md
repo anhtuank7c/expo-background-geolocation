@@ -332,6 +332,42 @@ runtime, chưa phải binary không-GMS — cùng đánh đổi mà `expo-locati
 > không cần Play Services) và `.Fallback([...])` (thử theo thứ tự) — xác nhận cả nhu cầu lẫn hình hài của
 > đường không-Play-Services, và là bản tham chiếu được bảo trì để làm nốt nửa geofence/activity.
 
+**Opt-out HTTP sync — `enableHttpSync` (`TODO(http-sync-optout)`).** Làm cho *bề mặt khai báo* của
+uploader có sẵn có thể bỏ được, dành cho các app chỉ luôn tự mang transport của mình (rút queue trong
+JS; xem `architecture.md` "Core và tùy chọn: queue chính là hợp đồng"). Uploader vốn đã nằm im ở runtime
+khi không cấu hình `url`, nên việc này là cắt bớt dấu chân permission / dependency / background-mode mà
+một reviewer của store nhìn thấy, không phải chuyện đúng/sai. Hai tầng, cùng một đánh đổi
+binary-so-với-công-tắc-runtime như đường GMS-free phía trên:
+
+- **Tầng A — opt-out bề mặt khai báo (khả thi, ~1 lượt plugin).** Thêm `enableHttpSync?: boolean`
+  (mặc định `true`) vào `BackgroundGeolocationPluginProps` trong `plugin/src/index.ts`, luồn vào cả hai
+  sub-plugin:
+  - Android (`withAndroid.ts`, `buildPermissions`): khi `false`, bỏ `INTERNET` và `ACCESS_NETWORK_STATE`
+    khỏi mảng permission (cả hai hiện được thêm vô điều kiện).
+  - iOS (`withIos.ts`): khi `false`, ép tắt `UIBackgroundMode` `fetch` bất kể `enableBackgroundFetch`
+    (cùng một mối lo), và không thêm gì khác. Không có usage-description nào trong plist gắn với upload.
+    Quy tắc ưu tiên cần tài liệu hóa: `enableHttpSync: false` thắng `enableBackgroundFetch: true`.
+  - Phần Kotlin/Swift của uploader vẫn được biên dịch vào nhưng vốn đã là no-op khi không có `url`, nên
+    việc này không có rủi ro runtime: nó chỉ thu nhỏ những gì app khai báo. Tài liệu hóa trong `modules.md`
+    và `parity.md`.
+  - Chi phí: không đáng kể. Điểm tinh tế duy nhất là ưu tiên `enableBackgroundFetch` trên iOS ở trên. Gộp
+    việc này với công việc compliance của Milestone 4 — cùng chủ đề "thu nhỏ bề mặt khai báo" như
+    `enableBackgroundLocation: false`.
+
+- **Tầng B — compile-out khỏi binary thật sự (hoãn lại, lớn hơn).** Gỡ `SyncWorker.kt` + dependency
+  `androidx.work` và `SyncService.swift` khỏi build để các byte biến mất. Không tương xứng trong một Expo
+  module, nên bị hoãn:
+  - Android: một config plugin sẽ phải loại trừ source khỏi `sourceSets` và làm cho `androidx.work` trở
+    nên có điều kiện trong `android/build.gradle`; WorkManager cũng có thể đến qua transitive, nên không
+    chắc gỡ sạch được.
+  - iOS: podspec biên dịch mọi `ios/*.swift`; loại trừ một file theo từng app nghĩa là viết lại danh sách
+    source, và các call site trong `TrackingController` (`syncNow`, `SyncService.shared.sync`) phải biên
+    dịch thành no-op sau một cờ compile-time của Swift (ví dụ `-D BGGEO_NO_SYNC`).
+  - Đây cùng một đánh đổi mà `locationProvider` GMS-free thực hiện (công tắc runtime bây giờ, binary gọn
+    hơn thì hoãn). Không đáng làm cho tới khi có nhu cầu cụ thể về binary nhỏ hơn, và lý tưởng là chỉ sau
+    khi uploader được kiểm chứng đầu-cuối, để không compile-out một đường chưa được chứng minh rồi lại phải
+    đấu nối lại.
+
 ---
 
 ## Cách làm việc xuyên suốt
