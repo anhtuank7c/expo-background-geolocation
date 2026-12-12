@@ -53,6 +53,20 @@ export interface BackgroundGeolocationPluginProps {
    * without it the flow still works via the settings list, just not one-tap.
    */
   enableBatteryOptimizationExemption?: boolean;
+
+  /**
+   * iOS: set true to add the `fetch` UIBackgroundMode (opportunistic upload-queue
+   * flushes via BGAppRefresh).
+   *
+   * Off by default, and deliberately so: on iOS 18+ there are credible reports
+   * that declaring a background-fetch/processing mode destabilises
+   * `CLServiceSession(.always)` location delivery — the modern tier's core wake
+   * path. The `location` background mode alone is what tracking needs; `fetch`
+   * only helps an app that wants the OS to wake it for *upload* independently of
+   * location. Enable it only if you need that and have re-measured background
+   * location delivery after turning it on.
+   */
+  enableBackgroundFetch?: boolean;
 }
 
 const pkg = { name: 'expo-background-geolocation', version: '0.1.0' };

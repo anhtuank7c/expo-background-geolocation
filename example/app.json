@@ -16,9 +16,11 @@
         {
           "locationAlwaysAndWhenInUsePermission": "This example records your route in the background so trips are captured even when the app is closed.",
           "locationWhenInUsePermission": "This example shows your location on the map.",
-          "motionPermission": "Motion data lets the example detect when you start and stop moving, which saves battery."
+          "motionPermission": "Motion data lets the example detect when you start and stop moving, which saves battery.",
+          "enableBatteryOptimizationExemption": true
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ]
   }
 }
