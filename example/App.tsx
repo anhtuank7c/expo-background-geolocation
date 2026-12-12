@@ -420,11 +420,23 @@ export default function App() {
 
         <Section title="Tracking">
           <Btn
-            title="changePace"
-            onPress={() => BackgroundGeolocation.changePace(motionState !== 'moving')}
+            title={motionState === 'moving' ? 'Force stationary' : 'Force moving'}
+            onPress={async () => {
+              const next = motionState !== 'moving';
+              try {
+                await BackgroundGeolocation.changePace(next);
+                append(`changePace → ${next ? 'MOVING' : 'STATIONARY'}`);
+              } catch (error) {
+                append(`changePace failed  ${errorMessage(error)}`);
+              }
+            }}
           />
           <Btn title="getCurrentPosition" onPress={sampleOnce} />
         </Section>
+        <Text style={styles.hint}>
+          Overrides automatic motion detection: “Force moving” turns the GPS on and tracks now; “Force
+          stationary” parks it. Current state shows in the map pill (now: {motionState}).
+        </Text>
 
         <Section title="Geofences & odometer">
           <Btn title="Add geofence here" onPress={addGeofenceHere} />
@@ -570,6 +582,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     letterSpacing: 0.5,
   },
+  hint: { color: '#6b7280', fontSize: 11, lineHeight: 15, marginTop: 6, marginBottom: 2 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   btn: { backgroundColor: '#1f2937', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
   btnPrimary: { backgroundColor: '#f97316' },
