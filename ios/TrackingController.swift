@@ -68,6 +68,14 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   /// Last fix seen, so an activitychange audit row can be anchored while stationary.
   private var lastLocation: CLLocation?
 
+  /// Last activity type surfaced to JS / the audit queue, for de-duplication.
+  /// `CMMotionActivityManager` delivers an update every few seconds and flaps
+  /// between `unknown` and `still`; without this, every delivery became an
+  /// emitted event and a SQLite row (a single 8.5 h device session produced
+  /// ~6700 activitychange rows against ~770 real fixes). Transient on purpose:
+  /// a fresh process re-records the first observed activity.
+  private var lastEmittedActivity = "unknown"
+
   /// A paging round ran before any fix was available; re-page on the next one.
   private var pendingGeofenceRepage = false
 
@@ -370,17 +378,26 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   }
 
   func onActivity(type: String, confidence: Int) {
-    emit("activitychange", ["type": type, "confidence": confidence])
-    // Persist an audit row so the activity timeline survives without JS — an
-    // activity-triggered wake leaves a trace a geofence-triggered one does not.
-    // Anchored to the last known fix; skipped if we have never had one.
-    if Config.isEnabled, let loc = lastLocation {
-      var rec = record(from: MotionStateMachine.Fix(from: loc), isMoving: machine.state == .moving)
-      rec.event = "activitychange"
-      rec.activityType = type
-      rec.activityConfidence = confidence
-      persist(rec)
-      maybeSync()
+    // Emit + persist only on a genuine transition. `unknown` is CoreMotion
+    // declining to classify, never a real activity, so it is dropped outright;
+    // repeats of the same type are collapsed. This de-dup is the sole guard
+    // against CoreMotion's every-few-seconds unknown<->still flapping flooding
+    // the JS listener and the SQLite audit queue. The wake decision below still
+    // sees every delivery, so detection latency is unchanged.
+    if type != "unknown", type != lastEmittedActivity {
+      lastEmittedActivity = type
+      emit("activitychange", ["type": type, "confidence": confidence])
+      // Persist an audit row so the activity timeline survives without JS — an
+      // activity-triggered wake leaves a trace a geofence-triggered one does not.
+      // Anchored to the last known fix; skipped if we have never had one.
+      if Config.isEnabled, let loc = lastLocation {
+        var rec = record(from: MotionStateMachine.Fix(from: loc), isMoving: machine.state == .moving)
+        rec.event = "activitychange"
+        rec.activityType = type
+        rec.activityConfidence = confidence
+        persist(rec)
+        maybeSync()
+      }
     }
     apply(machine.onActivityChange(type: type, confidence: confidence))
   }
