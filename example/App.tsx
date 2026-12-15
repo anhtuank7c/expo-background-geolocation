@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Camera, GeoJSONSource, Layer, Map as MapLibreMap, Marker } from '@maplibre/maplibre-react-native';
 import BackgroundGeolocation, { type Location, type MotionState } from 'expo-background-geolocation';
 import { formatDuration, lngLat, type LatLng } from './src/geo';
+import { listSessions, recordSession, type SessionSummary } from './src/sessionHistory';
 
 // Free, no-API-key basemap built from OpenStreetMap (same choice as the other
 // examples). Self-host the style for production or heavy traffic.
@@ -41,6 +42,10 @@ export default function App() {
   const [now, setNow] = useState(() => Date.now());
   const [follow, setFollow] = useState(true);
   const lastAltitude = useRef<number | null>(null);
+
+  // Per-hike history (debug aid). Each Start..Stop is archived at Stop with its
+  // full point list; see src/sessionHistory.ts.
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
 
   const append = useCallback(
     (line: string) => setLog((prev) => [`${new Date().toLocaleTimeString()}  ${line}`, ...prev].slice(0, 60)),
@@ -179,6 +184,7 @@ export default function App() {
         append(`ready  enabled=${String(state.enabled)} state=${state.motionState}`);
         await refreshCounts();
         await hydratePath(state.enabled);
+        setSessions(await listSessions());
       } catch (error) {
         append(`ready failed  ${errorMessage(error)}`);
       }
@@ -190,10 +196,28 @@ export default function App() {
   const toggle = async () => {
     try {
       if (enabled) {
+        // Snapshot this hike's rows before stop() (the next Start wipes the
+        // queue), then archive it to the browsable/pullable session history.
+        const points = await BackgroundGeolocation.getLocations();
         const state = await BackgroundGeolocation.stop();
         setEnabled(state.enabled);
         setMotionState(state.motionState);
-        append('stop');
+        const begun = startedAt ?? (points.length ? Date.parse(points[0].timestamp) : Date.now());
+        try {
+          const summary = await recordSession(
+            {
+              id: String(begun),
+              label: new Date(begun).toLocaleString(),
+              startedAt: begun,
+              stoppedAt: Date.now(),
+            },
+            points,
+          );
+          setSessions(await listSessions());
+          append(`stop  saved session (${summary.rowCount} rows, ${summary.distanceKm} km)`);
+        } catch (error) {
+          append(`stop  (session save failed: ${errorMessage(error)})`);
+        }
       } else {
         const status = await BackgroundGeolocation.requestPermission();
         append(`permission  status=${status}`);
@@ -456,6 +480,24 @@ export default function App() {
           <Btn title="Sync now" onPress={syncNow} />
           <Btn title="Refresh counts" onPress={refreshCounts} />
         </Section>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Session history ({sessions.length})</Text>
+          {sessions.length === 0 ? (
+            <Text style={styles.hint}>
+              Each Start..Stop is archived here with its full track, pullable from the app documents folder
+              (bg-sessions/). Record a hike to populate it.
+            </Text>
+          ) : (
+            sessions.slice(0, 8).map((s) => (
+              <Text key={s.id} style={styles.logLine}>
+                {s.label} · {formatDuration(s.durationMs)} · {s.distanceKm} km · {s.fixCount} fix
+                {s.avgAccuracyM != null ? `  ·  ±${s.avgAccuracyM}m` : ''} · act{' '}
+                {s.events.activitychange ?? 0}
+              </Text>
+            ))
+          )}
+        </View>
 
         {Platform.OS === 'android' && (
           <Section title="Reliability (Android)">

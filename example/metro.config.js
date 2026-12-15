@@ -12,6 +12,12 @@ const config = getDefaultConfig(__dirname);
 
 config.watchFolders = [root];
 config.resolver.nodeModulesPaths = [path.resolve(root, 'node_modules')];
-config.resolver.extraNodeModules = { 'expo-background-geolocation': root };
+// expo-file-system is autolinked (native pod is in the build) but lives nested
+// under expo/node_modules, so a bare import does not resolve against the shared
+// root node_modules. Map it explicitly; the example uses it for session history.
+config.resolver.extraNodeModules = {
+  'expo-background-geolocation': root,
+  'expo-file-system': path.resolve(root, 'node_modules/expo/node_modules/expo-file-system'),
+};
 
 module.exports = config;
