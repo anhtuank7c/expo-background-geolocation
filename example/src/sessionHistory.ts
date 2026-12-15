@@ -51,6 +51,23 @@ async function ensureDir(): Promise<void> {
   if (!info.exists) await FileSystem.makeDirectoryAsync(DIR, { intermediates: true });
 }
 
+export interface SessionDetail {
+  summary: SessionSummary;
+  points: Location[];
+}
+
+/** Load one archived session (summary + full point list) by its id. */
+export async function loadSession(id: string): Promise<SessionDetail | null> {
+  try {
+    const file = `${DIR}${id}.json`;
+    const info = await FileSystem.getInfoAsync(file);
+    if (!info.exists) return null;
+    return JSON.parse(await FileSystem.readAsStringAsync(file)) as SessionDetail;
+  } catch {
+    return null;
+  }
+}
+
 export async function listSessions(): Promise<SessionSummary[]> {
   try {
     const info = await FileSystem.getInfoAsync(INDEX);

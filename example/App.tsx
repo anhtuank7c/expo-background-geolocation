@@ -4,7 +4,15 @@ import { StatusBar } from 'expo-status-bar';
 import { Camera, GeoJSONSource, Layer, Map as MapLibreMap, Marker } from '@maplibre/maplibre-react-native';
 import BackgroundGeolocation, { type Location, type MotionState } from 'expo-background-geolocation';
 import { formatDuration, lngLat, type LatLng } from './src/geo';
-import { listSessions, recordSession, type SessionSummary } from './src/sessionHistory';
+import {
+  listSessions,
+  loadSession,
+  recordSession,
+  type SessionDetail,
+  type SessionSummary,
+} from './src/sessionHistory';
+import { HistoryScreen } from './src/HistoryScreen';
+import { SessionDetailScreen } from './src/SessionDetailScreen';
 
 // Free, no-API-key basemap built from OpenStreetMap (same choice as the other
 // examples). Self-host the style for production or heavy traffic.
@@ -46,6 +54,13 @@ export default function App() {
   // Per-hike history (debug aid). Each Start..Stop is archived at Stop with its
   // full point list; see src/sessionHistory.ts.
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [detail, setDetail] = useState<SessionDetail | null>(null);
+
+  const openSession = useCallback(async (id: string) => {
+    const loaded = await loadSession(id);
+    if (loaded) setDetail(loaded);
+  }, []);
 
   const append = useCallback(
     (line: string) => setLog((prev) => [`${new Date().toLocaleTimeString()}  ${line}`, ...prev].slice(0, 60)),
@@ -368,6 +383,24 @@ export default function App() {
       : 0;
   const durationMs = startedAt ? now - startedAt : 0;
 
+  if (detail) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="light" />
+        <SessionDetailScreen detail={detail} onBack={() => setDetail(null)} />
+      </View>
+    );
+  }
+
+  if (historyOpen) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="light" />
+        <HistoryScreen sessions={sessions} onBack={() => setHistoryOpen(false)} onSelect={openSession} />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
@@ -481,23 +514,15 @@ export default function App() {
           <Btn title="Refresh counts" onPress={refreshCounts} />
         </Section>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Session history ({sessions.length})</Text>
-          {sessions.length === 0 ? (
-            <Text style={styles.hint}>
-              Each Start..Stop is archived here with its full track, pullable from the app documents folder
-              (bg-sessions/). Record a hike to populate it.
-            </Text>
-          ) : (
-            sessions.slice(0, 8).map((s) => (
-              <Text key={s.id} style={styles.logLine}>
-                {s.label} · {formatDuration(s.durationMs)} · {s.distanceKm} km · {s.fixCount} fix
-                {s.avgAccuracyM != null ? `  ·  ±${s.avgAccuracyM}m` : ''} · act{' '}
-                {s.events.activitychange ?? 0}
-              </Text>
-            ))
-          )}
-        </View>
+        <Section title={`Session history (${sessions.length})`}>
+          <Btn title="Open history" onPress={() => setHistoryOpen(true)} />
+        </Section>
+        {sessions.length === 0 && (
+          <Text style={styles.hint}>
+            Each Start..Stop is archived with its full track. Open history to browse hikes, tap one for its
+            map and stats. Files live in the app documents folder (bg-sessions/) for pulling off-device.
+          </Text>
+        )}
 
         {Platform.OS === 'android' && (
           <Section title="Reliability (Android)">
