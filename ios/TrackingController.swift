@@ -191,7 +191,10 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     // Explicit, because apply(machine.stop())'s stopLocationUpdates is skipped on
     // the managed tier; idempotent on Legacy (already stopped by that effect).
     locationDriver.stopUpdates()
+    // Geofencing follows the session: tear down OS monitoring so the location
+    // indicator goes dark on stop. The registry survives; start() re-pages it.
     regionMonitor.removeAll()
+    Config.monitoredGeofenceIds = []
     stopTicker()
     persistState()
     emit("enabledchange", ["enabled": false])
@@ -250,6 +253,19 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
   /// device — load ~500 fences, walk out of the proximity fence, confirm
   /// geofenceschange + ENTER/EXIT on the new set. Region events lag 3–5 min.
   func repageGeofences() {
+    // Geofence monitoring follows the tracking session: while stopped, monitor
+    // nothing. Otherwise a background relaunch, a config change or an
+    // addGeofence while stopped would re-arm CLMonitor and keep the iOS
+    // location indicator (and battery drain) alive after stop(). The persisted
+    // registry is untouched; start() re-pages from it. Resetting the monitored
+    // set here also guarantees start()'s pager sees an empty prior set and
+    // actually re-adds every fence.
+    guard Config.isEnabled else {
+      if !Config.monitoredGeofenceIds.isEmpty { regionMonitor.removeAll() }
+      Config.monitoredGeofenceIds = []
+      pendingGeofenceRepage = false
+      return
+    }
     let all = store.geofences()
     let prev = Set(Config.monitoredGeofenceIds)
     let cap = GeofenceEngine.maxMonitoredRegions - 2  // reserve stationary + proximity
