@@ -1,0 +1,81 @@
+---
+title: API reference
+description: Every method and event on the BackgroundGeolocation facade, grouped. The full module-by-module internals are in the repository.
+---
+
+Everything apps use is on the default export of `expo-background-geolocation`. This is the public surface; the module-by-module internals (Kotlin, Swift, the plugin, the test seams) are in [`docs/modules.md`](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/modules.md).
+
+## Lifecycle
+
+| Method | Purpose |
+|---|---|
+| `ready(config)` | Apply config and prepare tracking. Idempotent; safe on every launch. Pass `reset: true` to discard saved config. |
+| `setConfig(config)` | Merge a config patch into the running session. |
+| `reset(config?)` | Reset to defaults, optionally seeding new config. |
+| `getState()` | The current `State` (enabled, tracking mode, motion state, odometer, config). |
+| `start()` | Begin tracking. |
+| `stop()` | End tracking. The queue is retained. |
+| `startGeofences()` | Geofence-only mode, with no continuous GPS. |
+
+## Motion and simulation
+
+| Method | Purpose |
+|---|---|
+| `changePace(isMoving)` | Force the moving or stationary state. |
+| `startSimulation(route, options?)` | Replay a route of synthetic fixes through the real pipeline. See the [simulation guide](/expo-background-geolocation/guides/simulation/). |
+| `stopSimulation()` | End the replay and the session. |
+| `parseGpx(xml)` | Parse a GPX document into `SimulationPoint[]`. Dependency-free; no file I/O. |
+| `SIMULATION_SPEED_PRESETS` | Mode-to-speed map: `walk`, `run`, `cycle`, `motorbike`, `car`, `horse`. |
+
+## Geolocation and odometer
+
+| Method | Purpose |
+|---|---|
+| `getCurrentPosition(options?)` | A single on-demand fix. |
+| `watchPosition(cb, options?)` | A fix stream. **Stub** — currently delivers the normal `location` stream. |
+| `getOdometer()` / `setOdometer(value)` / `resetOdometer()` | Read or set the trip distance in metres. |
+
+## Geofencing
+
+| Method | Purpose |
+|---|---|
+| `addGeofence(g)` / `addGeofences(gs)` | Register one or more circular geofences, persisted across reboots. |
+| `removeGeofence(id)` / `removeGeofences(ids?)` | Remove by id, or all. |
+| `getGeofences()` / `getGeofence(id)` / `geofenceExists(id)` | Read the registry. |
+
+Beyond the OS limit (Android 100, iOS 20), extra geofences are inactive — paging is [on the roadmap](/expo-background-geolocation/roadmap/).
+
+## Persistence and sync
+
+| Method | Purpose |
+|---|---|
+| `getLocations(query?)` | Read recorded rows. |
+| `getCount()` | Number of queued rows. |
+| `insertLocation(partial)` | Insert a row directly (used in testing). |
+| `destroyLocation(uuid)` / `destroyLocations()` | Delete one or all. |
+| `sync()` | Flush the queue to the configured `url` now. |
+
+## Permissions and device
+
+| Method | Purpose |
+|---|---|
+| `requestPermission(permission?)` | Run the (two-step, on Android 10+) location permission flow. |
+| `requestTemporaryFullAccuracy(purpose)` | iOS: ask for full accuracy when the user granted reduced. |
+| `getProviderState()` | Location services and authorization snapshot. |
+| `isPowerSaveMode()` | Whether the OS power saver is on. |
+| `isIgnoringBatteryOptimizations()` | Whether the app is Doze-exempt (Android). |
+| `requestIgnoreBatteryOptimizations()` | Open the Doze-exemption dialog. |
+| `isAutoStartEnabled()` | Read the OEM auto-start state: `enabled`, `disabled` or `unknown`. |
+| `openSettings(target?)` | Deep-link a settings screen, e.g. `'autostart'`. |
+
+See the [reliability guide](/expo-background-geolocation/guides/reliability/) for how these fit together.
+
+## Events
+
+Subscribe once at module scope; each returns a `Subscription` with `.remove()`.
+
+`onLocation(success, failure?)`, `onMotionChange`, `onActivityChange`, `onProviderChange`, `onGeofence`, `onGeofencesChange`, `onHttp`, `onConnectivityChange`, `onPowerSaveChange`, `onEnabledChange`.
+
+## Headless
+
+`registerHeadlessTask(task)` — Android only, and currently a **stub**: events are persisted and sync regardless, but the JS callback does not yet fire. No-op on iOS. See the [roadmap](/expo-background-geolocation/roadmap/).

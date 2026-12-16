@@ -1,0 +1,99 @@
+---
+title: Usage
+description: The full start and stop flow, the core events, and the config that controls battery behaviour.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Everything an app touches is on the default export. Subscribe to events once at module scope, configure with `ready()`, then `start()`.
+
+## A complete flow
+
+```ts
+import BackgroundGeolocation from 'expo-background-geolocation';
+
+// 1. Subscribe once, at module scope — not inside a component.
+BackgroundGeolocation.onLocation(
+  (location) => console.log('[location]', location.coords, location.odometer),
+  (error) => console.warn('[location error]', error),
+);
+
+BackgroundGeolocation.onMotionChange(({ isMoving, location }) => {
+  console.log(isMoving ? 'started moving' : 'went stationary', location.coords);
+});
+
+// 2. Configure. Idempotent and safe on every launch, background ones included.
+await BackgroundGeolocation.ready({
+  desiredAccuracy: -1,       // best accuracy
+  distanceFilter: 10,        // metres between fixes while moving
+  stopTimeout: 5,            // minutes of stillness before going stationary
+  stationaryRadius: 150,     // metres; exit this to wake
+  url: 'https://api.example.com/locations',
+  autoSync: true,
+  stopOnTerminate: false,
+  startOnBoot: true,
+  notification: { title: 'Trip in progress', text: 'Recording your route' },
+});
+
+// 3. Permission, then start. Show your own disclosure before this (see Getting started).
+const status = await BackgroundGeolocation.requestPermission();
+if (status.location !== 'denied') {
+  await BackgroundGeolocation.start();
+}
+```
+
+<Aside type="note" title="ready() is idempotent">
+Call `ready()` on every launch, including a launch triggered by a background event. Config persists natively, so you are reasserting it, not duplicating it. Pass `reset: true` to discard the saved config instead.
+</Aside>
+
+## The core events
+
+| Subscribe | Fires when |
+|---|---|
+| `onLocation(success, failure?)` | A fix is recorded. One subscription covers both `location` and `locationerror`. |
+| `onMotionChange(cb)` | The machine flips between moving and stationary. |
+| `onActivityChange(cb)` | The detected activity changes (walking, in-vehicle, still). |
+| `onGeofence(cb)` | A user geofence is entered or exited. |
+| `onGeofencesChange(cb)` | The monitored geofence set changes (for paging). |
+| `onProviderChange(cb)` | Location services or authorization change. |
+| `onHttp(cb)` | A sync request completes, with the server status. |
+| `onEnabledChange(cb)` | Tracking is enabled or disabled. |
+
+Each returns a `Subscription`; call `.remove()` to unsubscribe.
+
+## Controlling the session
+
+```ts
+await BackgroundGeolocation.start();          // begin tracking
+await BackgroundGeolocation.stop();           // end it; the queue is retained
+await BackgroundGeolocation.startGeofences(); // geofence-only mode, no continuous GPS
+BackgroundGeolocation.changePace(true);       // force moving (or false to force stationary)
+```
+
+## The battery-shaping config
+
+The motion model is what saves power — these options tune it:
+
+| Option | Meaning |
+|---|---|
+| `desiredAccuracy` | `-1` best, through to lower-power coarse modes. |
+| `distanceFilter` | Metres between fixes while moving. The effective filter is *elastic*: it grows with speed so a highway produces fewer fixes than a walk. |
+| `stopTimeout` | Minutes of stillness before demoting to stationary and switching the GPS off. |
+| `stationaryRadius` | Metres; leaving this circle wakes tracking again. |
+| `url`, `autoSync`, `autoSyncThreshold`, `batchSync`, `params`, `headers` | The HTTP sync target and batching. |
+| `stopOnTerminate`, `startOnBoot` | What happens when the app is killed or the device reboots. |
+
+<Aside type="caution" title="Read the reliability guide before shipping">
+On several Android OEMs (Xiaomi and peers), background wake broadcasts are withheld from an app without a battery-optimization exemption, and tracking silently never resumes. The fix is a first-class flow in this library. See [Reliability on real devices](/expo-background-geolocation/guides/reliability/).
+</Aside>
+
+## Reading the queue directly
+
+```ts
+const count = await BackgroundGeolocation.getCount();
+const recent = await BackgroundGeolocation.getLocations({ limit: 50, descending: true });
+await BackgroundGeolocation.sync();            // flush the queue now
+const metres = await BackgroundGeolocation.getOdometer();
+```
+
+The full method list, including geofencing and the device/permission helpers, is in the [API reference](/expo-background-geolocation/reference/api/).

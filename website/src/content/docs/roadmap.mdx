@@ -1,0 +1,35 @@
+---
+title: Roadmap
+description: What is planned, in priority order, and the anti-goals this library will not implement.
+---
+
+In priority order. The full detail, with the file-level `TODO` markers, is in [`docs/roadmap.md`](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/roadmap.md).
+
+## 1. Finish the modern iOS tier on a device
+
+The iOS 17+ rewrite onto `CLLocationUpdate.liveUpdates`, `CLBackgroundActivitySession`, `CLServiceSession(.always)` and `CLMonitor` is code-complete and compiles. What remains is a physical-iPhone verification pass: self-pause/resume, background and suspended delivery, and a genuine OS relaunch of a terminated app. Until then most of the tier is [simulator-only](/expo-background-geolocation/reference/status/).
+
+## 2. Geofence paging ("infinite geofencing")
+
+Both platforms cap monitored regions (iOS 20, Android 100), but apps may want thousands. The plan: keep every geofence in SQLite, monitor the nearest N plus one enclosing "proximity" fence, and re-page on exiting it, emitting `geofenceschange` with the on/off split. `TODO(paging)` markers are already in place.
+
+## 3. Android headless JS
+
+`HeadlessDispatcher` is a stub. Events are persisted and sync regardless, so no data is lost — only the `registerHeadlessTask` callback does not fire. The integration point is expo-modules-core's `AppLoaderProvider`, with two version-specific hazards to settle first.
+
+## 4. Cheap parity wins
+
+Around eighteen config options are a few lines each — `desiredOdometerAccuracy`, `stopAfterElapsedMinutes`, `stopOnStationary`, `locationTemplate`, `persistMode`, `disableAutoSyncOnCellular`, `triggerActivities` and similar. They will be batched.
+
+## 5. Deferred
+
+`watchPosition`, a GMS-free Android `LocationManager` fallback, an iOS background `URLSession`, and a built-in logger with `getLog` / `uploadLog`.
+
+## Anti-goals — deliberately not implemented
+
+These are stated rather than quietly omitted:
+
+- **`preventSuspend`** (iOS) — keeping the app alive with a heartbeat. It works against the platform, drains the battery, and is the kind of thing App Review looks for.
+- **Relaunch-the-app-on-every-event** (`forceReloadOnLocationChange` and friends) — largely blocked by background-activity-launch restrictions and unpredictable on Chinese OEM ROMs. Headless tasks cover the real need.
+- **`locationAuthorizationAlert`** (iOS) — a library should not build UI. The app gets `providerchange` and decides.
+- **Proprietary demo-server / token options** — tied to a vendor's infrastructure.

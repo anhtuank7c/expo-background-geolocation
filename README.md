@@ -6,6 +6,27 @@ Battery-conscious background location tracking for Expo, built on **Expo Modules
 (Kotlin + Swift, no TurboModule codegen). MIT licensed, no proprietary binary
 dependency.
 
+Documentation and demos: **[anhtuank7c.github.io/expo-background-geolocation](https://anhtuank7c.github.io/expo-background-geolocation/)**
+
+## Demo
+
+<table>
+<tr>
+<td width="50%" align="center">
+<img src="docs/demo/live-tracking.gif" alt="A live map following the driver marker as it moves, a trail drawing behind it" width="300" /><br/>
+<sub>The food-delivery example, driven by the built-in route simulator.</sub>
+</td>
+<td width="50%" align="center">
+<img src="docs/demo/simulator.gif" alt="Picking a travel mode and starting a route in the example app" width="300" /><br/>
+<sub>Pick a travel mode or load a GPX file. No walking needed.</sub>
+</td>
+</tr>
+</table>
+
+These GIFs are real captures from an Android device. For exactly what has and has not been
+verified on hardware, read the build-status table below and the
+[status page](https://anhtuank7c.github.io/expo-background-geolocation/reference/status/).
+
 ## ⚠️ Build status — read this first
 
 | | Status |

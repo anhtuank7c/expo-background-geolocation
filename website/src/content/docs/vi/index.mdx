@@ -1,0 +1,92 @@
+---
+title: Background Geolocation cho Expo
+description: Theo dõi vị trí nền tiết kiệm pin cho Expo, trên các API nền tảng mở. Phát hiện dừng theo chuyển động, geofencing, hàng đợi offline bền vững và trình giả lập lộ trình. MIT, không phụ thuộc SDK độc quyền.
+template: splash
+hero:
+  tagline: Theo dõi vị trí nền cho Expo, xây trên Expo Modules qua các API nền tảng mở (FusedLocationProvider và CoreLocation). Một mô hình chuyển động tự tắt GPS khi bạn dừng, geofencing, hàng đợi SQLite bền vững với đồng bộ HTTP, và một trình giả lập lộ trình để test mà không cần di chuyển. MIT, không phụ thuộc binary độc quyền.
+  image:
+    html: '<img class="hero-gif" src="/expo-background-geolocation/media/live-tracking.gif" alt="Bản đồ trực tiếp bám theo điểm tài xế khi di chuyển, để lại vệt đường phía sau" width="260" />'
+  actions:
+    - text: Bắt đầu
+      link: /expo-background-geolocation/vi/getting-started/
+      icon: right-arrow
+    - text: Những gì đã kiểm chứng
+      link: /expo-background-geolocation/vi/reference/status/
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/anhtuank7c/expo-background-geolocation
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Thư viện giai đoạn đầu — đọc trạng thái trước">
+Đây là thư viện pre-1.0. Luồng theo dõi trên **Android** đã được kiểm chứng trên thiết bị thật; **iOS** phần lớn mới chạy trên simulator, chỉ luồng dừng/giải phóng là đã chạy trên iPhone thật. Bảng năng lực trên mỗi trang nói rõ cái gì đã thực sự được chạy và cái gì chưa. Hãy xem [Những gì đã kiểm chứng](/expo-background-geolocation/vi/reference/status/) trước khi dựa vào nó.
+</Aside>
+
+## Cài đặt
+
+```bash
+npx expo install expo-background-geolocation
+```
+
+Đây là thư viện native Expo Modules (Kotlin + Swift) nên cần một development build. Không chạy được trong Expo Go.
+
+## Theo dõi nền mà không hao pin
+
+<CardGrid>
+  <Card title="Phát hiện dừng theo chuyển động" icon="approve-check">
+    Máy trạng thái hai pha hạ xuống trạng thái đứng yên sau khi bạn dừng và **tắt** phần cứng định vị — tiết kiệm pin đến từ việc phần cứng im lặng, không phải một bộ đếm giờ. Nó thức dậy lại khi có chuyển động. Đã kiểm chứng trên thiết bị Android.
+  </Card>
+  <Card title="Tiền cảnh, nền, treo" icon="rocket">
+    Dịch vụ tiền cảnh `location` trên Android duy trì suốt phiên; iOS cập nhật liên tục với điểm vào khi được khởi động lại nền. Sống sót qua force-quit cố ý nằm ngoài phạm vi.
+  </Card>
+  <Card title="Geofencing" icon="map-pin">
+    Geofence hình tròn được lưu qua khởi động lại, sự kiện vào/ra ghi vào cơ sở dữ liệu dù JavaScript có sống hay không. Việc vượt ranh giới đã kiểm chứng trên Android khi có miễn trừ tối ưu hóa pin.
+  </Card>
+  <Card title="Hàng đợi offline bền vững" icon="list-format">
+    Mỗi bản ghi được ghi vào SQLite trước khi phát ra, với ngữ nghĩa claim/release nên một crash giữa chừng upload không mất gì. Đồng bộ HTTP theo lô đã kiểm chứng đầu-cuối trên Android.
+  </Card>
+  <Card title="Trình giả lập lộ trình" icon="random">
+    Phát lại một lộ trình qua đúng pipeline thật từ preset chế độ hoặc file GPX bạn nạp, không cần di chuyển thiết bị. Bản đồ phía trên là trình giả lập đang điều khiển app ví dụ. [Xem hướng dẫn](/expo-background-geolocation/vi/guides/simulation/).
+  </Card>
+  <Card title="Config plugin, không eject" icon="setting">
+    Một Expo config plugin ghi các mục manifest và Info.plist, với tùy chọn tắt vị trí nền hạng nhất để app chỉ dùng tiền cảnh vượt qua kiểm duyệt Play.
+  </Card>
+</CardGrid>
+
+## Khởi động nhanh
+
+```ts
+import BackgroundGeolocation from 'expo-background-geolocation';
+
+BackgroundGeolocation.onLocation((location) => {
+  console.log('[location]', location.coords);
+});
+
+await BackgroundGeolocation.ready({
+  desiredAccuracy: -1,
+  distanceFilter: 10,
+  stopTimeout: 5,
+  url: 'https://api.example.com/locations',
+  autoSync: true,
+  stopOnTerminate: false,
+  startOnBoot: true,
+  notification: { title: 'Đang ghi hành trình', text: 'Ghi lại lộ trình của bạn' },
+});
+
+await BackgroundGeolocation.requestPermission();
+await BackgroundGeolocation.start();
+```
+
+[Cách dùng](/expo-background-geolocation/vi/usage/) có đầy đủ luồng, gồm cả bước thông báo rõ ràng mà Google Play yêu cầu trước khi xin quyền.
+
+## Mã nguồn mở, không phụ thuộc độc quyền
+
+Đây là bản viết lại từ đầu của nhóm tính năng mà `react-native-background-geolocation` phục vụ thương mại, không có binary độc quyền: mọi thứ chạy trên FusedLocationProvider và CoreLocation. Giấy phép MIT.
+
+<CardGrid>
+  <LinkCard title="Bắt đầu" description="Cài đặt, config plugin, quyền và thông báo rõ ràng" href="/expo-background-geolocation/vi/getting-started/" />
+  <LinkCard title="Những gì đã kiểm chứng" description="Bảng năng lực trung thực: thiết bị, simulator, unit-test, chưa kiểm chứng" href="/expo-background-geolocation/vi/reference/status/" />
+</CardGrid>

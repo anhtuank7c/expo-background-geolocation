@@ -1,0 +1,87 @@
+---
+title: Getting started
+description: Install expo-background-geolocation, add the config plugin, and request location permission the way Google Play and App Review require.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+This library is an Expo Modules native module (Kotlin + Swift). It needs a [development build](https://docs.expo.dev/develop/development-builds/introduction/) and cannot run in Expo Go.
+
+## Install
+
+<Steps>
+
+1. Add the package:
+
+   ```bash
+   npx expo install expo-background-geolocation
+   ```
+
+2. Add the config plugin to `app.json`. The strings here become the iOS permission prompts and are also shown to Play reviewers, so write them for a user, not a form:
+
+   ```json
+   {
+     "expo": {
+       "plugins": [
+         ["expo-background-geolocation", {
+           "locationAlwaysAndWhenInUsePermission": "We record your route in the background so your trips are complete even when the app is closed.",
+           "motionPermission": "Motion data lets us detect when you stop moving, which saves a lot of battery."
+         }]
+       ]
+     }
+   }
+   ```
+
+3. Rebuild the native app:
+
+   ```bash
+   npx expo run:android
+   npx expo run:ios
+   ```
+
+</Steps>
+
+## Config plugin options
+
+The plugin writes the Android manifest and iOS Info.plist entries for you. The options that change what gets declared:
+
+| Option | Default | What it does |
+|---|---|---|
+| `locationAlwaysAndWhenInUsePermission` | a generic string | iOS `NSLocationAlwaysAndWhenInUseUsageDescription`. |
+| `locationWhenInUsePermission` | a generic string | iOS `NSLocationWhenInUseUsageDescription`. |
+| `motionPermission` | a generic string | iOS `NSMotionUsageDescription`, for activity recognition. |
+| `enableBackgroundLocation` | `true` | When `false`, the background location permission and background modes are **not** declared. Use this for a foreground-service-only app so Play does not reject background location it does not need. |
+| `enableBatteryOptimizationExemption` | `false` | Declares `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` on Android, which the reliability flow needs to ask for a Doze exemption. |
+
+<Aside type="note" title="Background location is opt-outable on purpose">
+Google Play rejects background location for features a foreground service could serve. A foreground-service-only path is a documented, first-class option here, not a hidden flag. See [Platform compliance](/expo-background-geolocation/guides/platform-compliance/).
+</Aside>
+
+## Requesting permission
+
+Google Play requires a **prominent disclosure before the runtime prompt**: in normal use, before the system permission dialog, you must show your own explanation that contains the word *location* plus one of *background*, *when the app is closed*, *always in use*, or *when the app is not in use*.
+
+<Steps>
+
+1. Show your own disclosure UI and wait for the user to accept it.
+
+2. Then call the library:
+
+   ```ts
+   const status = await BackgroundGeolocation.requestPermission();
+   // status.location is 'always' | 'whenInUse' | 'denied'
+   ```
+
+   On Android 10+ this runs the two-step flow: foreground location first, then the separate background-location grant (on API 30+ the OS routes that second step to Settings).
+
+</Steps>
+
+<Aside type="caution">
+Do not call `requestPermission()` before your disclosure is on screen. The disclosure has to appear in normal use, ahead of the OS prompt, or a Play review can reject the app. The library does not show UI for you by design.
+</Aside>
+
+## Next
+
+- [Usage](/expo-background-geolocation/usage/) — the full start/stop flow and the core events.
+- [Reliability on real devices](/expo-background-geolocation/guides/reliability/) — why background location dies on some Android OEMs, and the battery-optimization flow that fixes it.
+- [What is verified](/expo-background-geolocation/reference/status/) — before you depend on any path, check it has actually been driven.

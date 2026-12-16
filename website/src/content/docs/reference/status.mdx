@@ -1,0 +1,78 @@
+---
+title: What is verified
+description: The honest capability table. What has actually been driven on a device, what ran only on a simulator, what is unit-tested, and what is not verified yet.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This is a pre-1.0 library. The single most useful thing it can tell you is the truth about what has been exercised, so you can decide what to depend on. The open-source prior art in this category is full of READMEs claiming parity over code that was never driven; this page is the opposite of that.
+
+<Aside type="caution">
+<span class="badge ok">Device</span> means it ran on physical hardware. <span class="badge part">Partial / simulator</span> means it ran, but only on a simulator or only partway. <span class="badge no">Unverified</span> means it compiles but has not been driven. Verification is as of the 0.1.1 release; the [repository README](https://github.com/anhtuank7c/expo-background-geolocation) carries the running record.
+</Aside>
+
+## Compiles
+
+| Layer | Status |
+|---|---|
+| TypeScript (`src/`, `plugin/`) | <span class="badge ok">Clean</span> under `tsc --strict`. |
+| Kotlin (`android/`) | <span class="badge ok">Compiles</span> (Gradle `assembleDebug`). |
+| Swift (`ios/`) | <span class="badge ok">Compiles</span> (xcodebuild, Xcode 27.2). |
+
+## Android — on a real device
+
+Verified on a Redmi Note 8 Pro (Android 11 / MIUI), by inspecting the SQLite rows, not the UI.
+
+| Capability | Status |
+|---|---|
+| Foreground path end to end (permission, start, fix, odometer, queue, service, stop) | <span class="badge ok">Device</span> |
+| Background delivery while moving, screen off | <span class="badge ok">Device</span> — including a run with no Doze whitelist and auto-start off. |
+| Motion stop detection (GPS switches off when still) | <span class="badge ok">Device</span> |
+| Foreground service survives forced deep Doze | <span class="badge ok">Device</span> |
+| Stationary wake path, **with** a battery-optimization exemption | <span class="badge ok">Device</span> — A/B verified: 95 fixes exempt vs zero un-exempt. |
+| User-geofence boundary crossing (EXIT / ENTER persisted) | <span class="badge ok">Device</span> — with the exemption. |
+| Stationary wake path, **without** an exemption on MIUI | <span class="badge no">Does not fire</span> — OEM broadcast suppression; see [Reliability](/expo-background-geolocation/guides/reliability/). |
+| HTTP batch sync (queue to server, drain on 2xx) | <span class="badge ok">Device</span> — end to end against a live server. |
+| Audit `event` tags (`motionchange`, `activitychange`, `geofence`) + the DB migration | <span class="badge ok">Device</span> |
+| `isAutoStartEnabled()` reading the MIUI auto-start state | <span class="badge ok">Device</span> |
+| Travel-mode simulation presets | <span class="badge ok">Device</span> |
+
+## iOS — mostly simulator
+
+iOS has run on a simulator (iPhone, iOS 27.2) and, for one path, on a physical iPhone (12 Pro Max).
+
+| Capability | Status |
+|---|---|
+| Foreground path | <span class="badge part">Simulator only</span> |
+| `stop()` / teardown fully releases the location clients (indicator goes dark, no relaunch) | <span class="badge ok">Device</span> — verified on a physical iPhone. |
+| Modern tier: `liveUpdates`, `CLBackgroundActivitySession`, `CLServiceSession(.always)`, `CLMonitor` | <span class="badge part">Code-complete, compiles</span> — only the stop/teardown path has run on a device. |
+| Background / suspended delivery | <span class="badge part">Simulator only</span> |
+| Self-pause/resume, genuine OS relaunch of a terminated app | <span class="badge no">Not exercised on device</span> |
+| `activitychange` persistence + the DB migration | <span class="badge part">Simulator</span> — but `CMMotionActivityManager` is unavailable on a simulator, so the Core Motion delivery that writes the row needs a physical iPhone. |
+| HTTP sync (`SyncService`) | <span class="badge no">Unverified</span> |
+
+## Simulator feature
+
+| Piece | Status |
+|---|---|
+| `parseGpx` | <span class="badge ok">Unit-tested</span> (JVM). |
+| Recorded-time replay (`SimulatedTrack.sampleAtTime`) | <span class="badge ok">Unit-tested</span> (JVM). |
+| Mode presets and points-to-pipeline | <span class="badge ok">Device</span> (Android). |
+| In-app GPX file picker | <span class="badge part">Not device-exercised</span> — the MIUI document picker blocks UI automation. |
+
+## Not done yet
+
+Each carries a `TODO(topic)` marker at its site:
+
+| Area | State |
+|---|---|
+| Android headless JS (`HeadlessDispatcher`) | <span class="badge no">Stub</span> — events persist and sync; the `registerHeadlessTask` callback does not fire. |
+| Geofence paging past the OS limit (Android 100, iOS 20) | <span class="badge no">Not implemented</span> — over-limit geofences are inactive. |
+| `watchPosition` | <span class="badge no">Stub</span> — delivers the normal `location` stream. |
+| GMS-free Android (`LocationManager` fallback) | <span class="badge no">Not implemented</span> |
+| iOS background `URLSession` for suspended backlogs | <span class="badge no">Deferred</span> |
+| Android boot path (`BootReceiver` full-tracking resume) | <span class="badge part">Geofence-only on boot</span> |
+
+## Out of scope, on purpose
+
+**Surviving force-quit.** The library targets *works while backgrounded or suspended*, not *survives an outright force-quit*. See [Platform compliance](/expo-background-geolocation/guides/platform-compliance/) for why.
