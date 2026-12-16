@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView, StyleSheet } from 'react-native';
+import { SafeAreaView, StyleSheet, View } from 'react-native';
 import { Provider } from 'react-redux';
+import { SessionBar } from './src/components/SessionBar';
 import { CustomerScreen } from './src/screens/CustomerScreen';
 import { DriverScreen } from './src/screens/DriverScreen';
 import { RoleScreen } from './src/screens/RoleScreen';
@@ -12,7 +13,10 @@ function Root() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="auto" />
-      {role === 'driver' ? <DriverScreen /> : role === 'customer' ? <CustomerScreen /> : <RoleScreen />}
+      <SessionBar />
+      <View style={styles.body}>
+        {role === 'driver' ? <DriverScreen /> : role === 'customer' ? <CustomerScreen /> : <RoleScreen />}
+      </View>
     </SafeAreaView>
   );
 }
@@ -27,4 +31,5 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#fff' },
+  body: { flex: 1 },
 });
