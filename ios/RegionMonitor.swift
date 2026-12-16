@@ -28,6 +28,17 @@ protocol RegionMonitor: AnyObject {
   func remove(identifiers: [String])
   /// Remove every user geofence, leaving the stationary region intact.
   func removeAll()
+  /// Release the monitor entirely: remove every monitored region (user fences,
+  /// the stationary region, and anything a prior process left in the platform's
+  /// durable store) and drop the underlying monitor and its event subscription.
+  ///
+  /// Distinct from `removeAll()` because on the modern tier a `CLMonitor` is a
+  /// durable, named CoreLocation registration whose live `events` subscription
+  /// keeps the app registered as a background-location client — which relaunches
+  /// a force-quit app and lights the location indicator even with zero
+  /// conditions. `stop()` must use this, not `removeAll()`, so the indicator
+  /// goes dark and iOS stops relaunching us once tracking is off.
+  func teardown()
 }
 
 /**

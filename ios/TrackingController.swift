@@ -88,7 +88,7 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
 
   // MARK: - Setup
 
-  func initializeIfNeeded() {
+  func initializeIfNeeded(relaunchedForLocation: Bool = false) {
     guard !initialized else { return }
     initialized = true
     locationEngine.listener = self
@@ -107,6 +107,14 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     // waiting for JS to call start().
     if Config.isEnabled, machine.state != .stopped {
       resumeAfterRelaunch()
+    } else if relaunchedForLocation {
+      // iOS relaunched us for a location event but tracking is OFF. This is the
+      // force-quit-after-stop case: a durable location-client registration (a
+      // leftover CLMonitor, or a session that outlived the killed process) made
+      // iOS wake us and keeps the indicator lit. Proactively release every
+      // location client so iOS de-registers us and stops relaunching.
+      locationDriver.stopUpdates()
+      regionMonitor.teardown()
     }
   }
 
@@ -191,9 +199,12 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     // Explicit, because apply(machine.stop())'s stopLocationUpdates is skipped on
     // the managed tier; idempotent on Legacy (already stopped by that effect).
     locationDriver.stopUpdates()
-    // Geofencing follows the session: tear down OS monitoring so the location
-    // indicator goes dark on stop. The registry survives; start() re-pages it.
-    regionMonitor.removeAll()
+    // Geofencing follows the session: fully release OS monitoring so the location
+    // indicator goes dark and a force-quit app is not relaunched. teardown() (not
+    // removeAll()) drops the CLMonitor instance and its events subscription, which
+    // removeAll() left alive as a durable background-location registration. The
+    // SQLite registry survives; start() re-pages it.
+    regionMonitor.teardown()
     Config.monitoredGeofenceIds = []
     stopTicker()
     persistState()

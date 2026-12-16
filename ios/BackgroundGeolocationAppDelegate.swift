@@ -19,8 +19,9 @@ public class BackgroundGeolocationAppDelegate: ExpoAppDelegateSubscriber {
   ) -> Bool {
     // The presence of this key means we were launched *because of* a location
     // event. Spin the controller up now so the event is handled.
-    if launchOptions?[.location] != nil {
-      TrackingController.shared.initializeIfNeeded()
+    let relaunchedForLocation = launchOptions?[.location] != nil
+    if relaunchedForLocation {
+      TrackingController.shared.initializeIfNeeded(relaunchedForLocation: true)
     } else if Config.isEnabled {
       // A normal launch while tracking was active: resume promptly rather than
       // waiting on the JS bundle.
