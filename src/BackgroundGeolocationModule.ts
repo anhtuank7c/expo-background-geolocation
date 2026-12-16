@@ -34,6 +34,10 @@ declare class BackgroundGeolocationNativeModule extends NativeModule<BackgroundG
   // Motion
   changePace(isMoving: boolean): Promise<State>;
 
+  // Simulation
+  startSimulation(params: Record<string, unknown>): Promise<State>;
+  stopSimulation(): Promise<State>;
+
   // Geolocation
   getCurrentPosition(options: CurrentPositionRequest): Promise<Location>;
   watchPosition(options: WatchPositionRequest): Promise<number>;

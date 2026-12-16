@@ -36,6 +36,12 @@ data class LocationRecord(
      * without a live JS listener having been attached. See TrackingController.
      */
     val event: String? = null,
+    /**
+     * True when this row came from a route replay (startSimulation) rather than
+     * real location hardware. Sent on HTTP sync so a server can tell simulated
+     * data apart. See RouteSimulator.
+     */
+    val mock: Boolean = false,
 )
 
 data class GeofenceRecord(
@@ -90,6 +96,8 @@ class LocationStore private constructor(context: Context) :
               extras TEXT,
               /* motionchange / activitychange / geofence / null. See LocationRecord.event. */
               event TEXT,
+              /* 1 = produced by a route replay (startSimulation). See LocationRecord.mock. */
+              mock INTEGER NOT NULL DEFAULT 0,
               /* 0 = pending, 1 = in-flight. Lets a crashed upload recover. */
               locked INTEGER NOT NULL DEFAULT 0
             )
@@ -120,6 +128,10 @@ class LocationStore private constructor(context: Context) :
         // v2: audit `event` column (motionchange/activitychange/geofence).
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE $TABLE_LOCATIONS ADD COLUMN event TEXT")
+        }
+        // v3: `mock` flag for route-replay (startSimulation) rows.
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE $TABLE_LOCATIONS ADD COLUMN mock INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -288,6 +300,7 @@ class LocationStore private constructor(context: Context) :
         put("geofence_action", geofenceAction)
         put("extras", extras)
         put("event", event)
+        put("mock", if (mock) 1 else 0)
         put("locked", 0)
     }
 
@@ -329,6 +342,7 @@ class LocationStore private constructor(context: Context) :
                     geofenceAction = str("geofence_action"),
                     extras = str("extras"),
                     event = str("event"),
+                    mock = int("mock") == 1,
                 )
             )
         }
@@ -369,7 +383,7 @@ class LocationStore private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "expo_background_geolocation.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
         private const val TABLE_LOCATIONS = "locations"
         private const val TABLE_GEOFENCES = "geofences"
 

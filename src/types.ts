@@ -195,9 +195,37 @@ export interface Location {
   };
   /** True when this fix came from getCurrentPosition rather than the tracker. */
   sample?: boolean;
+  /**
+   * True when this fix was produced by {@link BackgroundGeolocation.startSimulation}
+   * (a replayed route) rather than real location hardware. Absent on genuine
+   * fixes. Persisted and sent on HTTP sync, so a server can tell test data apart.
+   */
+  mock?: boolean;
   extras?: Record<string, unknown>;
   /** Raw clocks, in ms. Present only when `enableTimestampMeta` is set. */
   timestampMeta?: { time: number; systemTime: number };
+}
+
+/** One point of a simulated route. */
+export interface SimulationPoint {
+  latitude: number;
+  longitude: number;
+}
+
+/** Options for {@link BackgroundGeolocation.startSimulation}. */
+export interface SimulationOptions {
+  /**
+   * Travel speed along the route, in metres per second. Default 8 (~29 km/h).
+   * Keep it above `stopSpeedThreshold` (default 0.8) or the motion machine will
+   * detect a stop and end the replay.
+   */
+  speed?: number;
+  /** Milliseconds between emitted fixes. Default 1000. */
+  interval?: number;
+  /** Restart from the first point after reaching the last. Default false. */
+  loop?: boolean;
+  /** Reported horizontal accuracy of each fix, in metres. Default 5. */
+  accuracy?: number;
 }
 
 export interface Geofence {

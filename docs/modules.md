@@ -39,6 +39,7 @@ type-check its callback.
 |---|---|
 | Lifecycle | `ready(config)`, `setConfig(config)`, `reset(config?)`, `getState()`, `start()`, `stop()`, `startGeofences()` |
 | Motion | `changePace(isMoving)` |
+| Simulation | `startSimulation(route, options?)`, `stopSimulation()` |
 | Geolocation | `getCurrentPosition(options?)`, `watchPosition(cb, options?)` |
 | Odometer | `getOdometer()`, `setOdometer(value)`, `resetOdometer()` |
 | Geofencing | `addGeofence(g)`, `addGeofences(gs)`, `removeGeofence(id)`, `removeGeofences(ids?)`, `getGeofences()`, `getGeofence(id)`, `geofenceExists(id)` |
@@ -59,6 +60,18 @@ Behaviour worth knowing:
   returns a single `Subscription` removing both.
 - `registerHeadlessTask()` wraps the task so `finishHeadlessTask(taskId)` runs in a
   `finally` — a throwing task still releases the native task slot. No-op on iOS.
+- `startSimulation(route, options?)` is a **testing aid**: it starts tracking and replays
+  `route` (2+ `{latitude, longitude}` points) as synthetic fixes through the real pipeline
+  — the motion machine, odometer, elastic filter, SQLite persistence and HTTP sync all run
+  as for real GPS, so a route can be exercised without moving. `options`: `speed` (m/s,
+  default 8), `interval` (ms between fixes, default 1000), `loop` (default false),
+  `accuracy` (m, default 5). Every emitted `Location` and every persisted/synced row carries
+  `mock: true`, so simulated data is distinguishable from real. It does **not** exercise the
+  platform GPS, the motion/activity sensors, geofence wake or Doze survival (those need a
+  real device moving), and any geofences keep monitoring the device's *actual* position, not
+  the route. Needs location permission (it runs the full foreground service). `stopSimulation()`
+  ends the replay and the tracking session. Both platforms; see `RouteSimulator` /
+  `SimulatedLocationDriver` and the pure, unit-tested `SimulatedTrack` geometry.
 
 ---
 
@@ -142,6 +155,18 @@ provider delivers other apps' fixes at their rate.
 
 **Unimplemented**: `requestSingleFixLegacy` — the `LocationManager` path for devices
 without Play Services. `TODO(gms-free)`.
+
+While a route replay is armed (`armSimulation(spec)` / `disarmSimulation()`, driven by
+`startSimulation`), `startUpdates`/`stopUpdates` drive a `RouteSimulator` instead of the
+hardware, so simulated fixes take the identical `onLocation` path. `isSimulating` lets the
+controller tag those fixes.
+
+### `RouteSimulator.kt` / `SimulatedTrack.kt` — route replay (testing aid)
+
+`RouteSimulator` emits synthetic `Location` fixes on a `Handler` timer along a route, at a
+set speed/cadence, optionally looping; `SimulatedTrack` is the pure, JVM-unit-tested
+geometry (cumulative segment lengths, interpolation, bearing) behind it. Twins of the iOS
+`SimulatedLocationDriver` / `SimulatedTrack.swift`.
 
 ### `GeofenceEngine.kt`
 
@@ -253,6 +278,14 @@ background execution and showing the indicator.
 `requestAuthorization(always:)` deliberately does not jump straight to `Always` from
 `notDetermined` without context — the WhenInUse→Always upgrade prompt can be presented
 only once per install.
+
+### `SimulatedLocationDriver.swift` / `SimulatedTrack.swift` — route replay (testing aid)
+
+`SimulatedLocationDriver` is a `LocationDriver` that emits synthetic `CLLocation` fixes on a
+`Timer` along a route (speed/cadence/loop); `startSimulation` swaps it in for the real
+driver, so fixes take the same `ingest` path. `SimulatedTrack` is the pure geometry, twin of
+`SimulatedTrack.kt`. The controller tags these fixes via `isSimulating`
+(`locationDriver is SimulatedLocationDriver`).
 
 ### `GeofenceEngine.swift`
 

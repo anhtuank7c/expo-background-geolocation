@@ -23,6 +23,9 @@ struct LocationRecord {
   /// What produced this row: "motionchange", "activitychange", "geofence", or
   /// nil for an ordinary tracked fix. Twin of LocationRecord.event on Android.
   var event: String?
+  /// True when this row came from a route replay (startSimulation) rather than
+  /// real hardware. Sent on HTTP sync so a server can tell simulated data apart.
+  var mock: Bool = false
 }
 
 struct GeofenceRecord {
@@ -91,15 +94,20 @@ final class LocationStore {
         extras TEXT,
         locked INTEGER NOT NULL DEFAULT 0,
         /* audit tag — motionchange / activitychange / geofence / null. Kept last
-           so its column index matches an ALTER-migrated DB (SELECT * is positional). */
-        event TEXT
+           (before mock) so column indexes match an ALTER-migrated DB (SELECT * is
+           positional). */
+        event TEXT,
+        /* 1 = produced by a route replay (startSimulation). Appended after event
+           for the same positional reason. */
+        mock INTEGER NOT NULL DEFAULT 0
       );
       """
     )
-    // Additive migration for DBs created before `event` existed. There is no
-    // version pragma here, so this ALTER is idempotent-by-ignored-error: on a
+    // Additive migrations for DBs created before these columns existed. There is
+    // no version pragma here, so each ALTER is idempotent-by-ignored-error: on a
     // fresh DB the column already exists and sqlite3_exec's failure is discarded.
     exec("ALTER TABLE locations ADD COLUMN event TEXT;")
+    exec("ALTER TABLE locations ADD COLUMN mock INTEGER NOT NULL DEFAULT 0;")
     exec("CREATE INDEX IF NOT EXISTS idx_locations_timestamp ON locations (timestamp);")
     exec(
       """
@@ -128,8 +136,8 @@ final class LocationStore {
         (uuid, timestamp, latitude, longitude, accuracy, altitude, speed, heading,
          activity_type, activity_confidence, battery_charging, battery_level,
          odometer, is_moving, is_sample, geofence_identifier, geofence_action, extras,
-         event, locked)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0);
+         event, mock, locked)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0);
         """
       var stmt: OpaquePointer?
       guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return record.uuid }
@@ -154,6 +162,7 @@ final class LocationStore {
       bindOptionalText(stmt, 17, record.geofenceAction)
       bindOptionalText(stmt, 18, record.extras.flatMap(Serialization.jsonString))
       bindOptionalText(stmt, 19, record.event)
+      sqlite3_bind_int(stmt, 20, record.mock ? 1 : 0)
 
       sqlite3_step(stmt)
       return record.uuid
@@ -350,8 +359,9 @@ final class LocationStore {
           geofenceIdentifier: text(stmt, 15),
           geofenceAction: text(stmt, 16),
           extras: text(stmt, 17).flatMap(Serialization.jsonObject),
-          // index 18 is `locked` (not read); 19 is the audit `event` tag.
-          event: text(stmt, 19)
+          // index 18 is `locked` (not read); 19 is the audit `event` tag; 20 is mock.
+          event: text(stmt, 19),
+          mock: sqlite3_column_int(stmt, 20) == 1
         )
       )
     }

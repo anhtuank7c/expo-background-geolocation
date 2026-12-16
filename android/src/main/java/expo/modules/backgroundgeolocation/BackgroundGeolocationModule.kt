@@ -115,6 +115,35 @@ class BackgroundGeolocationModule : Module() {
         }
 
         // -------------------------------------------------------------------
+        // Simulation (testing aid)
+        // -------------------------------------------------------------------
+
+        AsyncFunction("startSimulation") { params: Map<String, Any?> ->
+            @Suppress("UNCHECKED_CAST")
+            val route = (params["route"] as? List<Map<String, Any?>>).orEmpty().map {
+                SimulatedTrack.Point(
+                    latitude = (it["latitude"] as? Number)?.toDouble() ?: 0.0,
+                    longitude = (it["longitude"] as? Number)?.toDouble() ?: 0.0,
+                )
+            }
+            TrackingController.startSimulation(
+                RouteSimulator.Spec(
+                    points = route,
+                    speedMps = (params["speed"] as? Number)?.toDouble() ?: 8.0,
+                    intervalMs = (params["interval"] as? Number)?.toLong() ?: 1000L,
+                    loop = params["loop"] as? Boolean ?: false,
+                    accuracy = (params["accuracy"] as? Number)?.toFloat() ?: 5f,
+                )
+            )
+            TrackingController.state()
+        }
+
+        AsyncFunction("stopSimulation") {
+            TrackingController.stopSimulation()
+            TrackingController.state()
+        }
+
+        // -------------------------------------------------------------------
         // Geolocation
         // -------------------------------------------------------------------
 

@@ -264,6 +264,35 @@ object TrackingController : LocationEngine.Listener {
 
     fun changePace(isMoving: Boolean) = apply(machine.changePace(isMoving))
 
+    // --- Simulation (testing aid) ------------------------------------------
+
+    /**
+     * Replay [spec] as synthetic fixes through the normal pipeline. Arms the
+     * route as the location source, starts the session (so the foreground service
+     * and motion machine run as usual) and forces MOVING so fixes are recorded.
+     * Needs location permission, like real tracking. See RouteSimulator.
+     */
+    fun startSimulation(spec: RouteSimulator.Spec) {
+        locationEngine.armSimulation(spec)
+        if (!appContext.isEnabled || machine.state == MotionStateMachine.State.STOPPED) {
+            start(trackingMode = 1)
+        } else {
+            apply(machine.changePace(true))
+        }
+        // Guarantee the replay is running even when the machine was already MOVING
+        // (changePace is then a no-op and emits no StartLocationUpdates). Idempotent
+        // because the simulator start guards against a double start.
+        locationEngine.startUpdates(
+            config, machine.effectiveDistanceFilter(null), config.locationIntervalMs
+        )
+    }
+
+    /** Stop a running route replay and end the tracking session. */
+    fun stopSimulation() {
+        locationEngine.disarmSimulation()
+        stop()
+    }
+
     fun onStationaryExit() {
         apply(machine.onStationaryExit(null))
         // The service may not be running if the process was just started by the
@@ -367,6 +396,9 @@ object TrackingController : LocationEngine.Listener {
                     speed = if (location.hasSpeed()) location.speed else null,
                     altitude = if (location.hasAltitude()) location.altitude else null,
                     heading = if (location.hasBearing()) location.bearing else null,
+                    // Tag fixes that came from a route replay so persisted rows and
+                    // JS events are distinguishable from real GPS.
+                    mock = locationEngine.isSimulating,
                 )
             )
         )
@@ -506,6 +538,7 @@ object TrackingController : LocationEngine.Listener {
         isMoving = isMoving,
         batteryIsCharging = batteryCharging(),
         batteryLevel = batteryLevel(),
+        mock = mock,
     )
 
     private fun AndroidLocation.toRecord(isMoving: Boolean) = LocationRecord(

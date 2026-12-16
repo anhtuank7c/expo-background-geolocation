@@ -8,6 +8,8 @@ import type {
   Location,
   ProviderState,
   Sensors,
+  SimulationOptions,
+  SimulationPoint,
   SQLQuery,
   State,
   Subscription,
@@ -114,6 +116,40 @@ export class BackgroundGeolocation {
    */
   static changePace(isMoving: boolean): Promise<State> {
     return Native.changePace(isMoving);
+  }
+
+  // -------------------------------------------------------------------------
+  // Simulation (testing aid)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Replay a route as simulated location fixes, for testing without moving.
+   *
+   * Starts tracking (if not already running) and feeds the given route through
+   * the real pipeline: the motion machine, odometer, elastic distance filter,
+   * SQLite persistence and HTTP sync all run exactly as they would for real GPS.
+   * Every emitted {@link Location} carries `mock: true`, and persisted rows are
+   * tagged the same way so a server can tell simulated data apart.
+   *
+   * This does **not** exercise real platform GPS, the motion/activity sensors,
+   * geofence wake or Doze survival — those still need a real device moving. Any
+   * geofences you have added keep monitoring the device's *actual* position, not
+   * the simulated one. Needs location permission (it runs the full foreground
+   * service). Call {@link stopSimulation} to end it.
+   *
+   * @param route Ordered points (2+) to travel through.
+   * @param options Speed, cadence, looping and reported accuracy.
+   */
+  static startSimulation(route: SimulationPoint[], options: SimulationOptions = {}): Promise<State> {
+    if (!Array.isArray(route) || route.length < 2) {
+      throw new Error('[BackgroundGeolocation] startSimulation needs a route of at least 2 points');
+    }
+    return Native.startSimulation({ route, ...options });
+  }
+
+  /** Stop a running route simulation and end the tracking session. */
+  static stopSimulation(): Promise<State> {
+    return Native.stopSimulation();
   }
 
   // -------------------------------------------------------------------------

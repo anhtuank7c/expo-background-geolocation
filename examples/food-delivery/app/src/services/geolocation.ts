@@ -61,6 +61,44 @@ export async function stopDriverTracking(): Promise<void> {
   await BackgroundGeolocation.stop();
 }
 
+/**
+ * Configure the driver exactly as live tracking does, then replay a route as
+ * simulated GPS instead of starting real hardware. The uploads, customer map
+ * and ETA behave identically; the fixes just come from the route rather than
+ * the device, so the whole flow can be tested without walking outside. Every
+ * uploaded fix carries `mock: true`.
+ */
+export async function startDriverSimulation(
+  token: string,
+  route: LatLng[],
+  options: { speed?: number; interval?: number; loop?: boolean } = {},
+): Promise<void> {
+  await BackgroundGeolocation.ready({
+    distanceFilter: 10,
+    stopTimeout: 5,
+    url: `${API_URL}/api/v1/tracking/batch`,
+    httpRootProperty: 'location',
+    batchSync: true,
+    autoSync: true,
+    autoSyncThreshold: 1,
+    authorization: { strategy: 'Bearer', accessToken: token },
+    notification: {
+      title: 'Delivery in progress (simulated)',
+      text: 'Replaying a route for testing',
+    },
+    startOnBoot: false,
+    stopOnTerminate: true,
+  });
+  driverConfigured = true;
+  await BackgroundGeolocation.requestPermission();
+  await BackgroundGeolocation.startSimulation(route, { speed: 8, interval: 1000, ...options });
+}
+
+export async function stopDriverSimulation(): Promise<void> {
+  if (!driverConfigured) return;
+  await BackgroundGeolocation.stopSimulation();
+}
+
 /** Subscribe to the driver's own live fixes, for the driver's on-screen map. */
 export function onDriverLocation(cb: (coords: LatLng, isMoving: boolean) => void): Subscription {
   return BackgroundGeolocation.onLocation((loc: Location) => {

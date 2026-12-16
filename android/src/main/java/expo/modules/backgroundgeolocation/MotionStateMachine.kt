@@ -92,6 +92,13 @@ class MotionStateMachine(
         val speed: Float?,
         val altitude: Double? = null,
         val heading: Float? = null,
+        /**
+         * True when this fix came from a route replay rather than real hardware
+         * (see [RouteSimulator]). The machine ignores it; it only rides through to
+         * the persisted record so simulated data is distinguishable. Kept in the
+         * Swift twin for parity.
+         */
+        val mock: Boolean = false,
     )
 
     var state: State = State.STOPPED
