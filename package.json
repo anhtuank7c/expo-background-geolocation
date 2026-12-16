@@ -1,6 +1,6 @@
 {
   "name": "expo-background-geolocation",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Battery-conscious background location tracking with motion-based stop detection for Expo. Built on Expo Modules (FusedLocationProvider / CoreLocation), no proprietary binary dependency. MIT.",
   "homepage": "https://github.com/anhtuank7c/expo-background-geolocation#readme",
   "bugs": {
@@ -65,7 +65,9 @@
   "files": [
     "src",
     "build",
-    "android",
+    "android/src",
+    "android/build.gradle",
+    "android/proguard-rules.pro",
     "ios",
     "plugin/build",
     "app.plugin.js",
