@@ -175,6 +175,22 @@ object TrackingController : LocationEngine.Listener {
      * suppression / region-latency risk of the rest of the geofence path.
      */
     fun repageGeofences() {
+        // Geofence monitoring follows the tracking session: while stopped,
+        // monitor nothing. Otherwise a background relaunch, a config change or
+        // an addGeofence while stopped would re-arm GeofencingClient and keep
+        // location active after stop(). The persisted registry is untouched;
+        // start() re-pages from it. Resetting the monitored set here also
+        // guarantees start()'s pager sees an empty prior set and actually
+        // re-adds every fence.
+        if (!appContext.isEnabled) {
+            val prev = appContext.monitoredGeofenceIds
+            if (prev.isNotEmpty()) {
+                geofenceEngine.removeUserGeofences(prev.toList() + GeofenceEngine.PROXIMITY_ID)
+            }
+            appContext.monitoredGeofenceIds = emptySet()
+            pendingGeofenceRepage = false
+            return
+        }
         val all = store.geofences()
         val prev = appContext.monitoredGeofenceIds
         val cap = GeofenceEngine.MAX_OS_GEOFENCES - 2 // reserve stationary + proximity
@@ -236,7 +252,10 @@ object TrackingController : LocationEngine.Listener {
         appContext.isEnabled = false
         apply(machine.stop())
         locationEngine.stopActivityUpdates()
+        // Geofencing follows the session: tear down OS monitoring on stop. The
+        // registry survives; start() re-pages it.
         geofenceEngine.removeAll()
+        appContext.monitoredGeofenceIds = emptySet()
         handler.removeCallbacks(ticker)
         TrackingService.stop(appContext)
         persistState()
