@@ -11,13 +11,17 @@ Tài liệu và demo: **[anhtuank7c.github.io/expo-background-geolocation](https
 
 <table>
 <tr>
-<td width="50%" align="center">
-<img src="docs/demo/live-tracking.gif" alt="Bản đồ trực tiếp bám theo điểm tài xế khi di chuyển, để lại vệt đường" width="300" /><br/>
-<sub>App ví dụ food-delivery, điều khiển bởi trình giả lập lộ trình tích hợp sẵn.</sub>
+<td width="33%" align="center">
+<img src="docs/demo/live-tracking.gif" alt="Bản đồ trực tiếp bám theo điểm tài xế khi di chuyển, để lại vệt đường" width="260" /><br/>
+<sub>Theo dõi trực tiếp: app food-delivery điều khiển bởi trình giả lập lộ trình tích hợp sẵn.</sub>
 </td>
-<td width="50%" align="center">
-<img src="docs/demo/simulator.gif" alt="Chọn chế độ di chuyển và bắt đầu một lộ trình trong app ví dụ" width="300" /><br/>
+<td width="33%" align="center">
+<img src="docs/demo/simulator.gif" alt="Chọn chế độ di chuyển và bắt đầu một lộ trình trong app ví dụ" width="260" /><br/>
 <sub>Chọn chế độ di chuyển hoặc nạp file GPX. Không cần đi bộ.</sub>
+</td>
+<td width="33%" align="center">
+<img src="docs/demo/reliability.gif" alt="Chạm các nút độ tin cậy; nhật ký sự kiện ghi lại trạng thái auto-start và battery-optimization" width="260" /><br/>
+<sub>Đọc trạng thái auto-start của OEM và miễn trừ Doze vào nhật ký kiểm toán.</sub>
 </td>
 </tr>
 </table>

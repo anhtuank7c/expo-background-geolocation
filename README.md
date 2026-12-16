@@ -12,13 +12,17 @@ Documentation and demos: **[anhtuank7c.github.io/expo-background-geolocation](ht
 
 <table>
 <tr>
-<td width="50%" align="center">
-<img src="docs/demo/live-tracking.gif" alt="A live map following the driver marker as it moves, a trail drawing behind it" width="300" /><br/>
-<sub>The food-delivery example, driven by the built-in route simulator.</sub>
+<td width="33%" align="center">
+<img src="docs/demo/live-tracking.gif" alt="A live map following the driver marker as it moves, a trail drawing behind it" width="260" /><br/>
+<sub>Live tracking: the food-delivery example driven by the built-in route simulator.</sub>
 </td>
-<td width="50%" align="center">
-<img src="docs/demo/simulator.gif" alt="Picking a travel mode and starting a route in the example app" width="300" /><br/>
+<td width="33%" align="center">
+<img src="docs/demo/simulator.gif" alt="Picking a travel mode and starting a route in the example app" width="260" /><br/>
 <sub>Pick a travel mode or load a GPX file. No walking needed.</sub>
+</td>
+<td width="33%" align="center">
+<img src="docs/demo/reliability.gif" alt="Tapping the reliability buttons; the event log records the auto-start and battery-optimization state" width="260" /><br/>
+<sub>Reading the OEM auto-start and Doze-exemption state into the audit log.</sub>
 </td>
 </tr>
 </table>
