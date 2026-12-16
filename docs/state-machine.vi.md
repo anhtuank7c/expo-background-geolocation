@@ -4,6 +4,8 @@
 
 Ý tưởng duy nhất khiến việc tracking ở background trở nên kham nổi.
 
+![State machine chuyển động: các trạng thái STOPPED, MOVING và STATIONARY, pipeline mỗi fix, và elastic distance filter](../diagrams/exports/motion-state-machine.png)
+
 ## Vấn đề
 
 GPS liên tục tốn khoảng 10-25% pin điện thoại mỗi giờ. Một tracker ngây thơ

@@ -7,6 +7,8 @@ import { Aside } from '@astrojs/starlight/components';
 
 The design exists to survive the things that kill background trackers: React reloads, process death, OEM wake suppression, and platform changes. The full write-up is in [`docs/architecture.md`](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/architecture.md). These are the invariants that matter.
 
+![Layer architecture: the six layers on both platforms, with the orchestration singleton outliving the disposable module facade](/expo-background-geolocation/diagrams/layer-architecture.png)
+
 ## The Expo module holds no logic
 
 `BackgroundGeolocationModule` (Kotlin and Swift) is a declarative façade. It is constructed and destroyed with the React context: on reload, on configuration change, on JS teardown. If tracking lived there, a reload would stop it.
@@ -16,6 +18,8 @@ All orchestration lives in the **`TrackingController` singleton**. All state tha
 ## The two state machines are twins
 
 `MotionStateMachine.kt` and `MotionStateMachine.swift` are deliberately line-for-line comparable. When they drift, the platforms behave differently and the library stops being trustworthy, so they change together or not at all.
+
+![Motion state machine: the STOPPED, MOVING and STATIONARY states, the per-fix pipeline, and the elastic distance filter](/expo-background-geolocation/diagrams/motion-state-machine.png)
 
 Both take an injectable clock and touch zero platform APIs. The entire decision layer (stop detection, the elastic distance filter, odometer, re-arming) is therefore unit-testable without a device:
 
@@ -43,6 +47,10 @@ The OS can start the process into a world where the JS bundle has never loaded: 
 
 Which leads to the load-bearing rule: **events are persisted before they are emitted.** A location is written to SQLite and only then sent to JS. If JS is absent, the record is still queued and will sync. Persistence is never made conditional on a listener existing, which is why, in the field runs, the database captured geofence crossings with no JS alive.
 
+![Sync pipeline: a fix through the accuracy gate, odometer, SQLite, a claimed batch, the POST, and delete or release](/expo-background-geolocation/diagrams/sync-pipeline.png)
+
 ## Tiered iOS
 
 The original iOS path used `CLLocationManager` + `startUpdatingLocation` + `CLCircularRegion`, the iOS 15 approach. The modern tier (code-complete, mostly simulator-verified) moves most of that into the platform on iOS 17+: `CLLocationUpdate.liveUpdates`, `CLBackgroundActivitySession`, `CLServiceSession(.always)` and `CLMonitor`. On that tier the state machine demotes from *hardware controller* to *policy* (elastic distance filter, odometer, persistence, sync) and lets the OS, which has sensor data the app does not, decide when to pause and resume. The `CLLocationManager` path stays as the iOS 15-16 fallback. Current status is on the [status page](/expo-background-geolocation/reference/status/).
+
+![iOS tiered strategy: which CoreLocation API is used per deployment target, across iOS 18+, iOS 17, and iOS 16.4 to 16.x](/expo-background-geolocation/diagrams/ios-tiered-strategy.png)

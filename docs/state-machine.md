@@ -4,6 +4,8 @@
 
 The one idea that makes background tracking affordable.
 
+![Motion state machine: the STOPPED, MOVING and STATIONARY states, the per-fix pipeline, and the elastic distance filter](../diagrams/exports/motion-state-machine.png)
+
 ## The problem
 
 Continuous GPS costs roughly 10-25% of a phone battery per hour. A naive
