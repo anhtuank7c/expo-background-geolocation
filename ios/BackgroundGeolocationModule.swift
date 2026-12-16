@@ -117,19 +117,26 @@ public class BackgroundGeolocationModule: Module {
     // MARK: Simulation (testing aid)
 
     AsyncFunction("startSimulation") { (params: [String: Any]) async -> [String: Any] in
-      let route = (params["route"] as? [[String: Any]] ?? []).map {
+      let routePoints = params["route"] as? [[String: Any]] ?? []
+      let route = routePoints.map {
         SimulatedTrack.Point(
           latitude: $0["latitude"] as? Double ?? 0,
           longitude: $0["longitude"] as? Double ?? 0
         )
       }
+      // Only honour recorded time when every point carries a timestamp.
+      let times = routePoints.map { ($0["timestamp"] as? Double).map { Int64($0) } }
+      let haveAllTimes = !times.isEmpty && times.allSatisfy { $0 != nil }
       let spec = SimulatedLocationDriver.Spec(
         points: route,
         speed: params["speed"] as? Double ?? 8,
         // The JS API passes the cadence in milliseconds; Timer wants seconds.
         interval: (params["interval"] as? Double ?? 1000) / 1000,
         loop: params["loop"] as? Bool ?? false,
-        accuracy: params["accuracy"] as? Double ?? 5
+        accuracy: params["accuracy"] as? Double ?? 5,
+        times: haveAllTimes ? times.compactMap { $0 } : nil,
+        useRecordedTime: params["useRecordedTime"] as? Bool ?? false,
+        timeScale: params["timeScale"] as? Double ?? 1
       )
       return await MainActor.run {
         TrackingController.shared.startSimulation(spec)

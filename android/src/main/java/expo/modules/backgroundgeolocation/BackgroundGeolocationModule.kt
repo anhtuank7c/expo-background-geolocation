@@ -120,12 +120,16 @@ class BackgroundGeolocationModule : Module() {
 
         AsyncFunction("startSimulation") { params: Map<String, Any?> ->
             @Suppress("UNCHECKED_CAST")
-            val route = (params["route"] as? List<Map<String, Any?>>).orEmpty().map {
+            val routePoints = (params["route"] as? List<Map<String, Any?>>).orEmpty()
+            val route = routePoints.map {
                 SimulatedTrack.Point(
                     latitude = (it["latitude"] as? Number)?.toDouble() ?: 0.0,
                     longitude = (it["longitude"] as? Number)?.toDouble() ?: 0.0,
                 )
             }
+            // Only honour recorded time when every point carries a timestamp.
+            val times = routePoints.map { (it["timestamp"] as? Number)?.toLong() }
+            val haveAllTimes = times.isNotEmpty() && times.all { it != null }
             TrackingController.startSimulation(
                 RouteSimulator.Spec(
                     points = route,
@@ -133,6 +137,9 @@ class BackgroundGeolocationModule : Module() {
                     intervalMs = (params["interval"] as? Number)?.toLong() ?: 1000L,
                     loop = params["loop"] as? Boolean ?: false,
                     accuracy = (params["accuracy"] as? Number)?.toFloat() ?: 5f,
+                    times = if (haveAllTimes) times.filterNotNull() else null,
+                    useRecordedTime = params["useRecordedTime"] as? Boolean ?: false,
+                    timeScale = (params["timeScale"] as? Number)?.toDouble() ?: 1.0,
                 )
             )
             TrackingController.state()

@@ -30,6 +30,7 @@ import type {
 } from './types';
 
 export * from './types';
+export { parseGpx } from './gpx';
 
 const HEADLESS_TASK_NAME = 'ExpoBackgroundGeolocation';
 
@@ -137,8 +138,12 @@ export class BackgroundGeolocation {
    * the simulated one. Needs location permission (it runs the full foreground
    * service). Call {@link stopSimulation} to end it.
    *
+   * Pass a constant `speed` (see {@link SIMULATION_SPEED_PRESETS} for per-mode
+   * values), or set `options.useRecordedTime` to replay a route whose points
+   * carry `timestamp`s (e.g. {@link parseGpx} output) at its recorded pace.
+   *
    * @param route Ordered points (2+) to travel through.
-   * @param options Speed, cadence, looping and reported accuracy.
+   * @param options Speed or recorded-time pacing, cadence, looping, accuracy.
    */
   static startSimulation(route: SimulationPoint[], options: SimulationOptions = {}): Promise<State> {
     if (!Array.isArray(route) || route.length < 2) {

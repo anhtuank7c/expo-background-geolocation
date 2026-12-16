@@ -66,4 +66,50 @@ class SimulatedTrackTest {
             secondLeg.bearing < 1.0 || secondLeg.bearing > 359.0,
         )
     }
+
+    // --- recorded-time sampling (honour GPX <time>) ---
+
+    @Test
+    fun `without times, time sampling has no duration and holds the start`() {
+        val track = SimulatedTrack(listOf(p(0.0, 0.0), p(0.0, 0.002)))
+        assertEquals(0L, track.totalDuration)
+        val s = track.sampleAtTime(5_000L)
+        assertEquals(0.0, s.longitude, 1e-9)
+        assertEquals(0f, s.speed)
+    }
+
+    @Test
+    fun `recorded time interpolates by elapsed, not distance`() {
+        // Equal-length legs, but the first took 10 s and the second 1 s: at the
+        // recorded 10 s mark we should be at the vertex, not the midpoint.
+        val track = SimulatedTrack(
+            listOf(p(0.0, 0.0), p(0.0, 0.001), p(0.0, 0.002)),
+            listOf(0L, 10_000L, 11_000L),
+        )
+        assertEquals(11_000L, track.totalDuration)
+        val atVertex = track.sampleAtTime(10_000L)
+        assertEquals(0.001, atVertex.longitude, 1e-6)
+    }
+
+    @Test
+    fun `recorded speed reflects a faster segment`() {
+        // Second leg covers the same ~111 m in a tenth of the time, so ~10x faster.
+        val track = SimulatedTrack(
+            listOf(p(0.0, 0.0), p(0.0, 0.001), p(0.0, 0.002)),
+            listOf(0L, 10_000L, 11_000L),
+        )
+        val slow = track.sampleAtTime(5_000L).speed
+        val fast = track.sampleAtTime(10_500L).speed
+        assertTrue("expected the second leg faster, got slow=$slow fast=$fast", fast > slow * 5)
+    }
+
+    @Test
+    fun `recorded time clamps past the end`() {
+        val track = SimulatedTrack(
+            listOf(p(0.0, 0.0), p(0.0, 0.002)),
+            listOf(0L, 10_000L),
+        )
+        val end = track.sampleAtTime(99_000L)
+        assertEquals(0.002, end.longitude, 1e-9)
+    }
 }

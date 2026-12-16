@@ -18,6 +18,13 @@ import {
   stopDriverSimulation,
   stopDriverTracking,
 } from '../services/geolocation';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import {
+  parseGpx,
+  SIMULATION_SPEED_PRESETS,
+  type SimulationMode,
+} from 'expo-background-geolocation';
 import { DEMO_ROUTES, deliveryLegRoute, type DemoRoute } from '../routes';
 import {
   beginDeliveryActivity,
@@ -59,6 +66,7 @@ export function DriverScreen() {
   const [busy, setBusy] = useState(false);
   // Non-null while the current session is a simulated route rather than real GPS.
   const [simulating, setSimulating] = useState<DemoRoute | null>(null);
+  const [mode, setMode] = useState<SimulationMode>('motorbike');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [here, setHere] = useState<LatLng | null>(null);
 
@@ -140,11 +148,15 @@ export function DriverScreen() {
   // Start (or switch to) a simulated route. Goes "online" via replayed GPS, so
   // the dispatch feed, uploads and customer map all behave as for real movement.
   const startSim = useCallback(
-    async (route: DemoRoute): Promise<void> => {
+    async (route: DemoRoute, opts: { useRecordedTime?: boolean } = {}): Promise<void> => {
       if (!token) return;
       setBusy(true);
       try {
-        await startDriverSimulation(token, route.points, { loop: route.id !== 'delivery-leg' });
+        await startDriverSimulation(token, route.points, {
+          loop: route.loop ?? false,
+          speed: SIMULATION_SPEED_PRESETS[mode],
+          useRecordedTime: opts.useRecordedTime ?? false,
+        });
         setSimulating(route);
         setOnline(true);
         setHere(route.points[0] ?? null);
@@ -154,8 +166,38 @@ export function DriverScreen() {
         setBusy(false);
       }
     },
-    [token],
+    [token, mode],
   );
+
+  // Pick a .gpx off the device and simulate it. The library bundles no routes;
+  // the user brings their own recorded track (parseGpx turns it into points).
+  const loadGpx = useCallback(async (): Promise<void> => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+      if (res.canceled || !res.assets?.[0]) return;
+      const asset = res.assets[0];
+      const text = await FileSystem.readAsStringAsync(asset.uri);
+      const points = parseGpx(text);
+      if (points.length < 2) {
+        Alert.alert('GPX', 'No usable track points found in that file.');
+        return;
+      }
+      const route: DemoRoute = { id: 'gpx', name: `GPX: ${asset.name}`, points, loop: false };
+      // If the track has <time> tags, let the user pick its recorded pace or the
+      // chosen travel mode's constant speed.
+      if (points.some((p) => p.timestamp !== undefined)) {
+        Alert.alert('This track has timings', 'Replay at which speed?', [
+          { text: 'Recorded pace', onPress: () => startSim(route, { useRecordedTime: true }) },
+          { text: `${mode} speed`, onPress: () => startSim(route) },
+          { text: 'Cancel', style: 'cancel' },
+        ]);
+        return;
+      }
+      await startSim(route);
+    } catch (err) {
+      Alert.alert('GPX error', String(err));
+    }
+  }, [startSim, mode]);
 
   const accept = async (id: string): Promise<void> => {
     try {
@@ -282,8 +324,11 @@ export function DriverScreen() {
         routes={DEMO_ROUTES}
         active={simulating}
         busy={busy}
+        mode={mode}
+        onMode={setMode}
         onPick={startSim}
         onStop={goOffline}
+        onLoadGpx={loadGpx}
       />
       <Pressable onPress={signOut} style={styles.link}>
         <Text style={styles.linkText}>Sign out</Text>
@@ -326,22 +371,55 @@ function OrderCard({
  * replays it as simulated location through the library. The active route is
  * highlighted, and tapping it (or "Stop") ends the simulation.
  */
+const MODES: SimulationMode[] = ['walk', 'cycle', 'motorbike', 'car', 'horse'];
+
 function SimulatePanel({
   routes,
   active,
   busy,
+  mode,
+  onMode,
   onPick,
   onStop,
+  onLoadGpx,
 }: {
   routes: DemoRoute[];
   active: DemoRoute | null;
   busy: boolean;
+  mode: SimulationMode;
+  onMode: (m: SimulationMode) => void;
   onPick: (route: DemoRoute) => void;
   onStop: () => void;
+  onLoadGpx: () => void;
 }) {
+  const gpxActive = active?.id === 'gpx';
   return (
     <View style={styles.simPanel}>
       <Text style={styles.simTitle}>Simulate a route (no walking needed)</Text>
+      <View style={styles.simModes}>
+        {MODES.map((m) => (
+          <Pressable
+            key={m}
+            style={[styles.simChip, m === mode && styles.simChipActive]}
+            onPress={() => onMode(m)}
+            disabled={busy || active !== null}
+          >
+            <Text style={[styles.simChipText, m === mode && styles.simChipTextActive]}>{m}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Pressable
+        style={[styles.simRow, gpxActive && styles.simRowActive]}
+        onPress={() => (gpxActive ? onStop() : onLoadGpx())}
+        disabled={busy}
+      >
+        <Text style={[styles.simRowText, gpxActive && styles.simRowTextActive]}>
+          {gpxActive ? active?.name : 'Load a GPX file…'}
+        </Text>
+        <Text style={[styles.simRowText, gpxActive && styles.simRowTextActive]}>
+          {gpxActive ? 'Stop' : 'Open'}
+        </Text>
+      </Pressable>
       {routes.map((route) => {
         const isActive = active?.id === route.id;
         return (
@@ -415,5 +493,15 @@ const styles = StyleSheet.create({
   simRowActive: { backgroundColor: '#15803d' },
   simRowText: { fontSize: 15, fontWeight: '600', color: '#333' },
   simRowTextActive: { color: '#fff' },
+  simModes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  simChip: {
+    backgroundColor: '#e5e7eb',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  simChipActive: { backgroundColor: '#2563eb' },
+  simChipText: { fontSize: 13, fontWeight: '600', color: '#444', textTransform: 'capitalize' },
+  simChipTextActive: { color: '#fff' },
   simBadge: { fontSize: 13, color: '#15803d', fontWeight: '700', marginTop: 2 },
 });

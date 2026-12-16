@@ -39,7 +39,7 @@ kiểm tra kiểu cho callback của nó.
 |---|---|
 | Lifecycle | `ready(config)`, `setConfig(config)`, `reset(config?)`, `getState()`, `start()`, `stop()`, `startGeofences()` |
 | Motion | `changePace(isMoving)` |
-| Simulation | `startSimulation(route, options?)`, `stopSimulation()` |
+| Simulation | `startSimulation(route, options?)`, `stopSimulation()`, `parseGpx(xml)`, `SIMULATION_SPEED_PRESETS` |
 | Geolocation | `getCurrentPosition(options?)`, `watchPosition(cb, options?)` |
 | Odometer | `getOdometer()`, `setOdometer(value)`, `resetOdometer()` |
 | Geofencing | `addGeofence(g)`, `addGeofences(gs)`, `removeGeofence(id)`, `removeGeofences(ids?)`, `getGeofences()`, `getGeofence(id)`, `geofenceExists(id)` |
@@ -65,13 +65,24 @@ Hành vi đáng biết:
   thật — state machine chuyển động, odometer, elastic filter, lưu SQLite và HTTP sync đều chạy
   như với GPS thật, nên có thể chạy thử một tuyến đường mà không cần di chuyển. `options`:
   `speed` (m/s, mặc định 8), `interval` (ms giữa các fix, mặc định 1000), `loop` (mặc định
-  false), `accuracy` (m, mặc định 5). Mỗi `Location` phát ra và mỗi dòng được lưu/sync đều mang
+  false), `accuracy` (m, mặc định 5). Để chọn phương thức di chuyển, truyền `speed` từ
+  `SIMULATION_SPEED_PRESETS` (walk / run / cycle / motorbike / car / horse), nhờ đó cùng một
+  tuyến có thể phát lại ở nhiều tốc độ. Để phát lại một track đã ghi theo đúng nhịp tốc độ thay
+  đổi của nó thay vì tốc độ cố định, đặt `useRecordedTime: true` — chỉ có tác dụng khi mọi điểm
+  đều có `timestamp` (ví dụ kết quả `parseGpx` từ GPX có thẻ `<time>`), nếu không sẽ quay về
+  dùng `speed`; `timeScale` (mặc định 1) phát nhanh hơn (ví dụ 10 = gấp mười lần thời gian thực).
+  Mỗi `Location` phát ra và mỗi dòng được lưu/sync đều mang
   `mock: true`, để dữ liệu mô phỏng phân biệt được với dữ liệu thật. Nó **không** chạy GPS nền
   tảng, cảm biến chuyển động/hoạt động, wake geofence hay sống sót qua Doze (những thứ đó cần
   thiết bị thật di chuyển), và mọi geofence vẫn giám sát vị trí *thật* của thiết bị, không phải
   tuyến đường. Cần quyền location (nó chạy foreground service đầy đủ). `stopSimulation()` kết
   thúc phát lại và phiên tracking. Cả hai nền tảng; xem `RouteSimulator` /
   `SimulatedLocationDriver` và hình học thuần có unit test `SimulatedTrack`.
+- `parseGpx(xml)` là helper không phụ thuộc thư viện ngoài, biến một tài liệu GPX thành
+  `SimulationPoint[]` cho `startSimulation` — để người dùng mang tuyến đường đã ghi của riêng
+  họ thay vì thư viện phải bundle sẵn các tuyến. Ưu tiên `<trkpt>`, rồi `<rtept>`, rồi `<wpt>`,
+  theo thứ tự xuất hiện. Phía gọi tự đọc file (picker, asset, fetch); thư viện không đụng tới
+  file I/O. Xem thao tác "Load a GPX file" trong ví dụ food-delivery.
 
 ---
 

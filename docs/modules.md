@@ -39,7 +39,7 @@ type-check its callback.
 |---|---|
 | Lifecycle | `ready(config)`, `setConfig(config)`, `reset(config?)`, `getState()`, `start()`, `stop()`, `startGeofences()` |
 | Motion | `changePace(isMoving)` |
-| Simulation | `startSimulation(route, options?)`, `stopSimulation()` |
+| Simulation | `startSimulation(route, options?)`, `stopSimulation()`, `parseGpx(xml)`, `SIMULATION_SPEED_PRESETS` |
 | Geolocation | `getCurrentPosition(options?)`, `watchPosition(cb, options?)` |
 | Odometer | `getOdometer()`, `setOdometer(value)`, `resetOdometer()` |
 | Geofencing | `addGeofence(g)`, `addGeofences(gs)`, `removeGeofence(id)`, `removeGeofences(ids?)`, `getGeofences()`, `getGeofence(id)`, `geofenceExists(id)` |
@@ -65,13 +65,24 @@ Behaviour worth knowing:
   — the motion machine, odometer, elastic filter, SQLite persistence and HTTP sync all run
   as for real GPS, so a route can be exercised without moving. `options`: `speed` (m/s,
   default 8), `interval` (ms between fixes, default 1000), `loop` (default false),
-  `accuracy` (m, default 5). Every emitted `Location` and every persisted/synced row carries
+  `accuracy` (m, default 5). For a travel mode, pass `speed` from `SIMULATION_SPEED_PRESETS`
+  (walk / run / cycle / motorbike / car / horse), so the same route replays at any pace. To
+  replay a recorded track at its own varying pace instead of a constant speed, set
+  `useRecordedTime: true` — it takes effect only when every point carries a `timestamp` (e.g.
+  `parseGpx` output from a GPX with `<time>` tags) and otherwise falls back to `speed`;
+  `timeScale` (default 1) plays it faster (e.g. 10 = ten times real time). Every emitted
+  `Location` and every persisted/synced row carries
   `mock: true`, so simulated data is distinguishable from real. It does **not** exercise the
   platform GPS, the motion/activity sensors, geofence wake or Doze survival (those need a
   real device moving), and any geofences keep monitoring the device's *actual* position, not
   the route. Needs location permission (it runs the full foreground service). `stopSimulation()`
   ends the replay and the tracking session. Both platforms; see `RouteSimulator` /
   `SimulatedLocationDriver` and the pure, unit-tested `SimulatedTrack` geometry.
+- `parseGpx(xml)` is a dependency-free helper that turns a GPX document into a
+  `SimulationPoint[]` for `startSimulation` — so a user can bring their own recorded track
+  instead of the library bundling routes. Prefers `<trkpt>`, then `<rtept>`, then `<wpt>`, in
+  document order. The caller reads the file itself (picker, asset, fetch); the library owns no
+  file I/O. See the food-delivery example's "Load a GPX file" action.
 
 ---
 

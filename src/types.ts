@@ -210,14 +210,43 @@ export interface Location {
 export interface SimulationPoint {
   latitude: number;
   longitude: number;
+  /**
+   * Epoch milliseconds for this point, from a GPX `<time>` tag. Optional: only
+   * used when {@link SimulationOptions.useRecordedTime} is set and every point
+   * carries one, to replay the route at its recorded speed profile.
+   */
+  timestamp?: number;
 }
+
+/**
+ * Travel modes with a sensible constant speed (metres per second) for
+ * {@link SIMULATION_SPEED_PRESETS}. Pick one to replay the same route at a
+ * different pace; the library imposes no modes of its own, these are a
+ * convenience.
+ */
+export type SimulationMode = 'walk' | 'run' | 'cycle' | 'motorbike' | 'car' | 'horse';
+
+/**
+ * Rough steady speeds per travel mode, in metres per second, for driving
+ * {@link SimulationOptions.speed}. Approximate cruising paces, not limits.
+ */
+export const SIMULATION_SPEED_PRESETS: Record<SimulationMode, number> = {
+  walk: 1.4, // ~5 km/h
+  run: 3.0, // ~11 km/h
+  cycle: 5.5, // ~20 km/h
+  motorbike: 11.0, // ~40 km/h
+  car: 14.0, // ~50 km/h
+  horse: 4.0, // ~14 km/h, trotting
+};
 
 /** Options for {@link BackgroundGeolocation.startSimulation}. */
 export interface SimulationOptions {
   /**
    * Travel speed along the route, in metres per second. Default 8 (~29 km/h).
    * Keep it above `stopSpeedThreshold` (default 0.8) or the motion machine will
-   * detect a stop and end the replay.
+   * detect a stop and end the replay. Ignored when `useRecordedTime` drives the
+   * pace from the route's own timestamps. See {@link SIMULATION_SPEED_PRESETS}
+   * for per-mode values.
    */
   speed?: number;
   /** Milliseconds between emitted fixes. Default 1000. */
@@ -226,6 +255,19 @@ export interface SimulationOptions {
   loop?: boolean;
   /** Reported horizontal accuracy of each fix, in metres. Default 5. */
   accuracy?: number;
+  /**
+   * Replay at the route's recorded speed profile (varying pace, accelerations)
+   * instead of a constant `speed`. Takes effect only when every point carries a
+   * `timestamp` (e.g. a GPX track with `<time>` tags); otherwise it falls back
+   * to constant `speed`. Default false.
+   */
+  useRecordedTime?: boolean;
+  /**
+   * Multiplier on recorded time when `useRecordedTime` is set: 1 plays in real
+   * time, 10 plays a recorded trip ten times faster. Ignored otherwise.
+   * Default 1.
+   */
+  timeScale?: number;
 }
 
 export interface Geofence {
