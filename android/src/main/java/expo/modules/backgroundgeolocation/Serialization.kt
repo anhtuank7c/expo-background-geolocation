@@ -51,6 +51,7 @@ object Serialization {
         put("odometer", record.odometer)
         put("isMoving", record.isMoving)
         put("sample", record.isSample)
+        if (record.mock) put("mock", true)
         record.event?.let { put("event", it) }
         record.geofenceIdentifier?.let { id ->
             put("geofence", buildMap {

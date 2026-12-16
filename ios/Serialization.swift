@@ -41,6 +41,7 @@ enum Serialization {
       "sample": record.isSample,
     ]
     if let event = record.event { out["event"] = event }
+    if record.mock { out["mock"] = true }
     if let identifier = record.geofenceIdentifier {
       out["geofence"] = [
         "identifier": identifier,

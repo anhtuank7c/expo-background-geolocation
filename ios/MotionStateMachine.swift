@@ -48,6 +48,10 @@ final class MotionStateMachine {
     let speed: Double?
     var altitude: Double?
     var heading: Double?
+    /// True when this fix came from a route replay rather than real hardware
+    /// (see `SimulatedLocationDriver`). The machine ignores it; it only rides
+    /// through to the persisted record. Twin of `Fix.mock` on Android.
+    var mock: Bool = false
 
     init(from location: CLLocation) {
       timestamp = location.timestamp

@@ -39,6 +39,18 @@ class LocationEngine(private val context: Context) {
     /** The provider backing the active continuous session, if any. */
     private var provider: LocationProvider? = null
 
+    /**
+     * When set, a route replay stands in for the real provider (see
+     * [RouteSimulator] and `BackgroundGeolocation.startSimulation`). While armed,
+     * [startUpdates] drives the simulator instead of the hardware and
+     * [stopUpdates] pauses it, so the whole `onLocation` pipeline runs unchanged.
+     */
+    private var simSpec: RouteSimulator.Spec? = null
+    private var simulator: RouteSimulator? = null
+
+    /** True while a route replay is standing in for real location hardware. */
+    val isSimulating: Boolean get() = simSpec != null
+
     val hasForegroundPermission: Boolean
         get() = ContextCompat.checkSelfPermission(
             context, Manifest.permission.ACCESS_FINE_LOCATION
@@ -65,6 +77,15 @@ class LocationEngine(private val context: Context) {
     // -----------------------------------------------------------------------
 
     fun startUpdates(config: Config, distanceFilter: Float, intervalMs: Long) {
+        // A route replay, when armed, is the location source instead of the
+        // hardware. Starting it here (where the real provider would start) is what
+        // routes simulated fixes through the identical onLocation pipeline.
+        simSpec?.let { spec ->
+            if (simulator == null) {
+                simulator = RouteSimulator(spec) { listener?.onLocation(it) }.also { it.start() }
+            }
+            return
+        }
         if (!hasForegroundPermission) {
             listener?.onLocationError(1, "Location permission not granted")
             return
@@ -81,8 +102,28 @@ class LocationEngine(private val context: Context) {
     }
 
     fun stopUpdates() {
+        // Pause the replay but keep it armed (simSpec) so a MOVING transition can
+        // resume it; disarmSimulation() is the full teardown.
+        simulator?.stop()
+        simulator = null
         provider?.stopUpdates()
         provider = null
+    }
+
+    /** Arm a route replay as the location source. Does not start it; [startUpdates] does. */
+    fun armSimulation(spec: RouteSimulator.Spec) {
+        // Stop any live hardware session so the replay is the only source — the
+        // real provider may already be running if start() preceded this.
+        provider?.stopUpdates()
+        provider = null
+        simSpec = spec
+    }
+
+    /** Remove the armed route replay and stop it, restoring the real provider path. */
+    fun disarmSimulation() {
+        simulator?.stop()
+        simulator = null
+        simSpec = null
     }
 
     // -----------------------------------------------------------------------

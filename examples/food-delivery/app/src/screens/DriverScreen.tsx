@@ -11,8 +11,14 @@ import {
 import { EtaBanner } from '../components/EtaBanner';
 import { TrackingMap } from '../components/TrackingMap';
 import { haversineMetres } from '../geo';
-import { startDriverTracking, stopDriverTracking } from '../services/geolocation';
-import { getCurrentCoords } from '../services/geolocation';
+import {
+  getCurrentCoords,
+  startDriverSimulation,
+  startDriverTracking,
+  stopDriverSimulation,
+  stopDriverTracking,
+} from '../services/geolocation';
+import { DEMO_ROUTES, deliveryLegRoute, type DemoRoute } from '../routes';
 import {
   beginDeliveryActivity,
   endDeliveryActivity,
@@ -51,6 +57,8 @@ export function DriverScreen() {
 
   const [online, setOnline] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Non-null while the current session is a simulated route rather than real GPS.
+  const [simulating, setSimulating] = useState<DemoRoute | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [here, setHere] = useState<LatLng | null>(null);
 
@@ -119,13 +127,35 @@ export function DriverScreen() {
   const goOffline = useCallback(async (): Promise<void> => {
     setBusy(true);
     try {
-      await stopDriverTracking();
+      if (simulating) await stopDriverSimulation();
+      else await stopDriverTracking();
       endDeliveryActivity();
       setOnline(false);
+      setSimulating(null);
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [simulating]);
+
+  // Start (or switch to) a simulated route. Goes "online" via replayed GPS, so
+  // the dispatch feed, uploads and customer map all behave as for real movement.
+  const startSim = useCallback(
+    async (route: DemoRoute): Promise<void> => {
+      if (!token) return;
+      setBusy(true);
+      try {
+        await startDriverSimulation(token, route.points, { loop: route.id !== 'delivery-leg' });
+        setSimulating(route);
+        setOnline(true);
+        setHere(route.points[0] ?? null);
+      } catch (err) {
+        Alert.alert('Simulation error', String(err));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [token],
+  );
 
   const accept = async (id: string): Promise<void> => {
     try {
@@ -185,6 +215,17 @@ export function DriverScreen() {
             <Text style={styles.buttonText}>{next.label}</Text>
           </Pressable>
         )}
+        <Pressable
+          onPress={() =>
+            simulating ? goOffline() : startSim(deliveryLegRoute(order.restaurant, order.dropoff))
+          }
+          style={styles.link}
+          disabled={busy}
+        >
+          <Text style={styles.linkText}>
+            {simulating ? 'Stop simulation' : 'Simulate this delivery'}
+          </Text>
+        </Pressable>
       </View>
     );
   }
@@ -200,6 +241,7 @@ export function DriverScreen() {
               <Text style={styles.status}>Online — ready for orders</Text>
             </View>
             <Text style={styles.subtle}>Hi {name}. Accept an order, then walk it to the pin.</Text>
+            {simulating && <Text style={styles.simBadge}>Simulating: {simulating.name}</Text>}
           </View>
           <Pressable onPress={goOffline} disabled={busy}>
             <Text style={styles.linkText}>Go offline</Text>
@@ -236,6 +278,13 @@ export function DriverScreen() {
       <Pressable style={[styles.button, styles.go]} onPress={goOnline} disabled={busy}>
         <Text style={styles.buttonText}>{busy ? 'Starting…' : 'Go online'}</Text>
       </Pressable>
+      <SimulatePanel
+        routes={DEMO_ROUTES}
+        active={simulating}
+        busy={busy}
+        onPick={startSim}
+        onStop={goOffline}
+      />
       <Pressable onPress={signOut} style={styles.link}>
         <Text style={styles.linkText}>Sign out</Text>
       </Pressable>
@@ -268,6 +317,49 @@ function OrderCard({
       <Pressable style={[styles.accept, busy && styles.acceptBusy]} onPress={() => onAccept(order.id)} disabled={busy}>
         {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Accept</Text>}
       </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Route picker for the GPS simulator. Lists routes as buttons; tapping one
+ * replays it as simulated location through the library. The active route is
+ * highlighted, and tapping it (or "Stop") ends the simulation.
+ */
+function SimulatePanel({
+  routes,
+  active,
+  busy,
+  onPick,
+  onStop,
+}: {
+  routes: DemoRoute[];
+  active: DemoRoute | null;
+  busy: boolean;
+  onPick: (route: DemoRoute) => void;
+  onStop: () => void;
+}) {
+  return (
+    <View style={styles.simPanel}>
+      <Text style={styles.simTitle}>Simulate a route (no walking needed)</Text>
+      {routes.map((route) => {
+        const isActive = active?.id === route.id;
+        return (
+          <Pressable
+            key={route.id}
+            style={[styles.simRow, isActive && styles.simRowActive]}
+            onPress={() => (isActive ? onStop() : onPick(route))}
+            disabled={busy}
+          >
+            <Text style={[styles.simRowText, isActive && styles.simRowTextActive]}>
+              {route.name}
+            </Text>
+            <Text style={[styles.simRowText, isActive && styles.simRowTextActive]}>
+              {isActive ? 'Stop' : 'Play'}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -309,4 +401,19 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
   statusLine: { color: '#444', fontSize: 13, flex: 1, textTransform: 'capitalize' },
   conn: { color: '#666', fontSize: 13 },
+  simPanel: { width: '100%', gap: 8, marginTop: 20, paddingHorizontal: 12 },
+  simTitle: { fontSize: 12, fontWeight: '700', color: '#888', textTransform: 'uppercase' },
+  simRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#f3f4f6',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  simRowActive: { backgroundColor: '#15803d' },
+  simRowText: { fontSize: 15, fontWeight: '600', color: '#333' },
+  simRowTextActive: { color: '#fff' },
+  simBadge: { fontSize: 13, color: '#15803d', fontWeight: '700', marginTop: 2 },
 });

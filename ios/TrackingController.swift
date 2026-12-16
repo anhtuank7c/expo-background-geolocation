@@ -215,6 +215,43 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     apply(machine.changePace(isMoving: isMoving))
   }
 
+  // MARK: - Simulation (testing aid)
+
+  /// True while a route replay is standing in for the real location driver.
+  private var isSimulating: Bool { locationDriver is SimulatedLocationDriver }
+
+  /// Replay `spec` as synthetic fixes through the normal pipeline. Swaps the
+  /// simulated driver in for the real one, starts the session and forces MOVING
+  /// so fixes are recorded. Needs location authorization, like real tracking.
+  /// See `SimulatedLocationDriver`.
+  func startSimulation(_ spec: SimulatedLocationDriver.Spec) {
+    if !isSimulating {
+      // Swap the simulated driver in for the real one (stopped first) so the
+      // machine's start/stop effects drive the replay, not the hardware.
+      locationDriver.stopUpdates()
+      let sim = SimulatedLocationDriver(spec: spec)
+      sim.driverDelegate = self
+      locationDriver = sim
+    }
+    if machine.state == .stopped {
+      start(trackingMode: 1)
+    } else {
+      changePace(true)
+    }
+    // Guarantee the replay is running even when the machine was already MOVING
+    // (changePace is then a no-op and emits no startLocationUpdates). Idempotent.
+    locationDriver.startUpdates(config: config, distanceFilter: 0)
+  }
+
+  /// Stop a running route replay, restore the real driver and end the session.
+  func stopSimulation() {
+    if isSimulating {
+      locationDriver.stopUpdates()
+      locationDriver = makeLocationDriver()
+    }
+    stop()
+  }
+
   func state() -> [String: Any] {
     var out = config.dictionaryRepresentation ?? [:]
     out["enabled"] = Config.isEnabled
@@ -395,7 +432,11 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     // lastLocation is kept so an activitychange arriving while stationary (no
     // fresh fix) can be persisted as an audit row anchored to the last position.
     lastLocation = location
-    apply(machine.onLocation(MotionStateMachine.Fix(from: location)))
+    var fix = MotionStateMachine.Fix(from: location)
+    // Tag fixes from a route replay so persisted rows and JS events are
+    // distinguishable from real GPS.
+    fix.mock = isSimulating
+    apply(machine.onLocation(fix))
     // A paging round that ran before the first fix re-pages now we have a position.
     if pendingGeofenceRepage { repageGeofences() }
   }
@@ -631,7 +672,8 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
         || UIDevice.current.batteryState == .full,
       batteryLevel: Double(UIDevice.current.batteryLevel),
       odometer: machine.odometer,
-      isMoving: isMoving
+      isMoving: isMoving,
+      mock: fix.mock
     )
   }
 

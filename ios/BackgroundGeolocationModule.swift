@@ -114,6 +114,36 @@ public class BackgroundGeolocationModule: Module {
       }
     }
 
+    // MARK: Simulation (testing aid)
+
+    AsyncFunction("startSimulation") { (params: [String: Any]) async -> [String: Any] in
+      let route = (params["route"] as? [[String: Any]] ?? []).map {
+        SimulatedTrack.Point(
+          latitude: $0["latitude"] as? Double ?? 0,
+          longitude: $0["longitude"] as? Double ?? 0
+        )
+      }
+      let spec = SimulatedLocationDriver.Spec(
+        points: route,
+        speed: params["speed"] as? Double ?? 8,
+        // The JS API passes the cadence in milliseconds; Timer wants seconds.
+        interval: (params["interval"] as? Double ?? 1000) / 1000,
+        loop: params["loop"] as? Bool ?? false,
+        accuracy: params["accuracy"] as? Double ?? 5
+      )
+      return await MainActor.run {
+        TrackingController.shared.startSimulation(spec)
+        return TrackingController.shared.state()
+      }
+    }
+
+    AsyncFunction("stopSimulation") { () async -> [String: Any] in
+      await MainActor.run {
+        TrackingController.shared.stopSimulation()
+        return TrackingController.shared.state()
+      }
+    }
+
     // MARK: Geolocation
 
     AsyncFunction("getCurrentPosition") { (options: [String: Any], promise: Promise) in

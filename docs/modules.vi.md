@@ -39,6 +39,7 @@ kiểm tra kiểu cho callback của nó.
 |---|---|
 | Lifecycle | `ready(config)`, `setConfig(config)`, `reset(config?)`, `getState()`, `start()`, `stop()`, `startGeofences()` |
 | Motion | `changePace(isMoving)` |
+| Simulation | `startSimulation(route, options?)`, `stopSimulation()` |
 | Geolocation | `getCurrentPosition(options?)`, `watchPosition(cb, options?)` |
 | Odometer | `getOdometer()`, `setOdometer(value)`, `resetOdometer()` |
 | Geofencing | `addGeofence(g)`, `addGeofences(gs)`, `removeGeofence(id)`, `removeGeofences(ids?)`, `getGeofences()`, `getGeofence(id)`, `geofenceExists(id)` |
@@ -59,6 +60,18 @@ Hành vi đáng biết:
   trả về một `Subscription` duy nhất gỡ bỏ cả hai.
 - `registerHeadlessTask()` bọc task sao cho `finishHeadlessTask(taskId)` chạy trong một khối
   `finally` — một task ném lỗi vẫn giải phóng slot task native. Là no-op trên iOS.
+- `startSimulation(route, options?)` là **công cụ hỗ trợ test**: nó bắt đầu tracking và phát
+  lại `route` (2+ điểm `{latitude, longitude}`) dưới dạng các fix tổng hợp qua đúng pipeline
+  thật — state machine chuyển động, odometer, elastic filter, lưu SQLite và HTTP sync đều chạy
+  như với GPS thật, nên có thể chạy thử một tuyến đường mà không cần di chuyển. `options`:
+  `speed` (m/s, mặc định 8), `interval` (ms giữa các fix, mặc định 1000), `loop` (mặc định
+  false), `accuracy` (m, mặc định 5). Mỗi `Location` phát ra và mỗi dòng được lưu/sync đều mang
+  `mock: true`, để dữ liệu mô phỏng phân biệt được với dữ liệu thật. Nó **không** chạy GPS nền
+  tảng, cảm biến chuyển động/hoạt động, wake geofence hay sống sót qua Doze (những thứ đó cần
+  thiết bị thật di chuyển), và mọi geofence vẫn giám sát vị trí *thật* của thiết bị, không phải
+  tuyến đường. Cần quyền location (nó chạy foreground service đầy đủ). `stopSimulation()` kết
+  thúc phát lại và phiên tracking. Cả hai nền tảng; xem `RouteSimulator` /
+  `SimulatedLocationDriver` và hình học thuần có unit test `SimulatedTrack`.
 
 ---
 
@@ -142,6 +155,18 @@ provider sẽ gửi các fix của app khác theo nhịp của chúng.
 
 **Unimplemented**: `requestSingleFixLegacy` — đường `LocationManager` cho các thiết bị
 không có Play Services. `TODO(gms-free)`.
+
+Khi một route replay đang được arm (`armSimulation(spec)` / `disarmSimulation()`, do
+`startSimulation` điều khiển), `startUpdates`/`stopUpdates` điều khiển một `RouteSimulator`
+thay vì phần cứng, nên các fix mô phỏng đi đúng đường `onLocation`. `isSimulating` cho phép
+controller gắn nhãn các fix đó.
+
+### `RouteSimulator.kt` / `SimulatedTrack.kt` — phát lại tuyến đường (công cụ test)
+
+`RouteSimulator` phát các fix `Location` tổng hợp trên một timer `Handler` dọc theo tuyến
+đường, ở tốc độ/nhịp đặt sẵn, tùy chọn lặp; `SimulatedTrack` là phần hình học thuần có unit
+test trên JVM (độ dài tích lũy từng đoạn, nội suy, hướng) đằng sau nó. Là cặp song sinh với
+`SimulatedLocationDriver` / `SimulatedTrack.swift` bên iOS.
 
 ### `GeofenceEngine.kt`
 
@@ -254,6 +279,14 @@ background execution và ngừng hiển thị indicator.
 `requestAuthorization(always:)` cố ý không nhảy thẳng lên `Always` từ
 `notDetermined` khi chưa có bối cảnh — prompt nâng cấp từ WhenInUse→Always chỉ có thể trình
 ra một lần duy nhất cho mỗi lần cài đặt.
+
+### `SimulatedLocationDriver.swift` / `SimulatedTrack.swift` — phát lại tuyến đường (công cụ test)
+
+`SimulatedLocationDriver` là một `LocationDriver` phát các fix `CLLocation` tổng hợp trên một
+`Timer` dọc tuyến đường (tốc độ/nhịp/lặp); `startSimulation` hoán nó vào thay driver thật, nên
+các fix đi đúng đường `ingest`. `SimulatedTrack` là phần hình học thuần, song sinh với
+`SimulatedTrack.kt`. Controller gắn nhãn các fix này qua `isSimulating`
+(`locationDriver is SimulatedLocationDriver`).
 
 ### `GeofenceEngine.swift`
 
