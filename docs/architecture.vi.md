@@ -1,6 +1,6 @@
 # Kiến trúc
 
-> 🌐 [English](architecture.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+> [English](architecture.md) và **Tiếng Việt**. Bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
 
 > Diagrams: `diagrams/expo-background-geolocation.drawio`, trang **"Layer architecture"**.
 
@@ -39,7 +39,7 @@ Các enum là object `as const` thay vì `enum` của TypeScript, nên chúng s�
 DSL Expo Modules thuần: `Name`, `Events`, `AsyncFunction`, `OnCreate`, `OnDestroy`. Mỗi thân
 hàm chỉ một hai dòng ủy thác cho controller.
 
-Lớp này là **thứ bỏ đi được**. Nó được dựng lên và phá đi cùng với React context — khi
+Lớp này là **thứ bỏ đi được**. Nó được dựng lên và phá đi cùng với React context: khi
 fast refresh, khi JS teardown, khi Android đổi configuration. `OnCreate` gắn
 `TrackingController.eventSink`; `OnDestroy` tháo nó ra. Không có gì đáng kể khác
 diễn ra ở đây.
@@ -51,7 +51,7 @@ bridge, và `Events(...)` + `sendEvent(...)` thay cho `RCTDeviceEventEmitter`.
 
 ### 3. Orchestration
 
-`TrackingController` — một singleton (`object` trong Kotlin, `static let shared` trong Swift).
+`TrackingController`: một singleton (`object` trong Kotlin, `static let shared` trong Swift).
 
 Nó là singleton chính vì nó phải sống lâu hơn module. Ba điểm vào khác biệt
 có thể điều khiển nó:
@@ -80,7 +80,7 @@ transition, và chuyển tiếp event tới JS *nếu* có một sink được g
 | `TrackingService` (Android) | Foreground service giữ tiến trình sống |
 
 Các engine cố ý để "ngốc". Chúng bật và tắt mọi thứ khi được bảo và chuyển tiếp
-quan sát. **Không có policy nào nằm trong chúng** — đó là điều khiến state machine kiểm thử được
+quan sát. **Không có policy nào nằm trong chúng**: đó là điều khiến state machine kiểm thử được
 độc lập và giữ cho hai nền tảng hành xử giống nhau.
 
 ## Vì sao dùng state machine thuần
@@ -125,8 +125,8 @@ Không có gì quan trọng nằm trong bộ nhớ. Hệ điều hành có thể
 Config là một JSON blob duy nhất thay vì từng key riêng lẻ, để thêm một option không cần
 migration, và để một lần ghi không trọn vẹn không thể để lại một config cập nhật dở dang.
 
-`LocationStore` dùng SQLite thô trên cả hai nền tảng — `SQLiteOpenHelper` và `sqlite3` C
-API — thay vì Room, Core Data hay một package. Lý do là wake path: store này được
+`LocationStore` dùng SQLite thô trên cả hai nền tảng (`SQLiteOpenHelper` và `sqlite3` C
+API) thay vì Room, Core Data hay một package. Lý do là wake path: store này được
 mở từ các broadcast receiver, một foreground service và một WorkManager worker, trong một
 tiến trình có thể không có React context. Không có dependency nào giữ cho chuyện đó đơn giản. Nó cũng
 loại trừ `expo-sqlite`, vốn cần một JS runtime đang sống.
@@ -199,7 +199,7 @@ mất dữ liệu. Một cờ config-plugin dự kiến, `enableHttpSync` (`TODO
 bỏ bề mặt khai báo của uploader (permission, dependency, background mode) cho các app chỉ luôn
 tự mang transport của mình; nó được phác thảo trong `roadmap.md` và chưa được triển khai.
 
-> ⚠️ Trạng thái: HTTP sync có sẵn chưa được kiểm chứng đầu-cuối (chưa có server nào được đấu nối để
+> Trạng thái: HTTP sync có sẵn chưa được kiểm chứng đầu-cuối (chưa có server nào được đấu nối để
 > thử), và `URLSession` nền trên iOS vẫn còn là `TODO`. Cho tới khi cả hai được chạy thật, hãy coi
 > uploader có sẵn là một đường tham chiếu và ưu tiên tự-mang-transport nếu bạn cần upload cho
 > production ngay hôm nay.
@@ -213,7 +213,7 @@ con đã page, do `GeofencePager` thuần quyết định và `TrackingControlle
 - Giám sát **N cái gần nhất** so với vị trí hiện tại, `N = cap − 2` (chừa một slot cho stationary
   fence và một cho proximity fence): iOS 18, Android 98.
 - Bao chúng bằng một **proximity fence** có bán kính chạm mép gần của geofence *chưa giám sát* gần
-  nhất (sàn ở `MIN_PROXIMITY_RADIUS_M`). Đây là lý do không expose knob `geofenceProximityRadius` —
+  nhất (sàn ở `MIN_PROXIMITY_RADIUS_M`). Đây là lý do không expose knob `geofenceProximityRadius`:
   bán kính cố định có thể để thiết bị chạm geofence chưa giám sát mà không cắt qua proximity fence
   trước, điều mà bán kính tính toán ngăn được theo thiết kế.
 - Ra khỏi proximity fence sẽ re-page và phát `geofenceschange {on, off}`. Giống wake của stationary
@@ -221,14 +221,14 @@ con đã page, do `GeofencePager` thuần quyết định và `TrackingControlle
   còn tập id đang giám sát được lưu bền để phần diff on/off sống qua process death.
 
 `GeofencePager` là một cặp song sinh thuần có unit test JVM, như state machine. Các engine giữ
-nguyên sự "ngây thơ" — chúng đăng ký đúng tập được trao. Một bất đối xứng do OS ép buộc: Android
+nguyên sự "ngây thơ": chúng đăng ký đúng tập được trao. Một bất đối xứng do OS ép buộc: Android
 re-page *tăng dần* (chỉ đăng ký lại fence mới gần nhất) vì `GeofencingClient` kích lại initial-enter
 trigger khi đăng ký lại; cả hai tầng iOS reconcile theo toàn bộ tập (đăng ký lại một region đang
 giám sát không kích lại), nên controller lái iOS bằng một `sync(full)` duy nhất.
 
-> ⚠️ Trạng thái: **lớp quyết định** paging đã có unit test và cả hai nền tảng biên dịch được, nhưng
-> đường **wake/re-page đầu-cuối chưa được verify trên thiết bị** — nó chịu chung rủi ro OEM chặn
-> broadcast và trễ region 3–5 phút như phần còn lại của đường geofence.
+> Trạng thái: **lớp quyết định** paging đã có unit test và cả hai nền tảng biên dịch được, nhưng
+> đường **wake/re-page đầu-cuối chưa được verify trên thiết bị**: nó chịu chung rủi ro OEM chặn
+> broadcast và trễ region 3-5 phút như phần còn lại của đường geofence.
 
 ## Những khác biệt nền tảng chạm tới kiến trúc
 
@@ -254,24 +254,24 @@ và có thể relaunch một app đã bị terminate ở background khi đã có
 chồng lấn trực tiếp với cơ chế stationary-geofence của chúng ta, và hệ điều hành làm tốt hơn
 vì nó thấy dữ liệu cảm biến mà ta không thấy.
 
-Vì vậy bản hiện thực chia tầng theo deployment target (sàn là **16.4**). Seam là hai protocol —
-`LocationDriver` (fix liên tục) và `RegionMonitor` (geofence) — do `TrackingController` điều khiển
+Vì vậy bản hiện thực chia tầng theo deployment target (sàn là **16.4**). Seam là hai protocol:
+`LocationDriver` (fix liên tục) và `RegionMonitor` (geofence), do `TrackingController` điều khiển
 qua `#available`, nên API bên dưới được tráo theo từng tier mà state machine không cần biết cái nào
 đang chạy:
 
 | Target | Điều khiển phần cứng | Authorization | Region |
 |---|---|---|---|
-| iOS 18+ | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | `CLServiceSession(.always)`, khởi động ở foreground — **chưa nối** | `CLMonitor` (`CLMonitorRegionMonitor`) |
+| iOS 18+ | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | `CLServiceSession(.always)`, khởi động ở foreground (**chưa nối**) | `CLMonitor` (`CLMonitorRegionMonitor`) |
 | iOS 17 | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | ngầm | `CLMonitor` (`CLMonitorRegionMonitor`) |
-| iOS 16.4–16.x | `CLLocationManager.startUpdatingLocation()` (`LocationEngine`) | `requestAlwaysAuthorization()` | `CLCircularRegion` (`GeofenceEngine`) |
+| iOS 16.4-16.x | `CLLocationManager.startUpdatingLocation()` (`LocationEngine`) | `requestAlwaysAuthorization()` | `CLCircularRegion` (`GeofenceEngine`) |
 
 Trên iOS 17+ state machine hạ cấp từ bộ điều khiển phần cứng xuống thành policy engine: elastic
 `distanceFilter`, odometer, lọc theo độ chính xác, persistence, sync. Việc phát hiện dừng trở thành
 việc của nền tảng, và pause/resume của nền tảng đi vào policy dùng chung qua input twin
-`onPlatformStationary(isStationary:)`, điều khiển bởi cờ `platformManagesMotion` — cờ mà Android
+`onPlatformStationary(isStationary:)`, điều khiển bởi cờ `platformManagesMotion`, cờ mà Android
 không bao giờ set, nên hai bản twin vẫn so sánh được từng dòng.
 
-**Trạng thái — đọc trước khi tuyên bố bất cứ thứ gì chạy được.** Tier Legacy (16.4) là đường
+**Trạng thái: đọc trước khi tuyên bố bất cứ thứ gì chạy được.** Tier Legacy (16.4) là đường
 foreground đã xác minh trên simulator ban đầu. Tier iOS 17 (`LiveUpdatesDriver`,
 `CLMonitorRegionMonitor`) **đã viết và compile trên simulator nhưng CHƯA xác minh trên thiết bị**:
 self-pause/resume, background session, và độ trễ hàng phút của biên `CLMonitor` chỉ có thể thử trên
@@ -279,11 +279,11 @@ iPhone thật. Authorization `CLServiceSession(.always)` của iOS 18 và việc
 `AppDelegate` nay **đã nối dây (slice 3):** `resumeAfterRelaunch()` rebuild vòng `liveUpdates`,
 `CLBackgroundActivitySession` và (iOS 18+) `CLServiceSession(.always)` của nó từ `didFinishLaunching`,
 trước JS; `LiveUpdatesDriver` giữ service session suốt phiên. Phần này **compile trên simulator nhưng
-vẫn CHƯA xác minh trên thiết bị** — relaunch, giao hàng background và hành vi session iOS 18 chỉ có thể
+vẫn CHƯA xác minh trên thiết bị**: relaunch, giao hàng background và hành vi session iOS 18 chỉ có thể
 thử trên iPhone thật (`TODO(live-verify)`). Phần hardening còn lại của slice 3 nay cũng đã landed
 (slice 3b, chỉ compile): `TrackingController` và ba protocol callback của nó là `@MainActor`, nên bất
-biến "mọi thứ trên main" được compiler ép buộc (các biên ngoài-actor — giao hàng CoreLocation, các hop
-`CLMonitor`/liveUpdates, ticker, các callback sync chạy trên background queue — vào qua
+biến "mọi thứ trên main" được compiler ép buộc (các biên ngoài-actor (giao hàng CoreLocation, các hop
+`CLMonitor`/liveUpdates, ticker, các callback sync chạy trên background queue) vào qua
 `MainActor.assumeIsolated`/`Task { @MainActor }`), và `Config.load()` nay phủ các key đã lưu lên một
 default thay vì fail toàn bộ decode khi thiếu một field. Cho tới khi tier hiện đại chạy trên phần cứng,
 nó là code đã viết, không phải một tính năng chạy được.

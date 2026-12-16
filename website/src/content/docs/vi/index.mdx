@@ -21,7 +21,7 @@ hero:
 
 import { Card, CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 
-<Aside type="caution" title="Thư viện giai đoạn đầu — đọc trạng thái trước">
+<Aside type="caution" title="Thư viện giai đoạn đầu: đọc trạng thái trước">
 Đây là thư viện pre-1.0. Luồng theo dõi trên **Android** đã được kiểm chứng trên thiết bị thật; **iOS** phần lớn mới chạy trên simulator, chỉ luồng dừng/giải phóng là đã chạy trên iPhone thật. Bảng năng lực trên mỗi trang nói rõ cái gì đã thực sự được chạy và cái gì chưa. Hãy xem [Những gì đã kiểm chứng](/expo-background-geolocation/vi/reference/status/) trước khi dựa vào nó.
 </Aside>
 
@@ -37,7 +37,7 @@ npx expo install expo-background-geolocation
 
 <CardGrid>
   <Card title="Phát hiện dừng theo chuyển động" icon="approve-check">
-    Máy trạng thái hai pha hạ xuống trạng thái đứng yên sau khi bạn dừng và **tắt** phần cứng định vị — tiết kiệm pin đến từ việc phần cứng im lặng, không phải một bộ đếm giờ. Nó thức dậy lại khi có chuyển động. Đã kiểm chứng trên thiết bị Android.
+    Máy trạng thái hai pha hạ xuống trạng thái đứng yên sau khi bạn dừng và **tắt** phần cứng định vị. Tiết kiệm pin đến từ việc phần cứng im lặng, không phải một bộ đếm giờ. Nó thức dậy lại khi có chuyển động. Đã kiểm chứng trên thiết bị Android.
   </Card>
   <Card title="Tiền cảnh, nền, treo" icon="rocket">
     Dịch vụ tiền cảnh `location` trên Android duy trì suốt phiên; iOS cập nhật liên tục với điểm vào khi được khởi động lại nền. Sống sót qua force-quit cố ý nằm ngoài phạm vi.

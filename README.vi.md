@@ -1,6 +1,6 @@
 # expo-background-geolocation
 
-> 🌐 [English](README.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+> [English](README.md) và **Tiếng Việt**. Bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
 
 Theo dõi vị trí nền (background location) tiết kiệm pin cho Expo, xây trên **Expo Modules**
 (Kotlin + Swift, không dùng TurboModule codegen). Giấy phép MIT, không phụ thuộc binary độc quyền nào.
@@ -30,17 +30,17 @@ Các GIF này là bản ghi thật từ một thiết bị Android. Để biết
 kiểm chứng trên phần cứng, hãy đọc bảng trạng thái build bên dưới và
 [trang trạng thái](https://anhtuank7c.github.io/expo-background-geolocation/vi/reference/status/).
 
-## ⚠️ Trạng thái build — đọc phần này trước
+## Trạng thái build: đọc phần này trước
 
 |  | Trạng thái |
 | --- | --- |
-| TypeScript (`src/`, `plugin/`) | ✅ compile sạch (`tsc`, strict) |
-| Kotlin (`android/`) | ✅ compile được (Gradle `assembleDebug`) |
-| Swift (`ios/`) | ✅ compile được (xcodebuild, Xcode 27.2) |
-| Chạy trên thiết bị | 🟡 Đã kiểm chứng trên thiết bị thật Android (API 30): luồng foreground, phân phối khi chạy nền lúc di chuyển (gồm cả lần không whitelist Doze / tắt autostart), phát hiện dừng, FGS sống qua deep Doze, và — **khi có miễn trừ battery-optimization** — đường **đánh thức lúc đứng yên** cùng **băng qua ranh giới geofence** (kiểm chứng A/B). ⚠️ *không* có miễn trừ thì đường đánh thức không kích hoạt trên OEM này (MIUI). iOS mới chỉ chạy luồng foreground trên simulator |
+| TypeScript (`src/`, `plugin/`) | Compile sạch (`tsc`, strict) |
+| Kotlin (`android/`) | Compile được (Gradle `assembleDebug`) |
+| Swift (`ios/`) | Compile được (xcodebuild, Xcode 27.2) |
+| Chạy trên thiết bị | Một phần. Đã kiểm chứng trên thiết bị thật Android (API 30): luồng foreground, phân phối khi chạy nền lúc di chuyển (gồm cả lần không whitelist Doze / tắt autostart), phát hiện dừng, FGS sống qua deep Doze, và, **khi có miễn trừ battery-optimization**, đường **đánh thức lúc đứng yên** cùng **băng qua ranh giới geofence** (kiểm chứng A/B). Lưu ý: *không* có miễn trừ thì đường đánh thức không kích hoạt trên OEM này (MIUI). iOS mới chỉ chạy luồng foreground trên simulator |
 
 Lượt build đầu tiên đã xong. Trên thiết bị Android thật và trên simulator iOS, luồng foreground chạy
-thông suốt: permission → `start` → một location fix → odometer → hàng đợi SQLite, cùng với foreground
+thông suốt: permission, `start`, một location fix, odometer, rồi hàng đợi SQLite, cùng với foreground
 service của Android, và dọn dẹp khi `stop`. Trên thiết bị Android, **phân phối khi chạy nền lúc di
 chuyển** cũng đã chạy, qua hai lần với app ở nền và màn hình tắt (đo bằng cách soi trực tiếp các hàng
 SQLite): một lần có whitelist Doze (289 fix trong 33 phút) và một **lần thực tế không whitelist Doze,
@@ -49,25 +49,25 @@ service vẫn trụ. Cũng đã kiểm chứng: **phát hiện dừng** dựa tr
 yên), foreground service **sống qua forced deep Doze**, và đường **resume** chạy thông suốt khi được kích
 hoạt.
 
-⚠️ **Đường đánh thức cần miễn trừ battery-optimization trên OEM này — và khi có, nó chạy.** Lần đầu: với
+**Đường đánh thức cần miễn trừ battery-optimization trên OEM này, và khi có, nó chạy.** Lần đầu: với
 app đứng yên, chạy nền, màn hình tắt trên MIUI *không* có miễn trừ, một lần đi bộ thật **không** sinh ra
-geofence-exit hay activity-transition nào, nên tracking không bao giờ resume — lý do kinh điển khiến
+geofence-exit hay activity-transition nào, nên tracking không bao giờ resume. Đó là lý do kinh điển khiến
 background location "chết ngoài thực địa" trên ROM OEM Trung Quốc. Code đánh thức chưa bao giờ là vấn đề
 (đã review + `changePace` resume chạy được); chỉ là OS/OEM giữ lại broadcast đánh thức với app chưa miễn
 trừ. Một **A/B trên cùng thiết bị đã xác nhận cách chữa**: khi áp dụng miễn trừ battery-optimization, đúng
-lần đi bộ đó đã đánh thức app — **95 fix chạy nền so với 0 khi chưa miễn trừ** — và **EXIT/ENTER của geofence
+lần đi bộ đó đã đánh thức app (**95 fix chạy nền so với 0 khi chưa miễn trừ**), và **EXIT/ENTER của geofence
 người dùng được ghi lại**. Nên bản này ship kèm một luồng tắt battery-optimization / OEM auto-start hạng nhất
 (`requestIgnoreBatteryOptimizations()`, `openSettings('autostart')`, opt-in plugin
 `enableBatteryOptimizationExemption`). Odometer vẫn bị cộng dư ở đầu phiên do fix cache cũ (chưa có bộ lọc
 speed-jump).
 
 **Vẫn chưa kiểm chứng / đã biết lỗi** (đừng dựa vào các phần này): **phân phối nền/suspended trên iOS** (iOS
-mới chỉ chạy trên simulator — chưa bao giờ trên iPhone thật), **HTTP sync** (chưa nối server), và luồng
+mới chỉ chạy trên simulator, chưa bao giờ trên iPhone thật), **HTTP sync** (chưa nối server), và luồng
 **boot/headless** của Android (`HeadlessDispatcher` vẫn là stub). Các location row được gắn `event`
 (`motionchange`/`activitychange`/`geofence`) để một trace nền có thể kiểm toán mà không cần JS listener; cả
-ba tag — và migration SQLite cho cột đó — đều đã kiểm chứng trên thiết bị Android, và row `activitychange`
+ba tag (và migration SQLite cho cột đó) đều đã kiểm chứng trên thiết bị Android, và row `activitychange`
 cùng migration cũng đã kiểm chứng trên **simulator** iOS. Một lưu ý trên iOS: đường
-`CMMotionActivityManager` → `onActivity` sinh ra row đó **không** chạy được trên simulator
+luồng từ `CMMotionActivityManager` tới `onActivity` sinh ra row đó **không** chạy được trên simulator
 (`isActivityAvailable()` trả về false), nên nửa này vẫn cần một chiếc iPhone thật.
 
 Đây là một thư viện giai đoạn đầu, pre-1.0. Luồng theo dõi trên Android đã được kiểm chứng trên phần cứng
@@ -84,7 +84,7 @@ sự duy nhất của dự án này là không làm vậy.
 Đã hiện thực:
 
 - State machine hai trạng thái với stop detection và distance filter co giãn
-  ([docs/state-machine.md](docs/state-machine.md)) — cơ chế tiết kiệm pin cốt lõi
+  ([docs/state-machine.md](docs/state-machine.md)): cơ chế tiết kiệm pin cốt lõi
 - Foreground service trên Android (`foregroundServiceType="location"`), notification thường trực kèm
   action dừng
 - iOS cập nhật liên tục + stationary region bằng `CLCircularRegion` + backstop significant-change,
@@ -93,7 +93,7 @@ sự duy nhất của dự án này là không làm vậy.
   `CMMotionActivityManager`)
 - Queue upload bằng SQLite với ngữ nghĩa claim/release nên crash giữa chừng lúc upload không mất dữ
   liệu, kèm việc dọn theo tuổi và theo số lượng
-- Sync HTTP — `WorkManager` trên Android, `URLSession` + background-task assertion trên iOS
+- Sync HTTP: `WorkManager` trên Android, `URLSession` + background-task assertion trên iOS
 - API geofencing được lưu bền qua các lần reboot
 - Odometer có loại bỏ nhiễu (jitter)
 - Luồng xin quyền background-location hai bước cho Android 10+
@@ -101,46 +101,46 @@ sự duy nhất của dự án này là không làm vậy.
 
 Cố tình **chưa** làm (mỗi chỗ đều có `TODO` tại vị trí tương ứng):
 
-- **Android headless JS** (`HeadlessDispatcher.kt`) — sự kiện vẫn được lưu và sẽ sync, nhưng callback
+- **Android headless JS** (`HeadlessDispatcher.kt`): sự kiện vẫn được lưu và sẽ sync, nhưng callback
   `registerHeadlessTask` chưa chạy. Điểm tích hợp là `AppLoaderProvider` của expo-modules-core; xem
   file đó để biết hai rủi ro phụ thuộc phiên bản cần xử lý trước.
-- **Geofence paging** — Android giám sát 100 region, iOS chỉ 20. Vượt giới hạn đó các geofence thừa
+- **Geofence paging**: Android giám sát 100 region, iOS chỉ 20. Vượt giới hạn đó các geofence thừa
   âm thầm bất hoạt (iOS ghi một cảnh báo). Cần giám sát N gần nhất, tính lại ở mỗi `motionchange`.
-- **`watchPosition`** — trả về stub; bên gọi nhận luồng `location` bình thường.
-- **Android không có GMS** — chưa có fallback `LocationManager` cho thiết bị thiếu Play Services.
-- **iOS background `URLSession`** — upload hiện vẫn cần app còn thức.
-- **Sống sót sau force-quit** — xem bên dưới.
+- **`watchPosition`**: trả về stub; bên gọi nhận luồng `location` bình thường.
+- **Android không có GMS**: chưa có fallback `LocationManager` cho thiết bị thiếu Play Services.
+- **iOS background `URLSession`**: upload hiện vẫn cần app còn thức.
+- **Sống sót sau force-quit**: xem bên dưới.
 
 ## So với `expo-location/next` của Expo
 
 Kể từ Expo SDK 58, câu hỏi hiển nhiên là *"tại sao không dùng luôn module location mới của chính
 Expo?"* Hai thứ nằm ở các tầng khác nhau của stack. `expo-location/next` (beta) là một **binding
-nền tảng hiện đại** — lấy một fix, watch khi app đang mở, nhận fix ở background qua một task
-`expo-task-manager`. Thư viện này là một **sản phẩm tracking** — một mô hình chuyển động, một hàng
+nền tảng hiện đại**: lấy một fix, watch khi app đang mở, nhận fix ở background qua một task
+`expo-task-manager`. Thư viện này là một **sản phẩm tracking**: một mô hình chuyển động, một hàng
 đợi bền và HTTP sync dựng trên cùng lớp API nền tảng đó.
 
 | Khả năng | expo-background-geolocation (thư viện này) | `expo-location/next` |
 |---|---|---|
-| Phát hiện dừng theo chuyển động + odometer | ✅ | ❌ (thay bằng *profile* nguồn thô) |
-| Geofencing (+ paging vô hạn) | ✅ ⚠️ chưa verify trên thiết bị | ❌ |
-| Hàng đợi SQLite bền + HTTP sync | ✅ ⚠️ sync chưa chạy thật với server | ❌ (tự lưu trữ) |
-| Nhận dạng hoạt động + bộ event phong phú | ✅ | ❌ |
-| Chọn provider Android (kể cả không Play Services) | ✅ `locationProvider` ⚠️ đường framework chưa verify trên thiết bị | ✅ `LocationProvider` |
-| Đường liên tục iOS | `CLLocationManager` (16.x) → `liveUpdates` (17+, ⚠️ chưa verify) | `CLLocationUpdate.liveUpdates` (17+) |
-| Reverse-geocode / geocode | ❌ | ✅ |
+| Phát hiện dừng theo chuyển động + odometer | Có | Không (thay bằng *profile* nguồn thô) |
+| Geofencing (+ paging vô hạn) | Có (chưa verify trên thiết bị) | Không |
+| Hàng đợi SQLite bền + HTTP sync | Có (sync chưa chạy thật với server) | Không (tự lưu trữ) |
+| Nhận dạng hoạt động + bộ event phong phú | Có | Không |
+| Chọn provider Android (kể cả không Play Services) | Có, `locationProvider` (đường framework chưa verify trên thiết bị) | Có, `LocationProvider` |
+| Đường liên tục iOS | `CLLocationManager` (16.x) rồi `liveUpdates` (17+, chưa verify) | `CLLocationUpdate.liveUpdates` (17+) |
+| Reverse-geocode / geocode | Không | Có |
 | Độ chín | tiền-1.0, phần lớn chưa verify trên thiết bị | Expo core; beta, nhưng đã chạy thử rộng rãi |
 
 Đáng chú ý, `expo-location/next` đã ship sẵn trên `CLLocationUpdate.liveUpdates` (roadmap iOS #1
-của thư viện này) và một `LocationProvider` Android không-Play-Services (roadmap #5) — xác nhận độc
+của thư viện này) và một `LocationProvider` Android không-Play-Services (roadmap #5): xác nhận độc
 lập cho cả hai hướng đi, và là một bản tham chiếu được bảo trì để đọc thay vì tự nghĩ ra.
 
 **Quy tắc chung:** cần *"người dùng đang ở đâu lúc này / stream khi app đang mở / thỉnh thoảng lấy
-fix ở background"*? Hãy chọn `expo-location/next` — nó nhẹ hơn và bám theo nền tảng. Cần geofencing,
+fix ở background"*? Hãy chọn `expo-location/next`: nó nhẹ hơn và bám theo nền tảng. Cần geofencing,
 một hàng đợi bền offline, tiết kiệm pin theo chuyển động, một odometer, hoặc sync sống sót qua
 process death? Đó là việc của thư viện này.
 
-Bản đối chiếu đầy đủ từng option — gồm cả SDK thương mại `react-native-background-geolocation` mà dự
-án này hiện thực lại, và cách tier iOS 17+ so với source `liveUpdates` của `expo-location/next` — ở
+Bản đối chiếu đầy đủ từng option, gồm cả SDK thương mại `react-native-background-geolocation` mà dự
+án này hiện thực lại và cách tier iOS 17+ so với source `liveUpdates` của `expo-location/next`, ở
 trong [`docs/parity.md`](docs/parity.md).
 
 ## Vấn đề force-quit trên iOS
@@ -152,8 +152,8 @@ monitoring.
 
 Hãy kiểm chứng điều này trên một thiết bị iOS 26 thật trước khi xây bất cứ thứ gì dựa trên nó. Nếu nó
 đúng, con đường duy nhất còn lại để nhận vị trí sau force-quit là
-`CLLocationPushServiceExtension` — một process extension riêng được đánh thức bằng một location push
-qua APNs — vốn cần entitlement `com.apple.developer.location.push`, một App Group dùng chung, quyền
+`CLLocationPushServiceExtension` (một process extension riêng được đánh thức bằng một location push
+qua APNs) vốn cần entitlement `com.apple.developer.location.push`, một App Group dùng chung, quyền
 `Always`, *và* hạ tầng server để gửi push. Đó là mô hình kéo (pull): không có server thì không có vị trí.
 
 Thư viện này nhắm tới "hoạt động khi ở nền hoặc bị suspended", không phải "sống sót sau force-quit".
@@ -180,7 +180,7 @@ Thêm plugin vào `app.json`:
 }
 ```
 
-Cần một development build — không thể chạy trong Expo Go.
+Cần một development build. Không thể chạy trong Expo Go.
 
 ## Cách dùng
 
@@ -232,7 +232,7 @@ await BackgroundGeolocation.start();
 ## Kiến trúc
 
 ```
-src/                      TypeScript API — lớp duy nhất mà app chạm vào
+src/                      TypeScript API: lớp duy nhất mà app chạm vào
   types.ts                Config, Location, Geofence, events
   index.ts                facade BackgroundGeolocation
   BackgroundGeolocationModule.ts    binding requireNativeModule
@@ -240,7 +240,7 @@ src/                      TypeScript API — lớp duy nhất mà app chạm và
 android/.../
   BackgroundGeolocationModule.kt    Façade kiểu Expo DSL. Không logic.
   TrackingController.kt             Bộ điều phối toàn tiến trình (singleton)
-  MotionStateMachine.kt             ★ thuật toán lõi. Thuần, test được trên JVM
+  MotionStateMachine.kt             thuật toán lõi. Thuần, test được trên JVM
   TrackingService.kt                Foreground service + notification
   LocationEngine.kt                 FusedLocationProvider + activity transitions
   GeofenceEngine.kt                 GeofencingClient
@@ -252,7 +252,7 @@ android/.../
 ios/
   BackgroundGeolocationModule.swift Façade kiểu Expo DSL. Không logic.
   TrackingController.swift          Bộ điều phối toàn tiến trình (singleton)
-  MotionStateMachine.swift          ★ bản sinh đôi của bản Kotlin — sửa cùng nhau
+  MotionStateMachine.swift          bản sinh đôi của bản Kotlin, sửa cùng nhau
   LocationEngine.swift              CLLocationManager + CMMotionActivityManager
   GeofenceEngine.swift              Giám sát region
   LocationStore.swift               SQLite queue + sổ đăng ký geofence
@@ -272,12 +272,12 @@ Hai invariant đáng gìn giữ:
 
 ## Checklist build đầu tiên
 
-1. `cd example && npx expo run:android` — sửa lỗi compile Kotlin
-2. `npx expo run:ios` — sửa lỗi compile Swift
+1. `cd example && npx expo run:android`: sửa lỗi compile Kotlin
+2. `npx expo run:ios`: sửa lỗi compile Swift
 3. Cấp quyền, `start()`, đi bộ 200m, xác nhận có sự kiện `location`
 4. Ngồi yên 6 phút, xác nhận `motionchange isMoving:false` và GPS dừng
 5. Đi ra khỏi stationary radius, xác nhận nó đánh thức trở lại
-6. Đưa app xuống nền, lặp lại 3–5
+6. Đưa app xuống nền, lặp lại bước 3 đến 5
 7. Android: `adb shell am kill <pkg>`, đi bộ, xác nhận geofence đánh thức lại tiến trình
 8. iOS 26: force-quit, đi bộ 1km, xem có gì đến không (xem phần trên)
 9. Rồi, và chỉ khi đó, mới lo chuyện tinh chỉnh

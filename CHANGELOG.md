@@ -76,7 +76,7 @@ still unverified or unimplemented.
   package exposes its source through the `react-native` and `source` export conditions so the example
   runs against `src/` with no build step.
 
-## Scaffold — initial commit
+## Scaffold: initial commit
 
 The architecture and the core algorithm, written out but never compiled:
 

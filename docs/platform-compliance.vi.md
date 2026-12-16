@@ -1,6 +1,6 @@
 # Tuân thủ nền tảng
 
-> 🌐 [English](platform-compliance.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+> [English](platform-compliance.md) và **Tiếng Việt**. Bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
 
 Những gì các nền tảng và các store yêu cầu, và trong số đó phần nào là việc của thư viện so với
 phần nào là việc của host app. Đã kiểm chứng với tài liệu nền tảng vào tháng 12 năm 2026; hãy kiểm tra
@@ -13,7 +13,7 @@ lại trước mỗi lần phát hành, vì đây là phần thay đổi nhanh n
 ### Yêu cầu về quyền và service
 
 Android gắn bốn yêu cầu vào một location foreground service: một service type được khai báo, quyền cho
-type đó, một notification hiển thị, và một form review trong Play Console — cộng thêm một form thứ hai
+type đó, một notification hiển thị, và một form review trong Play Console. Cộng thêm một form thứ hai
 khi app còn yêu cầu `ACCESS_BACKGROUND_LOCATION`.
 
 | Yêu cầu | Nằm ở đâu |
@@ -49,10 +49,10 @@ Hệ quả:
 | 13 (33) | Quyền runtime `POST_NOTIFICATIONS`; người dùng có thể dừng app từ Active apps |
 | 14 (34) | Các quyền foreground-service theo type trở thành bắt buộc |
 | 15 (35) | `dataSync`/`mediaProcessing` bị giới hạn thời gian background; `dataSync` không thể khởi chạy từ `BOOT_COMPLETED`. `location` không có timeout tự động |
-| 16 | Hạn ngạch runtime cho các job background khởi động từ một foreground service — ảnh hưởng `SyncWorker`, không ảnh hưởng location service |
+| 16 | Hạn ngạch runtime cho các job background khởi động từ một foreground service: ảnh hưởng `SyncWorker`, không ảnh hưởng location service |
 | 17 (từ 2027-01-27) | Các app target 17+ dùng nút location của Android cho một lần lấy vị trí chính xác; khai báo bằng `onlyForLocationButton` |
 
-### Review của Google Play — việc của host app, mà thư viện phải tạo điều kiện
+### Review của Google Play: việc của host app, mà thư viện phải tạo điều kiện
 
 Play kiểm tra ba thứ đối với background location:
 
@@ -80,18 +80,18 @@ background thật sự cần thiết cho chức năng cốt lõi của app.
 
 Hai yêu cầu cứng:
 
-- **`requestPermission()` phải hỗ trợ một bước disclosure trước prompt.** ✅ Đã làm qua
+- **`requestPermission()` phải hỗ trợ một bước disclosure trước prompt.** Đã làm qua
   `backgroundPermissionRationale` (Android): khi có `message`, `requestPermission()` hiển thị một dialog
-  disclosure nổi bật **trước** khi chuyển sang prompt background-location — nút positive tiếp tục, negative
+  disclosure nổi bật **trước** khi chuyển sang prompt background-location: nút positive tiếp tục, negative
   resolve mà không có quyền background. `{applicationName}` / `{backgroundPermissionOptionLabel}` được thay,
   và một cảnh báo được ghi nếu message không đạt quy tắc chữ của Play (chứa "location" + một cụm từ
   background; thực thi bởi helper thuần, có unit test `Disclosure`). Bản thân phần ghép dialog chưa verify
   trên thiết bị. App chủ vẫn chịu trách nhiệm cấu hình một message tuân thủ và lo phần khai báo ở Play
-  Console + privacy policy — thư viện chỉ làm cho bước disclosure bắt buộc trở nên khả thi.
+  Console + privacy policy. Thư viện chỉ làm cho bước disclosure bắt buộc trở nên khả thi.
 - **Việc không khai báo `ACCESS_BACKGROUND_LOCATION` phải là một đường chính được ghi rõ trong tài liệu.**
   `enableBackgroundLocation: false` có trong config plugin, nhưng hiện được trình bày như một lựa chọn
   opt-out. Nó nên được trình bày như default đúng đắn cho bất kỳ app nào mà việc tracking bắt đầu từ một
-  hành động của người dùng ở foreground — tức phần lớn các app — bởi vì xin một quyền bạn không cần tự nó
+  hành động của người dùng ở foreground (tức phần lớn các app) bởi vì xin một quyền bạn không cần tự nó
   đã là lý do để bị từ chối.
 
 Cũng lưu ý: vì những quyền mà một dependency khai báo không thể bị gỡ bằng cách bỏ qua, plugin phát ra
@@ -110,8 +110,8 @@ các quyền đã opt-out kèm `tools:node="remove"`.
 | `NSLocationAlwaysAndWhenInUseUsageDescription` | prompt Always. Không có nó, iOS âm thầm từ chối hiển thị và authorization không bao giờ nâng cấp |
 | `NSMotionUsageDescription` | `CMMotionActivityManager` |
 | `NSLocationTemporaryUsageDescriptionDictionary` | `requestTemporaryFullAccuracy`, một sub-key cho mỗi purpose key |
-| `UIBackgroundModes: ["fetch"]` | `BGAppRefreshTask` — **opt-in** |
-| `UIBackgroundModes: ["processing"]` | `BGProcessingTask` / `BGContinuedProcessingTask` — **opt-in** |
+| `UIBackgroundModes: ["fetch"]` | `BGAppRefreshTask` (**opt-in**) |
+| `UIBackgroundModes: ["processing"]` | `BGProcessingTask` / `BGContinuedProcessingTask` (**opt-in**) |
 | `BGTaskSchedulerPermittedIdentifiers` | mọi task identifier. Thiếu → `submit(_:)` ném `notPermitted` |
 | `NSLocationRequireExplicitServiceSession` | tùy chọn; opt-in việc dùng `CLServiceSession` tường minh |
 
@@ -133,11 +133,11 @@ Hai điểm cần lưu ý để ghi cho người dùng thay vì tìm cách né:
 Con đường duy nhất còn lại để giao vị trí sau force-quit là một `CLLocationPushServiceExtension`: một tiến
 trình extension riêng được đánh thức bởi một location push qua APNs. Nó cần entitlement
 `com.apple.developer.location.push` trên cả app lẫn extension, một App Group dùng chung, authorization
-`Always`, và hạ tầng server để gửi các push — đây là mô hình pull, nên không có server nghĩa là không có
+`Always`, và hạ tầng server để gửi các push: đây là mô hình pull, nên không có server nghĩa là không có
 vị trí. Developer cũng báo rằng tùy chọn yêu cầu entitlement không còn hiển thị trong Apple Developer
 Portal. **Ngoài phạm vi.**
 
-### Background mode không miễn phí — đo lại sau mỗi thay đổi
+### Background mode không miễn phí: đo lại sau mỗi thay đổi
 
 Có những báo cáo đáng tin rằng việc giao của `CLServiceSession(authorization: .always)` trở nên không đáng
 tin trên iOS 18 sau khi một app thêm các `BGProcessingTask`, trong khi các significant location change thì
@@ -157,13 +157,13 @@ Chính sách cho thư viện này:
 |---|---|---|
 | `BGAppRefreshTask` | `fetch` | Đẩy queue upload (~30s); cơ chế đánh thức cho `schedule` trên iOS |
 | `BGProcessingTask` | `processing` | Prune DB, rút một backlog lớn; chạy khi rảnh hoặc đang sạc |
-| `BGContinuedProcessingTask` (iOS 26+) | `processing` | Công việc mà người dùng chủ động bắt đầu ở foreground và tiếp tục ở background — ví dụ "start trip". Không dùng cho bảo trì định kỳ hay sync âm thầm |
+| `BGContinuedProcessingTask` (iOS 26+) | `processing` | Công việc mà người dùng chủ động bắt đầu ở foreground và tiếp tục ở background (ví dụ "start trip"). Không dùng cho bảo trì định kỳ hay sync âm thầm |
 
 ### App Review
 
 Các purpose string là thứ mà một reviewer đọc, và chúng phải biện minh cụ thể cho việc dùng *background*.
 Biện minh mơ hồ là nguyên nhân từ chối thường gặp. Các default của config plugin cố ý là các placeholder
-chung chung — app phải thay bằng văn bản mô tả đúng những gì chúng thực sự làm.
+chung chung: app phải thay bằng văn bản mô tả đúng những gì chúng thực sự làm.
 
 ---
 

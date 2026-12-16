@@ -1,6 +1,6 @@
 # Architecture
 
-> 🌐 **English** · [Tiếng Việt](architecture.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+> **English** and [Tiếng Việt](architecture.vi.md). English is the primary version; the Vietnamese file is a secondary translation.
 
 > Diagrams: `diagrams/expo-background-geolocation.drawio`, page **"Layer architecture"**.
 
@@ -39,7 +39,7 @@ Enums are `as const` objects rather than TypeScript `enum`, so they survive Babe
 Pure Expo Modules DSL: `Name`, `Events`, `AsyncFunction`, `OnCreate`, `OnDestroy`. Every
 function body is one or two lines delegating to the controller.
 
-This layer is **disposable**. It is constructed and destroyed with the React context — on
+This layer is **disposable**. It is constructed and destroyed with the React context: on
 fast refresh, on JS teardown, on an Android configuration change. `OnCreate` attaches
 `TrackingController.eventSink`; `OnDestroy` detaches it. Nothing else of consequence
 happens here.
@@ -51,7 +51,7 @@ bridge, and `Events(...)` + `sendEvent(...)` replaces `RCTDeviceEventEmitter`.
 
 ### 3. Orchestration
 
-`TrackingController` — a singleton (`object` in Kotlin, `static let shared` in Swift).
+`TrackingController`: a singleton (`object` in Kotlin, `static let shared` in Swift).
 
 It is a singleton precisely because it must outlive the module. Three distinct entry
 points can drive it:
@@ -80,7 +80,7 @@ entry point, because any of them may be first.
 | `TrackingService` (Android) | Foreground service keeping the process alive |
 
 The engines are deliberately dumb. They start and stop things when told and forward
-observations. **No policy lives in them** — that is what makes the state machine testable
+observations. **No policy lives in them**. That is what makes the state machine testable
 in isolation and what keeps the two platforms behaving the same.
 
 ## Why a pure state machine
@@ -124,8 +124,8 @@ Nothing that matters lives in memory. The OS can kill the process between any tw
 Config is a single JSON blob rather than individual keys so that adding an option needs no
 migration, and so a partial write cannot leave a half-updated config.
 
-`LocationStore` uses raw SQLite on both platforms — `SQLiteOpenHelper` and the `sqlite3` C
-API — rather than Room, Core Data or a package. The reason is the wake path: this store is
+`LocationStore` uses raw SQLite on both platforms (`SQLiteOpenHelper` and the `sqlite3` C
+API) rather than Room, Core Data or a package. The reason is the wake path: this store is
 opened from broadcast receivers, a foreground service and a WorkManager worker, in a
 process that may have no React context. Zero dependencies keeps that boring. It also
 rules out `expo-sqlite`, which needs a live JS runtime.
@@ -200,7 +200,7 @@ would drop the uploader's declared surface (permissions, dependency, background 
 that only ever bring their own transport; it is scoped in `roadmap.md` and not yet
 implemented.
 
-> ⚠️ Status: the built-in HTTP sync is unverified end to end (no server has been wired against
+> Status: the built-in HTTP sync is unverified end to end (no server has been wired against
 > it), and the iOS background `URLSession` is still a `TODO`. Until both are exercised, treat
 > the built-in uploader as a reference path and prefer bring-your-own-transport if you need
 > upload in production today.
@@ -216,7 +216,7 @@ paged subset, decided by the pure `GeofencePager` and applied by
   for the stationary fence and one for the proximity fence): 18 on iOS, 98 on Android.
 - Enclose them in one **proximity fence** whose radius reaches the near edge of the nearest
   *unmonitored* fence (floored at `MIN_PROXIMITY_RADIUS_M`). This is why no
-  `geofenceProximityRadius` knob is exposed — a fixed radius could let the device reach an
+  `geofenceProximityRadius` knob is exposed. A fixed radius could let the device reach an
   unmonitored fence without crossing the proximity fence first, which the computed radius
   prevents by construction.
 - Exiting the proximity fence re-pages and emits `geofenceschange {on, off}`. Like the
@@ -225,15 +225,15 @@ paged subset, decided by the pure `GeofencePager` and applied by
   survives process death.
 
 `GeofencePager` is a pure twin with JVM unit tests, like the state machine. The engines stay
-dumb — they register exactly the set handed to them. One platform asymmetry is forced by the
+dumb. They register exactly the set handed to them. One platform asymmetry is forced by the
 OS: Android re-pages *incrementally* (only newly-nearest fences are re-registered) because
 `GeofencingClient` re-fires the initial-enter trigger on re-registration; both iOS tiers
 reconcile against the full set (re-adding a monitored region does not re-fire), so the
 controller drives iOS with a single `sync(full)`.
 
-> ⚠️ Status: the paging **decision layer** is unit-tested and both platforms compile, but the
-> end-to-end **wake/re-page path is not yet verified on a device** — it shares the OEM
-> broadcast-suppression and 3–5 min region-latency risk of the rest of the geofence path.
+> Status: the paging **decision layer** is unit-tested and both platforms compile, but the
+> end-to-end **wake/re-page path is not yet verified on a device**. It shares the OEM
+> broadcast-suppression and 3-5 min region-latency risk of the rest of the geofence path.
 
 ## Platform differences that reach the architecture
 
@@ -260,23 +260,23 @@ overlaps directly with our stationary-geofence mechanism, and the OS does it bet
 because it sees sensor data we cannot.
 
 So the implementation tiers by deployment target (floor **16.4**). The seam is two
-protocols — `LocationDriver` (continuous fixes) and `RegionMonitor` (geofences) — that
+protocols, `LocationDriver` (continuous fixes) and `RegionMonitor` (geofences), that
 `TrackingController` drives through `#available`, so the API underneath is swapped per tier
 without the state machine knowing which one is running:
 
 | Target | Hardware control | Authorization | Regions |
 |---|---|---|---|
-| iOS 18+ | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | `CLServiceSession(.always)`, started in foreground — **not yet wired** | `CLMonitor` (`CLMonitorRegionMonitor`) |
+| iOS 18+ | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | `CLServiceSession(.always)`, started in foreground (**not yet wired**) | `CLMonitor` (`CLMonitorRegionMonitor`) |
 | iOS 17 | `liveUpdates` + `CLBackgroundActivitySession` (`LiveUpdatesDriver`) | implicit | `CLMonitor` (`CLMonitorRegionMonitor`) |
-| iOS 16.4–16.x | `CLLocationManager.startUpdatingLocation()` (`LocationEngine`) | `requestAlwaysAuthorization()` | `CLCircularRegion` (`GeofenceEngine`) |
+| iOS 16.4-16.x | `CLLocationManager.startUpdatingLocation()` (`LocationEngine`) | `requestAlwaysAuthorization()` | `CLCircularRegion` (`GeofenceEngine`) |
 
 On iOS 17+ the state machine demotes from hardware controller to policy engine: elastic
 `distanceFilter`, odometer, accuracy gating, persistence, sync. Stop detection becomes the
 platform's problem, and its pause/resume reaches the shared policy through the twin input
-`onPlatformStationary(isStationary:)`, gated by `platformManagesMotion` — a flag Android
+`onPlatformStationary(isStationary:)`, gated by `platformManagesMotion`, a flag Android
 never sets, so the twin stays comparable line for line.
 
-**Status — read before claiming any of this works.** The Legacy (16.4) tier is the
+**Status: read before claiming any of this works.** The Legacy (16.4) tier is the
 originally sim-verified foreground path. The iOS 17 tier (`LiveUpdatesDriver`,
 `CLMonitorRegionMonitor`) is **written and compiles on the simulator but is UNVERIFIED on
 device**: self-pause/resume, the background session, and `CLMonitor`'s minutes-long boundary
@@ -285,36 +285,36 @@ authorization and the `AppDelegate` background-relaunch rebuild are now **wired 
 `resumeAfterRelaunch()` rebuilds the `liveUpdates` loop, its `CLBackgroundActivitySession` and
 (iOS 18+) its `CLServiceSession(.always)` from `didFinishLaunching`, before JS;
 `LiveUpdatesDriver` holds the service session for the whole session. This **compiles on the
-simulator but is still UNVERIFIED on device** — relaunch, background delivery and the iOS 18
+simulator but is still UNVERIFIED on device**: relaunch, background delivery and the iOS 18
 session behaviour can only be exercised on a physical iPhone (`TODO(live-verify)`). The remaining
 slice-3 hardening is now landed too (slice 3b, compile-only): `TrackingController` and its three
 callback protocols are `@MainActor`, so the "everything on main" invariant is compiler-enforced
-(off-actor boundaries — CoreLocation delivery, the `CLMonitor`/liveUpdates hops, the ticker, the
-background-queue sync callbacks — reach it through `MainActor.assumeIsolated`/`Task { @MainActor }`),
+(off-actor boundaries, CoreLocation delivery, the `CLMonitor`/liveUpdates hops, the ticker, the
+background-queue sync callbacks, reach it through `MainActor.assumeIsolated`/`Task { @MainActor }`),
 and `Config.load()` now overlays persisted keys onto a default rather than failing the whole decode
 when a field is missing. Until the modern tier has run on hardware, it is written code, not a working
 feature.
 
-> **Cross-check: Expo's own `expo-location/next` (SDK 58) ships this same tier — and confirms
+> **Cross-check: Expo's own `expo-location/next` (SDK 58) ships this same tier and confirms
 > the design.** Its iOS path is `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`
 > (iOS 18: `CLServiceSession(.always)`), with significant-change relaunch only on its legacy
-> `CLLocationManager` fallback — the exact split in the table above. Two points fall out of
+> `CLLocationManager` fallback, the exact split in the table above. Two points fall out of
 > reading its source (`packages/expo-location/ios/next/Position/`):
 > - **Our `onPlatformStationary` hook is the deliberate extra, not a gap.** `expo-location/next`
 >   never reads `CLLocationUpdate.isStationary`; it yields `update.location` and treats the
 >   `nil` of a stationary update as "emit nothing, keep waiting," delegating pause/resume wholly
->   to the OS. It can afford to — it has no state machine, odometer, `motionchange` event or
+>   to the OS. It can afford to: it has no state machine, odometer, `motionchange` event or
 >   stationary audit row. We cannot: `LiveUpdatesDriver` reads `update.isStationary`
 >   (`LiveUpdatesDriver.swift:102`) precisely so the demotion reaches the shared policy and the
 >   wake is observable. A thin binding discards the signal; a tracker must keep it.
 > - **Do not copy their authorization pattern when wiring slice 3.** `expo-location/next` creates
 >   `CLServiceSession(.always)` unconditionally on its background path, with no foreground-start
->   guard — whereas `CLServiceSession(.always)` can only be *started* in the foreground. Our iOS
->   18 row keeps that discipline ("started in foreground — not yet wired"); honour it rather than
+>   guard, whereas `CLServiceSession(.always)` can only be *started* in the foreground. Our iOS
+>   18 row keeps that discipline ("started in foreground, not yet wired"); honour it rather than
 >   inherit their unguarded construction.
 >
 > `CLMonitor` scope matches on both sides: on the modern tier it monitors user geofences only
-> (`CLMonitorRegionMonitor.swift:20`), because `liveUpdates` owns stationary detection — which
+> (`CLMonitorRegionMonitor.swift:20`), because `liveUpdates` owns stationary detection, which
 > also keeps the `ios-clmonitor-crash` blast radius on the geofencing feature, not core tracking.
 
 > Diagram page: **"iOS tiered strategy"**.
