@@ -18,6 +18,9 @@ import {
   stopDriverSimulation,
   stopDriverTracking,
 } from '../services/geolocation';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { parseGpx } from 'expo-background-geolocation';
 import { DEMO_ROUTES, deliveryLegRoute, type DemoRoute } from '../routes';
 import {
   beginDeliveryActivity,
@@ -144,7 +147,7 @@ export function DriverScreen() {
       if (!token) return;
       setBusy(true);
       try {
-        await startDriverSimulation(token, route.points, { loop: route.id !== 'delivery-leg' });
+        await startDriverSimulation(token, route.points, { loop: route.loop ?? false });
         setSimulating(route);
         setOnline(true);
         setHere(route.points[0] ?? null);
@@ -156,6 +159,25 @@ export function DriverScreen() {
     },
     [token],
   );
+
+  // Pick a .gpx off the device and simulate it. The library bundles no routes;
+  // the user brings their own recorded track (parseGpx turns it into points).
+  const loadGpx = useCallback(async (): Promise<void> => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+      if (res.canceled || !res.assets?.[0]) return;
+      const asset = res.assets[0];
+      const text = await FileSystem.readAsStringAsync(asset.uri);
+      const points = parseGpx(text);
+      if (points.length < 2) {
+        Alert.alert('GPX', 'No usable track points found in that file.');
+        return;
+      }
+      await startSim({ id: 'gpx', name: `GPX: ${asset.name}`, points, loop: false });
+    } catch (err) {
+      Alert.alert('GPX error', String(err));
+    }
+  }, [startSim]);
 
   const accept = async (id: string): Promise<void> => {
     try {
@@ -284,6 +306,7 @@ export function DriverScreen() {
         busy={busy}
         onPick={startSim}
         onStop={goOffline}
+        onLoadGpx={loadGpx}
       />
       <Pressable onPress={signOut} style={styles.link}>
         <Text style={styles.linkText}>Sign out</Text>
@@ -332,16 +355,31 @@ function SimulatePanel({
   busy,
   onPick,
   onStop,
+  onLoadGpx,
 }: {
   routes: DemoRoute[];
   active: DemoRoute | null;
   busy: boolean;
   onPick: (route: DemoRoute) => void;
   onStop: () => void;
+  onLoadGpx: () => void;
 }) {
+  const gpxActive = active?.id === 'gpx';
   return (
     <View style={styles.simPanel}>
       <Text style={styles.simTitle}>Simulate a route (no walking needed)</Text>
+      <Pressable
+        style={[styles.simRow, gpxActive && styles.simRowActive]}
+        onPress={() => (gpxActive ? onStop() : onLoadGpx())}
+        disabled={busy}
+      >
+        <Text style={[styles.simRowText, gpxActive && styles.simRowTextActive]}>
+          {gpxActive ? active?.name : 'Load a GPX file…'}
+        </Text>
+        <Text style={[styles.simRowText, gpxActive && styles.simRowTextActive]}>
+          {gpxActive ? 'Stop' : 'Open'}
+        </Text>
+      </Pressable>
       {routes.map((route) => {
         const isActive = active?.id === route.id;
         return (

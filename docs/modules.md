@@ -39,7 +39,7 @@ type-check its callback.
 |---|---|
 | Lifecycle | `ready(config)`, `setConfig(config)`, `reset(config?)`, `getState()`, `start()`, `stop()`, `startGeofences()` |
 | Motion | `changePace(isMoving)` |
-| Simulation | `startSimulation(route, options?)`, `stopSimulation()` |
+| Simulation | `startSimulation(route, options?)`, `stopSimulation()`, `parseGpx(xml)` |
 | Geolocation | `getCurrentPosition(options?)`, `watchPosition(cb, options?)` |
 | Odometer | `getOdometer()`, `setOdometer(value)`, `resetOdometer()` |
 | Geofencing | `addGeofence(g)`, `addGeofences(gs)`, `removeGeofence(id)`, `removeGeofences(ids?)`, `getGeofences()`, `getGeofence(id)`, `geofenceExists(id)` |
@@ -72,6 +72,11 @@ Behaviour worth knowing:
   the route. Needs location permission (it runs the full foreground service). `stopSimulation()`
   ends the replay and the tracking session. Both platforms; see `RouteSimulator` /
   `SimulatedLocationDriver` and the pure, unit-tested `SimulatedTrack` geometry.
+- `parseGpx(xml)` is a dependency-free helper that turns a GPX document into a
+  `SimulationPoint[]` for `startSimulation` — so a user can bring their own recorded track
+  instead of the library bundling routes. Prefers `<trkpt>`, then `<rtept>`, then `<wpt>`, in
+  document order. The caller reads the file itself (picker, asset, fetch); the library owns no
+  file I/O. See the food-delivery example's "Load a GPX file" action.
 
 ---
 

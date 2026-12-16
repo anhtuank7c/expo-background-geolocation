@@ -39,7 +39,7 @@ kiểm tra kiểu cho callback của nó.
 |---|---|
 | Lifecycle | `ready(config)`, `setConfig(config)`, `reset(config?)`, `getState()`, `start()`, `stop()`, `startGeofences()` |
 | Motion | `changePace(isMoving)` |
-| Simulation | `startSimulation(route, options?)`, `stopSimulation()` |
+| Simulation | `startSimulation(route, options?)`, `stopSimulation()`, `parseGpx(xml)` |
 | Geolocation | `getCurrentPosition(options?)`, `watchPosition(cb, options?)` |
 | Odometer | `getOdometer()`, `setOdometer(value)`, `resetOdometer()` |
 | Geofencing | `addGeofence(g)`, `addGeofences(gs)`, `removeGeofence(id)`, `removeGeofences(ids?)`, `getGeofences()`, `getGeofence(id)`, `geofenceExists(id)` |
@@ -72,6 +72,11 @@ Hành vi đáng biết:
   tuyến đường. Cần quyền location (nó chạy foreground service đầy đủ). `stopSimulation()` kết
   thúc phát lại và phiên tracking. Cả hai nền tảng; xem `RouteSimulator` /
   `SimulatedLocationDriver` và hình học thuần có unit test `SimulatedTrack`.
+- `parseGpx(xml)` là helper không phụ thuộc thư viện ngoài, biến một tài liệu GPX thành
+  `SimulationPoint[]` cho `startSimulation` — để người dùng mang tuyến đường đã ghi của riêng
+  họ thay vì thư viện phải bundle sẵn các tuyến. Ưu tiên `<trkpt>`, rồi `<rtept>`, rồi `<wpt>`,
+  theo thứ tự xuất hiện. Phía gọi tự đọc file (picker, asset, fetch); thư viện không đụng tới
+  file I/O. Xem thao tác "Load a GPX file" trong ví dụ food-delivery.
 
 ---
 

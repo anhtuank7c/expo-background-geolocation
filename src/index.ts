@@ -30,6 +30,7 @@ import type {
 } from './types';
 
 export * from './types';
+export { parseGpx } from './gpx';
 
 const HEADLESS_TASK_NAME = 'ExpoBackgroundGeolocation';
 
