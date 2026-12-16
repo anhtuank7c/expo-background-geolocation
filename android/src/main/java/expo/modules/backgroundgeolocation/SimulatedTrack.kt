@@ -16,11 +16,17 @@ import kotlin.math.sqrt
  *
  * Twin of `SimulatedTrack.swift`; keep the two line-for-line comparable.
  */
-class SimulatedTrack(points: List<Point>) {
+class SimulatedTrack(points: List<Point>, times: List<Long>? = null) {
 
     data class Point(val latitude: Double, val longitude: Double)
 
-    data class Sample(val latitude: Double, val longitude: Double, val bearing: Float)
+    data class Sample(
+        val latitude: Double,
+        val longitude: Double,
+        val bearing: Float,
+        /** Metres per second for the segment, set only by [sampleAtTime]. */
+        val speed: Float = 0f,
+    )
 
     private val pts: List<Point> = points.ifEmpty { listOf(Point(0.0, 0.0)) }
 
@@ -29,6 +35,21 @@ class SimulatedTrack(points: List<Point>) {
 
     /** Total route length in metres. */
     val totalLength: Double
+
+    /**
+     * Cumulative milliseconds from the first point, when every point had a
+     * recorded time (GPX `<time>`); null disables time-based sampling.
+     */
+    private val cumulativeTime: LongArray? =
+        if (times != null && times.size == pts.size && pts.size > 1) {
+            val base = times[0]
+            LongArray(pts.size) { (times[it] - base).coerceAtLeast(0L) }
+        } else {
+            null
+        }
+
+    /** Total recorded duration in ms, or 0 when times are absent. */
+    val totalDuration: Long get() = cumulativeTime?.last() ?: 0L
 
     init {
         var sum = 0.0
@@ -64,6 +85,34 @@ class SimulatedTrack(points: List<Point>) {
         val lat = a.latitude + (b.latitude - a.latitude) * f
         val lng = a.longitude + (b.longitude - a.longitude) * f
         return Sample(lat, lng, bearing(a, b))
+    }
+
+    /**
+     * Position, heading and instantaneous speed at [elapsedMs] into the recorded
+     * timeline, clamped to `[0, totalDuration]`. Interpolates within the segment
+     * whose recorded time span contains [elapsedMs]; the speed is that segment's
+     * length over its recorded duration, so the pace varies as it did when
+     * recorded. Falls back to the first point when no times were supplied.
+     */
+    fun sampleAtTime(elapsedMs: Long): Sample {
+        val ct = cumulativeTime
+        if (ct == null || pts.size == 1 || totalDuration <= 0L) {
+            return Sample(pts[0].latitude, pts[0].longitude, 0f, 0f)
+        }
+        val t = elapsedMs.coerceIn(0L, totalDuration)
+        var i = 1
+        while (i < pts.size && ct[i] < t) i++
+        if (i >= pts.size) i = pts.size - 1
+        val a = pts[i - 1]
+        val b = pts[i]
+        val segStart = ct[i - 1]
+        val segDur = ct[i] - segStart
+        val f = if (segDur > 0L) (t - segStart).toDouble() / segDur else 0.0
+        val lat = a.latitude + (b.latitude - a.latitude) * f
+        val lng = a.longitude + (b.longitude - a.longitude) * f
+        val segLen = cumulative[i] - cumulative[i - 1]
+        val speed = if (segDur > 0L) (segLen / (segDur / 1000.0)).toFloat() else 0f
+        return Sample(lat, lng, bearing(a, b), speed)
     }
 
     private fun distanceMetres(a: Point, b: Point): Double {

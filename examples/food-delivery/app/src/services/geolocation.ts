@@ -1,4 +1,8 @@
-import BackgroundGeolocation, { type Location, type Subscription } from 'expo-background-geolocation';
+import BackgroundGeolocation, {
+  type Location,
+  type SimulationPoint,
+  type Subscription,
+} from 'expo-background-geolocation';
 import * as ExpoLocation from 'expo-location';
 import { API_URL } from '../config';
 import type { LatLng } from '../types';
@@ -70,8 +74,14 @@ export async function stopDriverTracking(): Promise<void> {
  */
 export async function startDriverSimulation(
   token: string,
-  route: LatLng[],
-  options: { speed?: number; interval?: number; loop?: boolean } = {},
+  route: SimulationPoint[],
+  options: {
+    speed?: number;
+    interval?: number;
+    loop?: boolean;
+    useRecordedTime?: boolean;
+    timeScale?: number;
+  } = {},
 ): Promise<void> {
   await BackgroundGeolocation.ready({
     distanceFilter: 10,
