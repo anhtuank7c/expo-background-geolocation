@@ -141,8 +141,8 @@ fix ──▶ accuracy gate ──▶ odometer ──▶ state machine
 ```
 
 Persistence xảy ra trước khi phát sự kiện, và là vô điều kiện. Nếu không có JS nào đang lắng
-nghe thì bản ghi vẫn được đưa vào queue. Đó là điều khiến headless dispatcher chưa được hiện
-thực chỉ là một khoảng thiếu về mặt hình thức chứ không phải một bug gây mất dữ liệu.
+nghe thì bản ghi vẫn được đưa vào queue. Đó là điều khiến headless dispatcher (đã hiện thực, chưa
+kiểm chứng trên thiết bị) chỉ là một khoảng thiếu về mặt hình thức chứ không phải một bug gây mất dữ liệu.
 
 Giao thức claim/release có nghĩa là một lần crash ở bất kỳ điểm nào cũng không làm mất gì và
 không nhân đôi gì. `releaseAll()` khi init phục hồi các dòng mà một lần crash đã để lại ở

@@ -140,8 +140,8 @@ fix ──▶ accuracy gate ──▶ odometer ──▶ state machine
 ```
 
 Persistence happens before emission, and unconditionally. If no JS is listening the record
-is still queued. That is what makes the unimplemented headless dispatcher a cosmetic gap
-rather than a data-loss bug.
+is still queued. That is what makes the headless dispatcher (implemented, not yet verified on
+a device) a cosmetic gap rather than a data-loss bug.
 
 The claim/release protocol means a crash at any point loses nothing and duplicates nothing.
 `releaseAll()` on init recovers rows a crash left locked.

@@ -63,7 +63,8 @@ speed-jump).
 
 **Vẫn chưa kiểm chứng / đã biết lỗi** (đừng dựa vào các phần này): **phân phối nền/suspended trên iOS** (iOS
 mới chỉ chạy trên simulator, chưa bao giờ trên iPhone thật), **HTTP sync** (chưa nối server), và luồng
-**boot/headless** của Android (`HeadlessDispatcher` vẫn là stub). Các location row được gắn `event`
+**boot/headless** của Android (`HeadlessDispatcher` đã hiện thực nhưng chưa kiểm chứng trên thiết bị).
+Các location row được gắn `event`
 (`motionchange`/`activitychange`/`geofence`) để một trace nền có thể kiểm toán mà không cần JS listener; cả
 ba tag (và migration SQLite cho cột đó) đều đã kiểm chứng trên thiết bị Android, và row `activitychange`
 cùng migration cũng đã kiểm chứng trên **simulator** iOS. Một lưu ý trên iOS: đường
@@ -101,9 +102,10 @@ sự duy nhất của dự án này là không làm vậy.
 
 Cố tình **chưa** làm (mỗi chỗ đều có `TODO` tại vị trí tương ứng):
 
-- **Android headless JS** (`HeadlessDispatcher.kt`): sự kiện vẫn được lưu và sẽ sync, nhưng callback
-  `registerHeadlessTask` chưa chạy. Điểm tích hợp là `AppLoaderProvider` của expo-modules-core; xem
-  file đó để biết hai rủi ro phụ thuộc phiên bản cần xử lý trước.
+- **Android headless JS** (`HeadlessDispatcher.kt`): đã hiện thực qua `AppLoaderProvider` của
+  expo-modules-core và `HeadlessJsTaskContext` của React Native, nên callback `registerHeadlessTask`
+  đã được nối. Nó biên dịch được nhưng chưa chạy trên thiết bị (`TODO(headless-verify)`); sự kiện vẫn
+  được lưu và sync bất kể thế nào.
 - **Geofence paging**: Android giám sát 100 region, iOS chỉ 20. Vượt giới hạn đó các geofence thừa
   âm thầm bất hoạt (iOS ghi một cảnh báo). Cần giám sát N gần nhất, tính lại ở mỗi `motionchange`.
 - **`watchPosition`**: trả về stub; bên gọi nhận luồng `location` bình thường.

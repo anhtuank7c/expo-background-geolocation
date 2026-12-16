@@ -222,12 +222,16 @@ cộng với một ENTER-tới-WALKING đến cùng lúc và nếu không xử l
 thiếu `ACCESS_BACKGROUND_LOCATION` thì nó chỉ khôi phục geofence monitoring và để
 tracking đầy đủ cho lần khởi chạy app tiếp theo, bởi một boot receiver chạy trong background.
 
-### `HeadlessDispatcher.kt`: **unimplemented**
+### `HeadlessDispatcher.kt`: **đã hiện thực, chưa kiểm chứng trên thiết bị**
 
-`dispatch(context, event, payload)` chỉ ghi log rồi trả về; `finishTask(taskId)` trả về false.
-Các bản ghi được lưu và sẽ sync bất kể thế nào, nên không mất dữ liệu. Chỉ là callback JS
-không kích hoạt. `TODO(headless)` mang theo phần hiện thực `AppLoaderProvider` dự kiến và
-hai rủi ro cần giải quyết trước.
+`dispatch(context, event, payload)` khởi động React runtime của app mà không cần Activity thông
+qua `AppLoaderProvider` của expo-modules-core (loader `react-native-headless`) và chạy một task JS
+qua `HeadlessJsTaskContext` công khai của React Native, không dùng reflection. `finishTask(taskId)`
+giải phóng slot native kể cả khi task ném lỗi (JS gọi nó trong một khối `finally`), và runtime bị
+dọn dẹp khi rảnh. Các bản ghi được lưu trước tất cả việc này, nên không mất dữ liệu dù có task đăng
+ký hay không. Cả hai rủi ro đều đã được xử lý: loader null thì chỉ ghi log, và `invalidateApp` chỉ phá
+host khi không có Activity nào chiếm nó. `TODO(headless-verify)` đánh dấu phần còn lại, một lần chạy
+trên thiết bị: nó biên dịch được nhưng chưa được chạy trên phần cứng.
 
 ### `Config.kt` / `Serialization.kt`
 

@@ -17,7 +17,7 @@ Both platforms cap monitored regions (iOS 20, Android 100), but apps may want th
 
 ## 3. Android headless JS
 
-`HeadlessDispatcher` is a stub. Events are persisted and sync regardless, so no data is lost. Only the `registerHeadlessTask` callback does not fire. The integration point is expo-modules-core's `AppLoaderProvider`, with two version-specific hazards to settle first.
+`HeadlessDispatcher` is implemented: it boots the app's React runtime with no Activity through expo-modules-core's `AppLoaderProvider` (the `react-native-headless` loader) and runs the task through React Native's `HeadlessJsTaskContext`, with no reflection. Both hazards are settled: a null loader degrades to a log, and the host is torn down only when no Activity owns it. It compiles but has not been exercised on a device yet (`TODO(headless-verify)`); events persist and sync regardless.
 
 ## 4. Cheap parity wins
 
