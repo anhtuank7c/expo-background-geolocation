@@ -7,6 +7,11 @@ import { Aside } from '@astrojs/starlight/components';
 
 The hardest part of background location is not the first fix. It is staying alive after the device goes still, the screen turns off, and the OS starts withholding wake-ups. This page is what actually happens on a real Android device, and how to handle it.
 
+<figure class="not-content" style="max-width: 360px; margin-inline: auto;">
+  <img src="/expo-background-geolocation/media/reliability.gif" alt="Tapping the reliability buttons on a real device; the event log records the auto-start state and the battery-optimization state" style="width: 100%; border-radius: 16px;" />
+  <figcaption style="text-align:center; font-size: 0.85rem; opacity: 0.8;">Reading the device's reliability posture (OEM auto-start, Doze exemption) into the audit log, on a real Redmi.</figcaption>
+</figure>
+
 ## The failure, and the cure
 
 On a Redmi Note 8 Pro (MIUI, Android 11), with the app stationary, backgrounded, and the screen off, **without** a battery-optimization exemption, a real out-and-back walk produced **zero** geofence-exit and **zero** activity-transition broadcasts. The app never woke. Tracking never resumed.
