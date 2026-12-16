@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView, StyleSheet, View } from 'react-native';
+import { Platform, SafeAreaView, StatusBar as RNStatusBar, StyleSheet, View } from 'react-native';
 import { Provider } from 'react-redux';
 import { SessionBar } from './src/components/SessionBar';
 import { CustomerScreen } from './src/screens/CustomerScreen';
@@ -30,6 +30,13 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
+  // RN's SafeAreaView only insets on iOS; on Android it is a plain View, so the
+  // status bar would overlap the SessionBar (hiding "Switch role"). Pad the top
+  // by the Android status-bar height to keep the bar fully visible.
+  safe: {
+    flex: 1,
+    backgroundColor: '#fff',
+    paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 0) : 0,
+  },
   body: { flex: 1 },
 });
