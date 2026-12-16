@@ -68,11 +68,14 @@ three tags — and the SQLite migration for that column — are device-verified 
 `CMMotionActivityManager` → `onActivity` delivery that produces that row **cannot** run on a simulator
 (`isActivityAvailable()` is false there), so that half still needs a physical iPhone.
 
-This is an early library, not a shipping one. The Android background and geofence paths are now
-verified on real hardware (with the exemption), but **iOS has only run on a simulator** — so **do not
-publish to npm or ship for iOS until it is driven on a physical iPhone**. Prior art in this space is
-littered with repos whose READMEs claim feature parity over code that has never been driven; don't add
-another.
+This is an early, pre-1.0 library. The Android tracking path is verified on real hardware, including
+background delivery and, with a battery-optimization exemption, the geofence wake path. **iOS is mostly
+verified on a simulator, with only the stop/teardown path exercised on a physical iPhone**, so treat the
+rest of the iOS tier as unverified until it is driven on a device. The per-capability record of what has
+and has not been driven is the
+[status page](https://anhtuank7c.github.io/expo-background-geolocation/reference/status/). Prior art in
+this space is littered with repos whose READMEs claim feature parity over code that was never driven;
+this project's one real differentiator is not doing that.
 
 ## What works by design, and what doesn't
 
@@ -300,6 +303,15 @@ assertTrue(machine.onTick().any { it is Effect.SetStationaryGeofence })
 
 Start there. It is the cheapest place to catch the bugs that otherwise require
 a car and an afternoon.
+
+## More from the author
+
+Other MIT-licensed, Expo-native packages by the same author:
+
+- [expo-morph-menu](https://anhtuank7c.github.io/expo-morph-menu/): a floating button that morphs into a menu, then into a full-screen expo-router route and back.
+- [expo-morph-carousel](https://anhtuank7c.github.io/expo-morph-carousel/): a carousel whose images melt into each other like liquid as the pages slide, drawn with Skia.
+- [expo-stt](https://anhtuank7c.github.io/expo-stt/): speech-to-text for Expo with the same behaviour on iOS, Android and web.
+- [expo-pdf-reader](https://github.com/anhtuank7c/expo-pdf-reader): a fast PDF reader on PDFium with tiled rendering, annotations, search and signing.
 
 ## License
 

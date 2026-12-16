@@ -66,11 +66,14 @@ cùng migration cũng đã kiểm chứng trên **simulator** iOS. Một lưu ý
 `CMMotionActivityManager` → `onActivity` sinh ra row đó **không** chạy được trên simulator
 (`isActivityAvailable()` trả về false), nên nửa này vẫn cần một chiếc iPhone thật.
 
-Đây là một thư viện giai đoạn đầu, **chưa phải** một thư viện hoàn chỉnh. Luồng chạy nền và geofence trên
-Android nay đã được kiểm chứng trên phần cứng thật (khi có miễn trừ), nhưng **iOS mới chỉ chạy trên
-simulator** — nên **đừng publish lên npm hay ship cho iOS cho tới khi nó được chạy trên iPhone thật**. Mảng
-này đầy rẫy những repo có README tuyên bố parity đầy đủ trên code chưa từng được chạy thật; đừng tạo thêm
-một cái nữa.
+Đây là một thư viện giai đoạn đầu, pre-1.0. Luồng theo dõi trên Android đã được kiểm chứng trên phần cứng
+thật, gồm cả phân phối khi chạy nền và, khi có miễn trừ battery-optimization, đường đánh thức geofence.
+**iOS phần lớn mới kiểm chứng trên simulator, chỉ có luồng stop/teardown là đã chạy trên iPhone thật**, nên
+hãy coi phần còn lại của tầng iOS là chưa kiểm chứng cho tới khi nó được chạy trên thiết bị. Bản ghi theo
+từng năng lực về cái gì đã và chưa được chạy nằm ở
+[trang trạng thái](https://anhtuank7c.github.io/expo-background-geolocation/vi/reference/status/). Mảng này
+đầy rẫy những repo có README tuyên bố parity đầy đủ trên code chưa từng được chạy thật; điểm khác biệt thật
+sự duy nhất của dự án này là không làm vậy.
 
 ## Những gì hoạt động theo thiết kế, và những gì chưa
 
@@ -290,6 +293,15 @@ assertTrue(machine.onTick().any { it is Effect.SetStationaryGeofence })
 
 Hãy bắt đầu từ đó. Đây là nơi rẻ nhất để bắt những bug mà nếu không thì cần một chiếc xe và cả một
 buổi chiều.
+
+## Cùng tác giả
+
+Các gói Expo-native giấy phép MIT khác của cùng tác giả:
+
+- [expo-morph-menu](https://anhtuank7c.github.io/expo-morph-menu/): một nút nổi biến hình thành menu, rồi thành một route expo-router toàn màn hình và quay lại.
+- [expo-morph-carousel](https://anhtuank7c.github.io/expo-morph-carousel/): một carousel mà các ảnh tan chảy vào nhau như chất lỏng khi lật trang, vẽ bằng Skia.
+- [expo-stt](https://anhtuank7c.github.io/expo-stt/): speech-to-text cho Expo với hành vi giống nhau trên iOS, Android và web.
+- [expo-pdf-reader](https://github.com/anhtuank7c/expo-pdf-reader): một trình đọc PDF nhanh trên PDFium với chú thích, tìm kiếm và ký.
 
 ## Giấy phép
 
