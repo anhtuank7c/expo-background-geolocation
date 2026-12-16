@@ -265,7 +265,7 @@ working until a ~500-fence walk-out has been run on hardware.
 |---|---|---|
 | `stopOnTerminate` | Done | `onTaskRemoved` |
 | `startOnBoot` | Done | `BootReceiver` |
-| `enableHeadless` | Needs work | Config plumbed; dispatcher is a stub. See CLAUDE.md roadmap |
+| `enableHeadless` | Done | Dispatcher implemented via `AppLoaderProvider` and RN `HeadlessJsTaskContext`; compiles, not yet verified on a device |
 | `foregroundService` | N/A | Not optional here: the service *is* the Android design |
 | `heartbeatInterval` | Needs work | Android: AlarmManager. iOS: only as far as BGAppRefreshTask allows |
 | `schedule` | Needs work | Android: AlarmManager/JobScheduler. iOS: best-effort only |

@@ -222,12 +222,16 @@ ENTER-to-WALKING arrive together and would otherwise double-fire.
 `ACCESS_BACKGROUND_LOCATION` is absent it restores geofence monitoring only and leaves
 full tracking for the next app launch, because a boot receiver runs in the background.
 
-### `HeadlessDispatcher.kt`: **unimplemented**
+### `HeadlessDispatcher.kt`: **implemented, device-unverified**
 
-`dispatch(context, event, payload)` logs and returns; `finishTask(taskId)` returns false.
-Records are persisted and will sync regardless, so no data is lost. Only the JS callback
-does not fire. `TODO(headless)` carries the intended `AppLoaderProvider` implementation and
-the two hazards to settle first.
+`dispatch(context, event, payload)` boots the app's React runtime with no Activity through
+expo-modules-core's `AppLoaderProvider` (the `react-native-headless` loader) and starts a JS
+task via React Native's public `HeadlessJsTaskContext`, with no reflection. `finishTask(taskId)`
+releases the native slot even when the task throws (JS calls it from a `finally`), and the
+runtime is torn down once idle. Records are persisted before any of this, so no data is lost
+whether or not a task is registered. Both hazards are settled: a null loader degrades to a log,
+and `invalidateApp` only destroys the host when no Activity has taken it over. `TODO(headless-verify)`
+marks the remaining work, a run on a device: it compiles but has not been exercised on hardware.
 
 ### `Config.kt` / `Serialization.kt`
 

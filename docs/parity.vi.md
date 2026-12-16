@@ -261,7 +261,7 @@ trên phần cứng thật.
 |---|---|---|
 | `stopOnTerminate` | Xong | `onTaskRemoved` |
 | `startOnBoot` | Xong | `BootReceiver` |
-| `enableHeadless` | Đang làm | Config đã nối dây; dispatcher mới là stub. Xem roadmap trong CLAUDE.md |
+| `enableHeadless` | Xong | Dispatcher đã hiện thực qua `AppLoaderProvider` và `HeadlessJsTaskContext` của RN; biên dịch được, chưa kiểm chứng trên thiết bị |
 | `foregroundService` | Không áp dụng | Không phải tùy chọn ở đây: service *chính là* thiết kế Android |
 | `heartbeatInterval` | Đang làm | Android: AlarmManager. iOS: chỉ trong giới hạn BGAppRefreshTask cho phép |
 | `schedule` | Đang làm | Android: AlarmManager/JobScheduler. iOS: chỉ best-effort |

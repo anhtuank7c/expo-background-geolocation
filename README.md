@@ -65,7 +65,8 @@ over-counts at session start from stale cached fixes (no speed-jump filter yet).
 
 **Still unverified / known-failing** (don't rely on these yet): **iOS background/suspended delivery**
 (iOS has run on a simulator only, never a physical iPhone), **HTTP sync** (no server wired), and the
-Android **boot/headless** path (`HeadlessDispatcher` is a stub). Location rows are tagged with an `event`
+Android **boot/headless** path (`HeadlessDispatcher` is implemented but not yet verified on a device).
+Location rows are tagged with an `event`
 (`motionchange`/`activitychange`/`geofence`) so a background trace is auditable without a JS listener; all
 three tags (and the SQLite migration for that column) are device-verified on Android, and the
 `activitychange` row plus the migration are verified on the iOS **simulator** too. One caveat on iOS: the
@@ -105,10 +106,10 @@ Implemented:
 
 Explicitly **not** done (each marked `TODO` at its site):
 
-- **Android headless JS** (`HeadlessDispatcher.kt`): events are persisted and
-  will sync, but the `registerHeadlessTask` callback does not fire yet. The
-  integration point is expo-modules-core's `AppLoaderProvider`; see the file for
-  the two version-specific hazards to settle first.
+- **Android headless JS** (`HeadlessDispatcher.kt`): implemented via
+  expo-modules-core's `AppLoaderProvider` and React Native's `HeadlessJsTaskContext`,
+  so the `registerHeadlessTask` callback is wired. It compiles but has not been run
+  on a device yet (`TODO(headless-verify)`); events persist and sync regardless.
 - **Geofence paging**: Android monitors 100 regions, iOS only 20. Beyond that
   limit extra geofences are silently inactive (iOS logs a warning). Needs
   nearest-N monitoring re-evaluated on each `motionchange`.

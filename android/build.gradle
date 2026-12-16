@@ -26,6 +26,13 @@ android {
 }
 
 dependencies {
+    // React Native, for the Android headless path only (HeadlessDispatcher boots
+    // a JS runtime with no Activity via expo-modules-core's AppLoaderProvider and
+    // RN's HeadlessJsTaskContext). compileOnly because the host app always ships
+    // React Native; the bare coordinate resolves through expo-module-gradle-plugin,
+    // exactly as expo-modules-core itself depends on it.
+    compileOnly "com.facebook.react:react-android"
+
     implementation "com.google.android.gms:play-services-location:${safeExtGet('playServicesLocationVersion', '21.3.0')}"
     implementation "androidx.work:work-runtime-ktx:2.9.1"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1"

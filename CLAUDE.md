@@ -127,8 +127,9 @@ kept being relaunched. Still **not** exercised on device: self-pause/resume, bac
 verification above); iOS foreground/background/suspended *delivery* (has only run on a simulator); iOS
 self-pause/resume and genuine OS relaunch of a terminated app during a tracked session (not exercised on
 device); **iOS** HTTP sync (`SyncService.swift` is not exercised — the Android batch-upload path is now
-verified, see below); and the Android boot/headless path (`HeadlessDispatcher` is still a
-stub). (The Android **field wake path with a battery-optimization exemption** and **user-geofence boundary
+verified, see below); and the Android boot/headless path (`HeadlessDispatcher` is now implemented but
+not yet exercised on a device, `TODO(headless-verify)`; `BootReceiver` likewise unverified). (The Android
+**field wake path with a battery-optimization exemption** and **user-geofence boundary
 crossing** are now verified — see the A/B follow-up above; without the exemption it does not wake.)
 
 **HTTP batch sync (Android) is now device-verified end to end (2026-12-16).** On the Redmi, the library's
@@ -221,7 +222,7 @@ android/src/main/java/expo/modules/backgroundgeolocation/
   SyncWorker.kt                    WorkManager HTTP upload
   TransitionReceiver.kt            Geofence/activity broadcasts (wake path)
   BootReceiver.kt                  startOnBoot
-  HeadlessDispatcher.kt            unimplemented — see Roadmap
+  HeadlessDispatcher.kt            Android headless JS (implemented, device-unverified)
   Config.kt, Serialization.kt
 
 ios/
@@ -301,15 +302,18 @@ fence enclosing them; on exiting the proximity fence, re-page to the new nearest
 emit `geofenceschange` with the on/off split. `TODO(paging)` markers are already in
 `GeofenceEngine.kt` and `GeofenceEngine.swift` at the right spot.
 
-### 3. Android headless JS
+### 3. Android headless JS — IMPLEMENTED, device-UNVERIFIED
 
-`HeadlessDispatcher.kt` is a stub. Events are persisted and sync regardless, so no data
-is lost — only the `registerHeadlessTask` JS callback does not fire. The integration
-point is expo-modules-core's `AppLoaderProvider` / `HeadlessAppLoader`, which is what
-`expo-task-manager`'s `TaskService` uses internally. Do **not** hand-roll React Native's
-`HeadlessJsTaskContext` reflection; it breaks on every architecture change.
+`HeadlessDispatcher.kt` boots the app's React runtime with no Activity via expo-modules-core's
+`AppLoaderProvider` (the `react-native-headless` loader, as `expo-task-manager`'s `TaskService`
+does) and runs the task through RN's public `HeadlessJsTaskContext`, with no reflection. Events are
+persisted and sync regardless, so no data is lost whether or not a task is registered. Both hazards
+below are settled in code: `getLoader()` returning null degrades to a log, and `invalidateApp` only
+tears down the shared ReactHost when no Activity owns it (`RNHeadlessAppLoader` guards on
+`lifecycleState == BEFORE_CREATE`). What remains is a physical-device run (`TODO(headless-verify)`):
+it compiles but has not been exercised on hardware.
 
-Two hazards to settle against the installed expo-modules-core version before wiring it:
+The two hazards, for reference, settled against the installed expo-modules-core version:
 `AppLoaderProvider.getLoader()` can return null (it logs and swallows the cause), and
 `invalidateApp` can tear down a shared ReactHost while JS is still live.
 

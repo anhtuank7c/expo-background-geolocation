@@ -11,6 +11,16 @@ README's build-status table for the current picture.
 
 ## [Unreleased]
 
+### Added
+
+- Android headless JS: `HeadlessDispatcher` now boots a JS runtime with no Activity through
+  expo-modules-core's `AppLoaderProvider` (the `react-native-headless` loader) and runs the
+  `registerHeadlessTask` callback via React Native's public `HeadlessJsTaskContext`, so events the OS
+  delivers while the app has no live React context reach JS. Both known hazards are handled (a null
+  loader degrades to a log; the shared `ReactHost` is torn down only when no Activity owns it).
+  Implemented and compiles; not yet verified on a device (`TODO(headless-verify)`). Events are
+  persisted and sync regardless, so this adds the callback without changing the data path.
+
 ### Documentation
 
 - Embedded the rendered architecture and flow diagrams in the docs and the website. The seven
