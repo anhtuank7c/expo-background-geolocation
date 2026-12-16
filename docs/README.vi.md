@@ -1,6 +1,6 @@
 # Tài liệu
 
-> 🌐 [English](README.md) · **Tiếng Việt**
+> [English](README.md) và **Tiếng Việt**
 
 Mọi tài liệu đều có bản tiếng Anh và tiếng Việt. Bản tiếng Anh là bản chính; file `*.vi.md` bên cạnh
 là bản dịch thứ cấp.
@@ -15,9 +15,9 @@ là bản dịch thứ cấp.
 | [Feature parity](parity.md) | Mọi config option của SDK thương mại kèm nhận định, cùng các anti-goal | [vi](parity.vi.md) |
 | [Tuân thủ nền tảng](platform-compliance.md) | Yêu cầu của Play Console và App Review, dòng thời gian phiên bản, checklist phát hành | [vi](platform-compliance.vi.md) |
 | [Chạy trên thiết bị](running-on-device.md) | Cài ví dụ lên thiết bị Android / iOS thật (iOS dùng Apple ID miễn phí), và đọc kết quả từ hàng đợi SQLite | [vi](running-on-device.vi.md) |
-| [Roadmap](roadmap.md) | Kế hoạch hiện thực, Phase 0 và các milestone 1–5 | [vi](roadmap.vi.md) |
+| [Roadmap](roadmap.md) | Kế hoạch hiện thực, Phase 0 và các milestone 1-5 | [vi](roadmap.vi.md) |
 
-Xem thêm [`CLAUDE.md`](../CLAUDE.md) ở gốc repo — thoả thuận làm việc cho Claude Code, kèm các
+Xem thêm [`CLAUDE.md`](../CLAUDE.md) ở gốc repo: thoả thuận làm việc cho Claude Code, kèm các
 invariant kiến trúc, roadmap theo thứ tự ưu tiên, và các anti-goal.
 
 ## Sơ đồ

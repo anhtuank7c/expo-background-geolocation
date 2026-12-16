@@ -1,11 +1,11 @@
 # Hướng dẫn tích hợp
 
-> 🌐 [English](integration.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+> [English](integration.md) và **Tiếng Việt**. Bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
 
 Cách thêm `expo-background-geolocation` vào một ứng dụng: cài đặt, cấu hình plugin, xin permission
 theo đúng yêu cầu của các store, bắt đầu tracking, và gỡ các lỗi thường gặp.
 
-> **Trạng thái.** Thư viện này mới là scaffold — native code chưa được compile hay chạy trên thiết bị
+> **Trạng thái.** Thư viện này mới là scaffold: native code chưa được compile hay chạy trên thiết bị
 > (xem [trạng thái build trong README](../README.md)). Các bước dưới
 > đây mô tả cách tích hợp dự kiến; hãy chuẩn bị gặp lỗi compile native ở lần build đầu tiên, và báo lại
 > những gì bạn tìm thấy.
@@ -24,7 +24,7 @@ theo đúng yêu cầu của các store, bắt đầu tracking, và gỡ các l�
 npx expo install expo-background-geolocation
 ```
 
-Thêm config plugin vào `app.json` (hoặc `app.config.js`). Các chuỗi permission trên iOS là bắt buộc —
+Thêm config plugin vào `app.json` (hoặc `app.config.js`). Các chuỗi permission trên iOS là bắt buộc.
 Apple từ chối các lý do mơ hồ, nên hãy mô tả ứng dụng thực sự làm gì:
 
 ```json
@@ -55,14 +55,14 @@ npx expo run:android        # or run:ios
 
 | Option | Platform | Default | Effect |
 | --- | --- | --- | --- |
-| `locationAlwaysAndWhenInUsePermission` | iOS | — | `NSLocationAlwaysAndWhenInUseUsageDescription`. Cố tình không có default. |
-| `locationWhenInUsePermission` | iOS | — | `NSLocationWhenInUseUsageDescription`. |
-| `motionPermission` | iOS | — | `NSMotionUsageDescription`, cho việc phát hiện dừng dựa trên activity. |
-| `temporaryFullAccuracyPurposeKey` / `temporaryFullAccuracyPermission` | iOS | — | Một purpose key + chuỗi cho `requestTemporaryFullAccuracy`. |
+| `locationAlwaysAndWhenInUsePermission` | iOS | Không có | `NSLocationAlwaysAndWhenInUseUsageDescription`. Cố tình không có default. |
+| `locationWhenInUsePermission` | iOS | Không có | `NSLocationWhenInUseUsageDescription`. |
+| `motionPermission` | iOS | Không có | `NSMotionUsageDescription`, cho việc phát hiện dừng dựa trên activity. |
+| `temporaryFullAccuracyPurposeKey` / `temporaryFullAccuracyPermission` | iOS | Không có | Một purpose key + chuỗi cho `requestTemporaryFullAccuracy`. |
 | `enableBackgroundLocation` | Android | `true` | Đặt `false` để không đưa `ACCESS_BACKGROUND_LOCATION` vào manifest. |
 | `enableActivityRecognition` | Android | `true` | Đặt `false` để bỏ `ACTIVITY_RECOGNITION`. |
 | `enableStartOnBoot` | Android | `true` | Đặt `false` để bỏ `RECEIVE_BOOT_COMPLETED` và boot receiver. |
-| `enableBatteryOptimizationExemption` | Android | `false` | Đặt `true` để khai báo `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, bật hộp thoại miễn trừ một chạm. Nhạy cảm với Play — xem §7. |
+| `enableBatteryOptimizationExemption` | Android | `false` | Đặt `true` để khai báo `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, bật hộp thoại miễn trừ một chạm. Nhạy cảm với Play. Xem §7. |
 
 Plugin thêm background mode `location` trên iOS và các mục foreground-service, geofence và (tùy chọn)
 boot trên Android. Xem [platform-compliance.md](platform-compliance.md) để biết nên khai báo những
@@ -78,7 +78,7 @@ Nếu ứng dụng chỉ cần tracking khi đang mở, hãy đặt `enableBackg
 ```
 
 Hãy hiểu đánh đổi trước đã: không có `ACCESS_BACKGROUND_LOCATION`, Android từ chối **tạo** một location
-foreground service khi ứng dụng đang ở background — đó chính là đường wake-up khi rời khỏi trạng thái
+foreground service khi ứng dụng đang ở background: đó chính là đường wake-up khi rời khỏi trạng thái
 đứng yên. Khi đó tracking chỉ hoạt động khi ứng dụng ở foreground. Đây là một đường đi hạng nhất được
 ghi rõ trong tài liệu, không phải một cờ ẩn.
 
@@ -171,9 +171,9 @@ tra trên thiết bị.
 | Tracking chết khi ứng dụng bị đưa ra background (Android) | `ACCESS_BACKGROUND_LOCATION` chưa được cấp, hoặc `enableBackgroundLocation: false`. Android không thể tạo location foreground service từ background nếu không có nó. |
 | Không có gì sau force-quit | Ngoài phạm vi theo thiết kế. Xem [phần force-quit của README](../README.md#the-ios-force-quit-problem). |
 | Chỉ báo vị trí trên iOS vẫn sáng / pin vẫn tụt sau khi `stop()` | Giám sát geofence đi theo phiên tracking. `stop()` gỡ bỏ việc giám sát geofence (chỉ báo tắt đi); `start()` / `startGeofences()` sẽ bật lại các geofence đã lưu. Nếu chỉ báo vẫn sáng, có thể một phiên chỉ-geofence (`startGeofences()`) đang chạy, hoặc một geofence được thêm sau khi `stop()` (thêm khi đã dừng chỉ lưu vào registry; nó không được giám sát cho đến lần start kế tiếp). Registry geofence vẫn tồn tại qua `stop()`; việc giám sát thì không. |
-| Tracking dừng qua đêm trên một máy cụ thể, hoặc không bao giờ resume sau khi đứng yên | Doze / tối ưu pin của OEM (Xiaomi, Oppo, Vivo, Huawei, …). Broadcast đánh thức lúc đứng yên không được gửi tới app đã bị idle. Chạy luồng miễn trừ — xem §7. |
+| Tracking dừng qua đêm trên một máy cụ thể, hoặc không bao giờ resume sau khi đứng yên | Doze / tối ưu pin của OEM (Xiaomi, Oppo, Vivo, Huawei, ...). Broadcast đánh thức lúc đứng yên không được gửi tới app đã bị idle. Chạy luồng miễn trừ. Xem §7. |
 | `stationaryRadius` dưới 25 m cảnh báo / thoát sai | Không nền tảng nào tôn trọng một bán kính nhỏ như vậy; nhiễu GPS gây ra thoát sai. Hãy dùng 150 m trở lên. |
-| Upload không bao giờ xảy ra | Chưa đặt `url`, `autoSync` đang tắt, hoặc (iOS) ứng dụng đang bị suspended — background `URLSession` chưa được hiện thực, nên upload trên iOS hiện cần ứng dụng còn thức. |
+| Upload không bao giờ xảy ra | Chưa đặt `url`, `autoSync` đang tắt, hoặc (iOS) ứng dụng đang bị suspended: background `URLSession` chưa được hiện thực, nên upload trên iOS hiện cần ứng dụng còn thức. |
 | Geofence vượt quá cap không làm gì cả | Android giám sát 100 region, iOS chỉ 20. Geofence paging ("infinite geofencing") chưa được hiện thực; xem [parity.md](parity.md). |
 
 Với các vấn đề mà bảng không bao phủ, hãy mở một
@@ -184,10 +184,10 @@ với `debug: true`, `logLevel: 5` và native log được đặt khớp với n
 
 Đây là lý do lớn nhất khiến tracking nền "chạy trên máy mình" nhưng chết trên máy người dùng. Khi app
 đứng yên, nó tắt GPS và dựa vào broadcast geofence-exit (và activity-transition) để thức dậy khi người
-dùng di chuyển lại. Trên các OEM tối ưu pin mạnh — Xiaomi/MIUI, Oppo/ColorOS, Vivo, Huawei — **hệ điều
+dùng di chuyển lại. Trên các OEM tối ưu pin mạnh (Xiaomi/MIUI, Oppo/ColorOS, Vivo, Huawei) **hệ điều
 hành không gửi các broadcast đó tới app đã bị cho ngủ**, nên tracking âm thầm không bao giờ resume. Đã
 quan sát trên thiết bị thật: khi app chưa được miễn trừ, một lần đi bộ đầy đủ không tạo ra wake-up nào;
-foreground service và toàn bộ code đánh thức đều đúng — chỉ là broadcast không bao giờ tới.
+foreground service và toàn bộ code đánh thức đều đúng. Chỉ là broadcast không bao giờ tới.
 
 Cách khắc phục là xin miễn trừ cho app. Đưa nó vào onboarding, sau khi đã cấp quyền:
 
@@ -199,7 +199,7 @@ if (!(await BackgroundGeolocation.isIgnoringBatteryOptimizations())) {
 }
 
 // Xiaomi/Oppo/Vivo/Huawei còn một công tắc "auto-start" RIÊNG. Không đặt được bằng
-// code, và chỉ MIUI cho đọc — nên hãy kiểm tra, rồi đưa người dùng tới màn hình đó:
+// code, và chỉ MIUI cho đọc, nên hãy kiểm tra, rồi đưa người dùng tới màn hình đó:
 if ((await BackgroundGeolocation.isAutoStartEnabled()) !== 'enabled') {
   await BackgroundGeolocation.openSettings('autostart');
 }
@@ -207,33 +207,33 @@ if ((await BackgroundGeolocation.isAutoStartEnabled()) !== 'enabled') {
 
 - `requestIgnoreBatteryOptimizations()` trả về `true` nếu app đã được miễn trừ. Nếu chưa, nó hiện hộp
   thoại **một chạm** khi app khai báo permission (plugin `enableBatteryOptimizationExemption: true`),
-  hoặc **danh sách cài đặt** tối ưu pin khi không, rồi trả về `false` — kiểm tra lại bằng
+  hoặc **danh sách cài đặt** tối ưu pin khi không, rồi trả về `false`. Kiểm tra lại bằng
   `isIgnoringBatteryOptimizations()` sau đó.
 - `openSettings('autostart')` deep-link tới trình quản lý auto-start của OEM khi nhận diện được ROM, và
   fallback về trang chi tiết app nếu không. Tên component không có tài liệu và khác nhau theo phiên bản,
   nên hãy coi là best-effort và hướng dẫn người dùng bằng lời của bạn.
-- `isAutoStartEnabled()` đọc công tắc đó dưới dạng tri-state — `'enabled'` / `'disabled'` / `'unknown'` —
+- `isAutoStartEnabled()` đọc công tắc đó dưới dạng tri-state (`'enabled'` / `'disabled'` / `'unknown'`)
   để onboarding xác nhận auto-start thay vì đẩy người dùng vào mù. Chỉ MIUI expose (qua app-op reflection);
-  mọi máy khác trả về `'unknown'`. **Đừng coi `'unknown'` là "tắt"** — nghĩa là không đọc được trên máy
+  mọi máy khác trả về `'unknown'`. **Đừng coi `'unknown'` là "tắt"**: nghĩa là không đọc được trên máy
   này, nên fallback sang hướng dẫn người dùng (và các trang theo hãng bên dưới). Không OEM nào có API để
   *đặt* công tắc này.
 
 **Chính sách Play:** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` là permission nhạy cảm. Google Play yêu cầu
 một Permissions Declaration giải trình; một tính năng nền bền, do người dùng khởi tạo như theo dõi vị trí
 liên tục là use case được chấp nhận. Nếu không muốn khai báo đó, hãy để `enableBatteryOptimizationExemption`
-tắt — luồng vẫn chạy qua danh sách cài đặt, chỉ là không có hộp thoại một chạm.
+tắt: luồng vẫn chạy qua danh sách cài đặt, chỉ là không có hộp thoại một chạm.
 
 ### Hướng dẫn theo từng OEM: dontkillmyapp.com
 
-Các bước cụ thể khác nhau theo hãng *và* theo phiên bản ROM, nhiều tới mức không thể tài liệu hóa — hay
-deep-link đáng tin — từ một thư viện. [**dontkillmyapp.com**](https://dontkillmyapp.com/) là catalog do cộng
+Các bước cụ thể khác nhau theo hãng *và* theo phiên bản ROM, nhiều tới mức không thể tài liệu hóa (hay
+deep-link đáng tin) từ một thư viện. [**dontkillmyapp.com**](https://dontkillmyapp.com/) là catalog do cộng
 đồng duy trì (libre; [urbandroid-team/dont-kill-my-app](https://github.com/urbandroid-team/dont-kill-my-app))
-đúng về chuyện này: hướng dẫn khắc phục từng bước theo từng hãng, kèm điểm mức độ 0–5 — Xiaomi và Huawei bị
+đúng về chuyện này: hướng dẫn khắc phục từng bước theo từng hãng, kèm điểm mức độ 0-5: Xiaomi và Huawei bị
 chấm **5** (tệ nhất), Samsung và OnePlus ngay sau. Mỗi hãng có một trang cố định tại
 `https://dontkillmyapp.com/<vendor>` (vd `/xiaomi`, `/samsung`, `/huawei`, `/oppo`, `/vivo`, `/realme`).
 
-Khi `openSettings('autostart')` không deep-link được một máy — tên component OEM không có tài liệu và đổi
-theo phiên bản ROM — một fallback hướng dẫn tốt là mở trang đó cho đúng hãng của người dùng:
+Khi `openSettings('autostart')` không deep-link được một máy (tên component OEM không có tài liệu và đổi
+theo phiên bản ROM), một fallback hướng dẫn tốt là mở trang đó cho đúng hãng của người dùng:
 
 ```ts
 import * as Device from 'expo-device';

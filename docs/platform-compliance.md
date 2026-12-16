@@ -1,6 +1,6 @@
 # Platform compliance
 
-> 🌐 **English** · [Tiếng Việt](platform-compliance.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+> **English** and [Tiếng Việt](platform-compliance.vi.md). English is the primary version; the Vietnamese file is a secondary translation.
 
 What the platforms and the stores require, and which of it is the library's job versus the
 host app's. Verified against platform documentation in December 2026; re-check before each
@@ -13,8 +13,8 @@ release, because this is the fastest-moving part of the project.
 ### Permission and service requirements
 
 Android attaches four requirements to a location foreground service: a declared service
-type, the permission for that type, a visible notification, and a Play Console review form
-— plus a second form when the app also requests `ACCESS_BACKGROUND_LOCATION`.
+type, the permission for that type, a visible notification, and a Play Console review form,
+plus a second form when the app also requests `ACCESS_BACKGROUND_LOCATION`.
 
 | Requirement | Where it lives |
 |---|---|
@@ -50,10 +50,10 @@ Consequences:
 | 13 (33) | `POST_NOTIFICATIONS` runtime permission; users can stop the app from Active apps |
 | 14 (34) | Type-specific foreground-service permissions become mandatory |
 | 15 (35) | `dataSync`/`mediaProcessing` get background time limits; `dataSync` cannot launch from `BOOT_COMPLETED`. `location` has no automatic timeout |
-| 16 | Job runtime quotas for background jobs started from a foreground service — affects `SyncWorker`, not the location service |
+| 16 | Job runtime quotas for background jobs started from a foreground service (affects `SyncWorker`, not the location service) |
 | 17 (from 2027-01-27) | Apps targeting 17+ use the Android location button for one-time precise location; declared with `onlyForLocationButton` |
 
-### Google Play review — the host app's job, which the library must enable
+### Google Play review: the host app's job, which the library must enable
 
 Play checks three things for background location:
 
@@ -81,20 +81,20 @@ background access being required for the app's core functionality.
 
 Two hard requirements:
 
-- **`requestPermission()` must support a disclosure step before the prompt.** ✅ Implemented
+- **`requestPermission()` must support a disclosure step before the prompt.** Implemented
   via `backgroundPermissionRationale` (Android): when a `message` is configured,
   `requestPermission()` shows a prominent disclosure dialog **before** redirecting to the
-  background-location prompt — positive proceeds, negative resolves without background access.
+  background-location prompt: positive proceeds, negative resolves without background access.
   `{applicationName}` / `{backgroundPermissionOptionLabel}` are substituted, and a warning is
   logged if the message fails Play's wording rules (contains "location" + a background phrase;
   enforced by the pure, unit-tested `Disclosure` helper). The dialog wiring itself is not yet
   device-verified. The host app is still responsible for configuring a compliant message and
-  for the Play Console declaration + privacy policy — the library only makes the required
+  for the Play Console declaration + privacy policy. The library only makes the required
   disclosure step possible.
 - **Not declaring `ACCESS_BACKGROUND_LOCATION` must be a documented first-class path.**
   `enableBackgroundLocation: false` exists in the config plugin, but it is currently
   presented as an opt-out. It should be presented as the right default for any app whose
-  tracking begins from a user action in the foreground — which is most of them — because
+  tracking begins from a user action in the foreground (which is most of them), because
   asking for a permission you do not need is itself grounds for rejection.
 
 Also note: because permissions a dependency declares cannot be un-declared by omission, the
@@ -113,8 +113,8 @@ plugin emits opted-out permissions with `tools:node="remove"`.
 | `NSLocationAlwaysAndWhenInUseUsageDescription` | the Always prompt. Without it iOS silently refuses to show it and authorization never upgrades |
 | `NSMotionUsageDescription` | `CMMotionActivityManager` |
 | `NSLocationTemporaryUsageDescriptionDictionary` | `requestTemporaryFullAccuracy`, one sub-key per purpose key |
-| `UIBackgroundModes: ["fetch"]` | `BGAppRefreshTask` — **opt-in** |
-| `UIBackgroundModes: ["processing"]` | `BGProcessingTask` / `BGContinuedProcessingTask` — **opt-in** |
+| `UIBackgroundModes: ["fetch"]` | `BGAppRefreshTask` (**opt-in**) |
+| `UIBackgroundModes: ["processing"]` | `BGProcessingTask` / `BGContinuedProcessingTask` (**opt-in**) |
 | `BGTaskSchedulerPermittedIdentifiers` | every task identifier. Missing → `submit(_:)` throws `notPermitted` |
 | `NSLocationRequireExplicitServiceSession` | optional; opts into explicit `CLServiceSession` use |
 
@@ -136,11 +136,11 @@ Two caveats to document for users rather than work around:
 The only remaining route for force-quit delivery is a `CLLocationPushServiceExtension`: a
 separate extension process woken by an APNs location push. It needs the
 `com.apple.developer.location.push` entitlement on both app and extension, a shared App
-Group, `Always` authorization, and server infrastructure to send the pushes — it is a pull
+Group, `Always` authorization, and server infrastructure to send the pushes. It is a pull
 model, so no server means no location. Developers also report the entitlement request option
 no longer being visible in the Apple Developer Portal. **Out of scope.**
 
-### Background modes are not free — measure after every change
+### Background modes are not free: measure after every change
 
 There are credible reports that `CLServiceSession(authorization: .always)` delivery became
 unreliable on iOS 18 after an app added `BGProcessingTask`s, while significant location
@@ -160,13 +160,13 @@ Policy for this library:
 |---|---|---|
 | `BGAppRefreshTask` | `fetch` | Flush the upload queue (~30s); the wake mechanism for `schedule` on iOS |
 | `BGProcessingTask` | `processing` | Prune the DB, drain a large backlog; runs when idle or charging |
-| `BGContinuedProcessingTask` (iOS 26+) | `processing` | Work the user explicitly started in the foreground and that continues in background — e.g. "start trip". Not for recurring maintenance or silent sync |
+| `BGContinuedProcessingTask` (iOS 26+) | `processing` | Work the user explicitly started in the foreground and that continues in background, e.g. "start trip". Not for recurring maintenance or silent sync |
 
 ### App Review
 
 The purpose strings are what a reviewer reads, and they must justify *background* use
 specifically. Vague justification is the usual rejection cause. The config plugin's defaults
-are deliberately generic placeholders — apps must replace them with text describing what
+are deliberately generic placeholders. Apps must replace them with text describing what
 they actually do.
 
 ---

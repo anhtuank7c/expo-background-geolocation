@@ -1,6 +1,6 @@
 # Module and function reference
 
-> 🌐 **English** · [Tiếng Việt](modules.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+> **English** and [Tiếng Việt](modules.vi.md). English is the primary version; the Vietnamese file is a secondary translation.
 
 Every module, what it owns, and what it exposes. Items marked **unimplemented** are stubs
 with a `TODO(topic):` marker at the call site.
@@ -29,11 +29,11 @@ Type surface only; no runtime behaviour beyond const-object enums.
 
 ### `src/BackgroundGeolocationModule.ts`
 
-`requireNativeModule<…>('BackgroundGeolocation')`, declared as a `NativeModule` subclass
+`requireNativeModule<...>('BackgroundGeolocation')`, declared as a `NativeModule` subclass
 parameterised by the event map. That parameterisation is what makes `addListener('location', cb)`
 type-check its callback.
 
-### `src/index.ts` — the public facade
+### `src/index.ts`: the public facade
 
 | Group | Functions |
 |---|---|
@@ -59,16 +59,16 @@ Behaviour worth knowing:
 - `onLocation(success, failure)` subscribes to both `location` and `locationerror` and
   returns a single `Subscription` removing both.
 - `registerHeadlessTask()` wraps the task so `finishHeadlessTask(taskId)` runs in a
-  `finally` — a throwing task still releases the native task slot. No-op on iOS.
+  `finally`. A throwing task still releases the native task slot. No-op on iOS.
 - `startSimulation(route, options?)` is a **testing aid**: it starts tracking and replays
-  `route` (2+ `{latitude, longitude}` points) as synthetic fixes through the real pipeline
-  — the motion machine, odometer, elastic filter, SQLite persistence and HTTP sync all run
+  `route` (2+ `{latitude, longitude}` points) as synthetic fixes through the real pipeline:
+  the motion machine, odometer, elastic filter, SQLite persistence and HTTP sync all run
   as for real GPS, so a route can be exercised without moving. `options`: `speed` (m/s,
   default 8), `interval` (ms between fixes, default 1000), `loop` (default false),
   `accuracy` (m, default 5). For a travel mode, pass `speed` from `SIMULATION_SPEED_PRESETS`
   (walk / run / cycle / motorbike / car / horse), so the same route replays at any pace. To
   replay a recorded track at its own varying pace instead of a constant speed, set
-  `useRecordedTime: true` — it takes effect only when every point carries a `timestamp` (e.g.
+  `useRecordedTime: true`. It takes effect only when every point carries a `timestamp` (e.g.
   `parseGpx` output from a GPX with `<time>` tags) and otherwise falls back to `speed`;
   `timeScale` (default 1) plays it faster (e.g. 10 = ten times real time). Every emitted
   `Location` and every persisted/synced row carries
@@ -79,7 +79,7 @@ Behaviour worth knowing:
   ends the replay and the tracking session. Both platforms; see `RouteSimulator` /
   `SimulatedLocationDriver` and the pure, unit-tested `SimulatedTrack` geometry.
 - `parseGpx(xml)` is a dependency-free helper that turns a GPX document into a
-  `SimulationPoint[]` for `startSimulation` — so a user can bring their own recorded track
+  `SimulationPoint[]` for `startSimulation`, so a user can bring their own recorded track
   instead of the library bundling routes. Prefers `<trkpt>`, then `<rtept>`, then `<wpt>`, in
   document order. The caller reads the file itself (picker, asset, fetch); the library owns no
   file I/O. See the food-delivery example's "Load a GPX file" action.
@@ -95,11 +95,11 @@ Expo DSL façade. `Name("BackgroundGeolocation")`, `Events(...)` for 11 events,
 `TrackingController.eventSink`.
 
 The only non-trivial logic is `requestPermission()`, which sequences Android's two-step
-flow: foreground location first, then — on API 29+ and only if foreground was granted —
+flow: foreground location first, then (on API 29+ and only if foreground was granted)
 `ACCESS_BACKGROUND_LOCATION` in a separate prompt, resolving with the combined result.
 Asking for both at once gets the background one silently dropped.
 
-### `TrackingController.kt` — orchestrator (`object`)
+### `TrackingController.kt`: orchestrator (`object`)
 
 | Member | Purpose |
 |---|---|
@@ -114,15 +114,15 @@ Asking for both at once gets the background one silently dropped.
 | `odometer()` / `setOdometer(value)` | Odometer access |
 | `requestSingleFix(timeout, persist, cb)` | One-shot fix for `getCurrentPosition` |
 | `providerState()` | Permission + provider snapshot |
-| `apply(effects)` | Executes `MotionStateMachine.Effect`s — the heart of the class |
+| `apply(effects)` | Executes `MotionStateMachine.Effect`s (the heart of the class) |
 | `emit(event, payload)` | Sink if present, else `HeadlessDispatcher` when `enableHeadless` |
 
 Implements `LocationEngine.Listener`: `onLocation`, `onLocationError`, `onActivity`.
 
 A 30-second `Handler` ticker drives `machine.onTick()` so stop detection fires when fixes
-stop arriving entirely — the normal case for a device that goes still indoors.
+stop arriving entirely, the normal case for a device that goes still indoors.
 
-### `MotionStateMachine.kt` — the core
+### `MotionStateMachine.kt`: the core
 
 Pure: no Android APIs, injectable `clock`. See `state-machine.md`.
 
@@ -139,7 +139,7 @@ Pure: no Android APIs, injectable `clock`. See `state-machine.md`.
 | `effectiveDistanceFilter(speed?)` | The elasticity curve. Public for testing |
 | `restore(state, odometer)` / `setOdometer(value)` | State rehydration |
 
-### `TrackingService.kt` — foreground service
+### `TrackingService.kt`: foreground service
 
 `foregroundServiceType="location"`, `START_STICKY`, `stopWithTask="false"`.
 
@@ -150,7 +150,7 @@ Pure: no Android APIs, injectable `clock`. See `state-machine.md`.
   `SecurityException` (missing `FOREGROUND_SERVICE_LOCATION` on API 34+) and emits
   `locationerror` instead of dying silently
 - `resolveSmallIcon` falls back to the app icon when the configured drawable name does not
-  resolve — a missing icon resource throws at post time and would take tracking down
+  resolve. A missing icon resource throws at post time and would take tracking down
 
 ### `LocationEngine.kt`
 
@@ -164,7 +164,7 @@ Wrapper over `FusedLocationProviderClient` and activity-transition updates.
 `setMinUpdateIntervalMillis(interval / 2)` is set deliberately: without it the fused
 provider delivers other apps' fixes at their rate.
 
-**Unimplemented**: `requestSingleFixLegacy` — the `LocationManager` path for devices
+**Unimplemented**: `requestSingleFixLegacy`, the `LocationManager` path for devices
 without Play Services. `TODO(gms-free)`.
 
 While a route replay is armed (`armSimulation(spec)` / `disarmSimulation()`, driven by
@@ -172,7 +172,7 @@ While a route replay is armed (`armSimulation(spec)` / `disarmSimulation()`, dri
 hardware, so simulated fixes take the identical `onLocation` path. `isSimulating` lets the
 controller tag those fixes.
 
-### `RouteSimulator.kt` / `SimulatedTrack.kt` — route replay (testing aid)
+### `RouteSimulator.kt` / `SimulatedTrack.kt`: route replay (testing aid)
 
 `RouteSimulator` emits synthetic `Location` fixes on a `Handler` timer along a route, at a
 set speed/cadence, optionally looping; `SimulatedTrack` is the pure, JVM-unit-tested
@@ -189,7 +189,7 @@ user geofences.
 
 **Unimplemented**: paging past `MAX_OS_GEOFENCES` (100). `TODO(paging)`.
 
-### `LocationStore.kt` — SQLite
+### `LocationStore.kt`: SQLite
 
 Two tables: `locations` (with a `locked` column for claim semantics) and `geofences`.
 
@@ -212,7 +212,7 @@ One receiver for geofence and activity transitions; the wake path. Dispatches th
 stationary fence to `onStationaryExit()` and everything else to `onUserGeofence()`.
 
 For activity transitions it takes only the last `ACTIVITY_TRANSITION_ENTER` event and
-reports confidence 100, because the transition API carries no confidence value — a fired
+reports confidence 100, because the transition API carries no confidence value. A fired
 transition *is* the system's high-confidence signal, and an EXIT-from-STILL plus an
 ENTER-to-WALKING arrive together and would otherwise double-fire.
 
@@ -222,10 +222,10 @@ ENTER-to-WALKING arrive together and would otherwise double-fire.
 `ACCESS_BACKGROUND_LOCATION` is absent it restores geofence monitoring only and leaves
 full tracking for the next app launch, because a boot receiver runs in the background.
 
-### `HeadlessDispatcher.kt` — **unimplemented**
+### `HeadlessDispatcher.kt`: **unimplemented**
 
 `dispatch(context, event, payload)` logs and returns; `finishTask(taskId)` returns false.
-Records are persisted and will sync regardless, so no data is lost — only the JS callback
+Records are persisted and will sync regardless, so no data is lost. Only the JS callback
 does not fire. `TODO(headless)` carries the intended `AppLoaderProvider` implementation and
 the two hazards to settle first.
 
@@ -248,13 +248,13 @@ the *current* authorization rather than waiting on the delegate callback, becaus
 not re-prompt once the user has answered and waiting would deadlock. Apps observe the
 transition via `providerchange`.
 
-### `TrackingController.swift` — orchestrator (`shared`)
+### `TrackingController.swift`: orchestrator (`shared`)
 
 Same surface as the Kotlin controller, plus:
 
 - `initializeIfNeeded()` enables battery monitoring and, when `Config.isEnabled` and the
   restored state is not `.stopped`, calls `resumeAfterRelaunch()`
-- `resumeAfterRelaunch()` restarts the right mechanism for the restored state — this is
+- `resumeAfterRelaunch()` restarts the right mechanism for the restored state. This is
   what makes a CoreLocation background relaunch useful
 - `handleUserGeofence(id, action)` takes a single fix to attach to the geofence event,
   because region callbacks carry no location
@@ -272,7 +272,7 @@ vertical accuracy to `nil`; passing them through would read as reverse motion.
 
 ### `LocationEngine.swift`
 
-One `CLLocationManager` for everything — several instances in one process share
+One `CLLocationManager` for everything: several instances in one process share
 authorization and fight over `allowsBackgroundLocationUpdates`.
 
 `startUpdates(config, distanceFilter)`, `stopUpdates()`,
@@ -287,10 +287,10 @@ background mode raises), and it is cleared on `stopUpdates()` so iOS stops reser
 background execution and showing the indicator.
 
 `requestAuthorization(always:)` deliberately does not jump straight to `Always` from
-`notDetermined` without context — the WhenInUse→Always upgrade prompt can be presented
+`notDetermined` without context: the WhenInUse→Always upgrade prompt can be presented
 only once per install.
 
-### `SimulatedLocationDriver.swift` / `SimulatedTrack.swift` — route replay (testing aid)
+### `SimulatedLocationDriver.swift` / `SimulatedTrack.swift`: route replay (testing aid)
 
 `SimulatedLocationDriver` is a `LocationDriver` that emits synthetic `CLLocation` fixes on a
 `Timer` along a route (speed/cadence/loop); `startSimulation` swaps it in for the real
@@ -324,8 +324,8 @@ suspension. `TODO(background-session)`.
 ### `BackgroundGeolocationAppDelegate.swift`
 
 `ExpoAppDelegateSubscriber` registered via `expo-module.config.json`. On
-`didFinishLaunchingWithOptions`, if `launchOptions[.location]` is present — meaning the app
-was launched *because of* a location event — or `Config.isEnabled`, it spins the controller
+`didFinishLaunchingWithOptions`, if `launchOptions[.location]` is present (meaning the app
+was launched *because of* a location event) or `Config.isEnabled`, it spins the controller
 up immediately rather than waiting for the JS bundle. Without this, a background relaunch
 can lose the event that caused it.
 

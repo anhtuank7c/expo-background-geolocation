@@ -21,7 +21,7 @@ hero:
 
 import { Card, CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
 
-<Aside type="caution" title="Early library — read the status first">
+<Aside type="caution" title="Early library: read the status first">
 This is a pre-1.0 library. The **Android** tracking path is verified on real hardware; **iOS** is largely verified on a simulator, with only the stop/teardown path exercised on a physical iPhone. The capability table on every page says what has actually been driven and what has not. Start with [What is verified](/expo-background-geolocation/reference/status/) before you build on it.
 </Aside>
 
@@ -37,7 +37,7 @@ It is an Expo Modules native library (Kotlin + Swift), so it needs a development
 
 <CardGrid>
   <Card title="Motion stop detection" icon="approve-check">
-    A two-state machine demotes to stationary after you stop and turns the location hardware **off** — the battery saving is the hardware going quiet, not a timer. It wakes again on movement. Verified on an Android device.
+    A two-state machine demotes to stationary after you stop and turns the location hardware **off**. The battery saving is the hardware going quiet, not a timer. It wakes again on movement. Verified on an Android device.
   </Card>
   <Card title="Foreground, background, suspended" icon="rocket">
     An Android `location` foreground service that stays up for the whole session; iOS continuous updates with a background-relaunch entry point. Surviving force-quit is deliberately out of scope.

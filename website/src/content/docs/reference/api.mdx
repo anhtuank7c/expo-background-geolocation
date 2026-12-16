@@ -32,7 +32,7 @@ Everything apps use is on the default export of `expo-background-geolocation`. T
 | Method | Purpose |
 |---|---|
 | `getCurrentPosition(options?)` | A single on-demand fix. |
-| `watchPosition(cb, options?)` | A fix stream. **Stub** — currently delivers the normal `location` stream. |
+| `watchPosition(cb, options?)` | A fix stream. **Stub**: currently delivers the normal `location` stream. |
 | `getOdometer()` / `setOdometer(value)` / `resetOdometer()` | Read or set the trip distance in metres. |
 
 ## Geofencing
@@ -43,7 +43,7 @@ Everything apps use is on the default export of `expo-background-geolocation`. T
 | `removeGeofence(id)` / `removeGeofences(ids?)` | Remove by id, or all. |
 | `getGeofences()` / `getGeofence(id)` / `geofenceExists(id)` | Read the registry. |
 
-Beyond the OS limit (Android 100, iOS 20), extra geofences are inactive — paging is [on the roadmap](/expo-background-geolocation/roadmap/).
+Beyond the OS limit (Android 100, iOS 20), extra geofences are inactive. Paging is [on the roadmap](/expo-background-geolocation/roadmap/).
 
 ## Persistence and sync
 
@@ -78,4 +78,4 @@ Subscribe once at module scope; each returns a `Subscription` with `.remove()`.
 
 ## Headless
 
-`registerHeadlessTask(task)` — Android only, and currently a **stub**: events are persisted and sync regardless, but the JS callback does not yet fire. No-op on iOS. See the [roadmap](/expo-background-geolocation/roadmap/).
+`registerHeadlessTask(task)` is Android only, and currently a **stub**: events are persisted and sync regardless, but the JS callback does not yet fire. No-op on iOS. See the [roadmap](/expo-background-geolocation/roadmap/).

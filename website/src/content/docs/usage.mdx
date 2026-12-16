@@ -12,7 +12,7 @@ Everything an app touches is on the default export. Subscribe to events once at 
 ```ts
 import BackgroundGeolocation from 'expo-background-geolocation';
 
-// 1. Subscribe once, at module scope — not inside a component.
+// 1. Subscribe once, at module scope (not inside a component).
 BackgroundGeolocation.onLocation(
   (location) => console.log('[location]', location.coords, location.odometer),
   (error) => console.warn('[location error]', error),
@@ -72,7 +72,7 @@ BackgroundGeolocation.changePace(true);       // force moving (or false to force
 
 ## The battery-shaping config
 
-The motion model is what saves power — these options tune it:
+The motion model is what saves power. These options tune it:
 
 | Option | Meaning |
 |---|---|

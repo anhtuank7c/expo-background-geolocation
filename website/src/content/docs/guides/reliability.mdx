@@ -16,7 +16,7 @@ The hardest part of background location is not the first fix. It is staying aliv
 
 On a Redmi Note 8 Pro (MIUI, Android 11), with the app stationary, backgrounded, and the screen off, **without** a battery-optimization exemption, a real out-and-back walk produced **zero** geofence-exit and **zero** activity-transition broadcasts. The app never woke. Tracking never resumed.
 
-This is not a bug in the wake code. Two independent OS-to-app delivery channels failing at once is the signature of **OEM background-broadcast suppression** — the classic reason background location "dies in the field" on Xiaomi and peer ROMs for an app the user has not exempted.
+This is not a bug in the wake code. Two independent OS-to-app delivery channels failing at once is the signature of **OEM background-broadcast suppression**: the classic reason background location "dies in the field" on Xiaomi and peer ROMs for an app the user has not exempted.
 
 <Aside type="tip" title="An A/B on the same device confirmed the cure">
 The identical walk, re-run with a battery-optimization exemption applied, **woke the app**: 95 background fixes over about 17 minutes versus **zero** un-exempted, and the user-geofence EXIT and ENTER were recorded. Root cause (OEM suppression) and fix (the exemption) are both confirmed on hardware.
@@ -36,28 +36,28 @@ if (!exempt) {
 
 // On OEMs with a separate "auto-start" allowlist (MIUI and peers):
 const autostart = await BackgroundGeolocation.isAutoStartEnabled();
-// 'enabled' | 'disabled' | 'unknown' — 'unknown' on OEMs without the setting
+// 'enabled' | 'disabled' | 'unknown' ('unknown' when the OEM has no such setting)
 if (autostart === 'disabled') {
   await BackgroundGeolocation.openSettings('autostart'); // deep-links the OEM screen
 }
 ```
 
-`isAutoStartEnabled()` reads MIUI's auto-start app-op so the deep link is not fire-and-blind — you can tell the user whether it is already on. To declare the permission the exemption request needs, set `enableBatteryOptimizationExemption: true` in the [config plugin](/expo-background-geolocation/getting-started/#config-plugin-options).
+`isAutoStartEnabled()` reads MIUI's auto-start app-op so the deep link is not fire-and-blind: you can tell the user whether it is already on. To declare the permission the exemption request needs, set `enableBatteryOptimizationExemption: true` in the [config plugin](/expo-background-geolocation/getting-started/#config-plugin-options).
 
 <Aside type="caution" title="Ask, do not nag">
-A battery-optimization exemption is a real trade-off the user is entitled to refuse. Explain why your app needs it, request it once, and fall back gracefully — persistence is native and unconditional, so a backgrounded app that never woke still loses no data it did record.
+A battery-optimization exemption is a real trade-off the user is entitled to refuse. Explain why your app needs it, request it once, and fall back gracefully. Persistence is native and unconditional, so a backgrounded app that never woke still loses no data it did record.
 </Aside>
 
 ## What stays up without any exemption
 
 Not everything depends on the exemption. On the same device, with **no** Doze whitelist and MIUI auto-start **off**, these were verified:
 
-- **Foreground and background delivery while moving.** Two runs with the app backgrounded and the screen off recorded hundreds of fixes at a steady cadence; the process was never killed and the foreground service stayed up throughout.
-- **Motion stop detection.** After the stop timeout the machine demoted to stationary and switched the location hardware off — confirmed by no fixes and no location request in `dumpsys`.
+- **Foreground and background delivery while moving.** Two runs with the app backgrounded and the screen off recorded hundreds of fixes at a steady cadence. The process was never killed and the foreground service stayed up throughout.
+- **Motion stop detection.** After the stop timeout the machine demoted to stationary and switched the location hardware off, confirmed by no fixes and no location request in `dumpsys`.
 - **Foreground-service survival through forced deep Doze.** The service stayed foregrounded with the process intact.
 - **The resume path**, when triggered manually (`changePace(true)`): hardware back on, fixes recorded.
 
-What needs the exemption is the **stationary wake** — the device, having gone still and switched its GPS off, noticing movement and waking the app on its own.
+What needs the exemption is the **stationary wake**: the device, having gone still and switched its GPS off, noticing movement and waking the app on its own.
 
 <Aside type="note" title="One Android bucket breaks background delivery outright">
 Under Android's explicit *Restricted* background bucket (`RUN_ANY_IN_BACKGROUND=ignore`), the foreground service is demoted the instant the app backgrounds and background delivery breaks. That is an opt-in user setting, not a default.
@@ -65,4 +65,4 @@ Under Android's explicit *Restricted* background bucket (`RUN_ANY_IN_BACKGROUND=
 
 ## iOS
 
-iOS has a different model: `CLLocationUpdate.liveUpdates` pauses and resumes itself using sensor data the app cannot see, and the OS can relaunch a terminated app for a location event. The modern-tier iOS code is written for this but is still largely simulator-verified — see the [status page](/expo-background-geolocation/reference/status/). Surviving an outright force-quit is [deliberately out of scope](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/platform-compliance.md) on both platforms.
+iOS has a different model: `CLLocationUpdate.liveUpdates` pauses and resumes itself using sensor data the app cannot see, and the OS can relaunch a terminated app for a location event. The modern-tier iOS code is written for this but is still largely simulator-verified. See the [status page](/expo-background-geolocation/reference/status/). Surviving an outright force-quit is [deliberately out of scope](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/platform-compliance.md) on both platforms.

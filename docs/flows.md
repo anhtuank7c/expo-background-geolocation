@@ -1,6 +1,6 @@
 # Operational flows
 
-> 🌐 **English** · [Tiếng Việt](flows.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+> **English** and [Tiếng Việt](flows.vi.md). English is the primary version; the Vietnamese file is a secondary translation.
 
 Narrative companions to `diagrams/expo-background-geolocation.drawio`. Each section names
 the diagram page that shows it.
@@ -23,7 +23,7 @@ entry point do its own work.
 **iOS.** `BackgroundGeolocationAppDelegate` runs on
 `didFinishLaunchingWithOptions`. If `launchOptions[.location]` is present the app was
 launched *because of* a location event, so the controller is initialised immediately;
-`resumeAfterRelaunch()` then restarts the mechanism matching the restored state —
+`resumeAfterRelaunch()` then restarts the mechanism matching the restored state:
 `liveUpdates`/`startUpdatingLocation` for `moving`, significant-change monitoring for
 `stationary`. If the controller waited for the JS bundle, the event that caused the launch
 could be gone.
@@ -45,14 +45,14 @@ event sink. Anything recorded before that point is already in SQLite.
 3. `StartLocationUpdates` → `LocationEngine` configures accuracy, distance filter and
    activity type and starts updates.
 4. Each fix enters `machine.onLocation(fix)`:
-   - **accuracy gate** — discard if `accuracy > locationAccuracyFilter`. A 500m fix is
+   - **accuracy gate**: discard if `accuracy > locationAccuracyFilter`. A 500m fix is
      worse than no fix; it corrupts the odometer and can false-trigger stop detection.
-   - **odometer** — add the distance from the previous fix, but only if it exceeds the mean
+   - **odometer**: add the distance from the previous fix, but only if it exceeds the mean
      of the two fixes' accuracies. Without that guard a phone on a desk accrues kilometres.
-   - **record** — `RecordLocation` effect → SQLite → `location` event → maybe sync.
-   - **stop detection** — compare speed (reported, or inferred from displacement) against
+   - **record**: `RecordLocation` effect → SQLite → `location` event → maybe sync.
+   - **stop detection**: compare speed (reported, or inferred from displacement) against
      `stopSpeedThreshold`.
-   - **elasticity** — if speed changed materially, re-arm updates with a new
+   - **elasticity**: if speed changed materially, re-arm updates with a new
      `effectiveDistanceFilter`.
 
 ---
@@ -70,8 +70,8 @@ at all, so a purely fix-driven timer would never fire.
 
 On commit, the machine emits:
 
-1. `StopLocationUpdates` — the hardware goes off. This is where the battery saving is.
-2. `SetStationaryGeofence(lat, lon, stationaryRadius)` — anchored on the last fix.
+1. `StopLocationUpdates`: the hardware goes off. This is where the battery saving is.
+2. `SetStationaryGeofence(lat, lon, stationaryRadius)`: anchored on the last fix.
    On iOS the controller also starts significant-change monitoring as a backstop.
 3. `EmitMotionChange(false, anchor)` → `motionchange` event; Android also swaps the
    notification text.
@@ -79,7 +79,7 @@ On commit, the machine emits:
 Note what does **not** happen on Android: the foreground service is not stopped. See
 `architecture.md` for why that restart path is a trap.
 
-If there is no `lastFix`, the transition is refused and the machine stays `MOVING` — a
+If there is no `lastFix`, the transition is refused and the machine stays `MOVING`: a
 stationary geofence with no centre is not a thing.
 
 ---
@@ -90,11 +90,11 @@ stationary geofence with no centre is not a thing.
 
 Two independent signals, because each has a failure mode the other covers.
 
-**Geofence exit** — authoritative but slow; region notification latency is typically
+**Geofence exit**: authoritative but slow; region notification latency is typically
 minutes. On Android the OS delivers a broadcast to `TransitionReceiver`, which may be
 starting the process from scratch. On iOS the delegate receives `didExitRegion`.
 
-**Activity recognition** — fast but occasionally wrong. A non-`still` activity above
+**Activity recognition**: fast but occasionally wrong. A non-`still` activity above
 `minimumActivityConfidence` while stationary wakes tracking without waiting for the fence.
 
 Either way the machine runs `evaluateExit`, which honours `stopDetectionDelay` (hold the
@@ -103,7 +103,7 @@ transitions to `MOVING`: clear the fence, start updates, emit `motionchange`.
 
 On Android, `onStationaryExit()` also calls `TrackingService.start()`, because if the
 process was just created by the broadcast there is no service yet. This is the step that
-requires `ACCESS_BACKGROUND_LOCATION` — without it the platform refuses to create a
+requires `ACCESS_BACKGROUND_LOCATION`: without it the platform refuses to create a
 `location`-type foreground service from the background, and tracking stops here.
 
 ---
@@ -145,7 +145,7 @@ The claim/release protocol means a crash at any point loses nothing and duplicat
 `releaseAll()` on init recovers rows a crash left locked.
 
 `httpDropStatuses` (default `401, 403, 404, 410, 422`) are treated as permanent for that
-payload and the record is deleted — otherwise one poisoned record wedges the whole queue
+payload and the record is deleted. Otherwise one poisoned record wedges the whole queue
 forever.
 
 ---
@@ -158,8 +158,8 @@ User geofences live in SQLite and are re-registered with the OS on `start()`, on
 after a process restart, because the registry survives reboot but OS registration may not.
 
 On a transition the controller looks the geofence up in SQLite (the OS callback carries only
-an identifier), attaches a location — Android gets one from the event, iOS takes a single
-fix, since region callbacks carry none — persists a geofence-tagged record and emits
+an identifier), attaches a location (Android gets one from the event, iOS takes a single
+fix, since region callbacks carry none), persists a geofence-tagged record and emits
 `geofence`.
 
 **The paging gap.** Android monitors at most 100 regions and iOS 20, one of which is
@@ -172,7 +172,7 @@ reserved for the stationary fence. Apps may want thousands. The planned design, 
 4. on exiting the proximity fence, recompute the nearest N, re-register, and emit
    `geofenceschange` with the `on`/`off` split
 
-Until that exists, geofences past the cap are inactive — iOS logs a warning, Android
+Until that exists, geofences past the cap are inactive: iOS logs a warning, Android
 silently truncates.
 
 ---
@@ -183,7 +183,7 @@ silently truncates.
 
 **Android** is two prompts and must be in this order:
 
-1. in-app **prominent disclosure** — required by Google Play *before* the runtime prompt,
+1. in-app **prominent disclosure**: required by Google Play *before* the runtime prompt,
    in normal use rather than behind a settings menu
 2. `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`
 3. only if granted, and only on API 29+: `ACCESS_BACKGROUND_LOCATION` as a **separate**
@@ -205,11 +205,11 @@ when it escalates.
 fence, removes user geofences from OS monitoring, cancels the ticker, stops the foreground
 service and persists the final state.
 
-**Android task removal** — `onTaskRemoved` fires when the user swipes the app away.
+**Android task removal**: `onTaskRemoved` fires when the user swipes the app away.
 `stopOnTerminate` decides whether tracking stops. The queue is untouched either way, so
 anything unsynced uploads on the next session.
 
-**iOS termination** — force-quit ends tracking. Core Location's relaunch for
+**iOS termination**: force-quit ends tracking. Core Location's relaunch for
 significant-change, visits and region monitoring is the only automatic route back, it
 requires `Always`, and on iOS 26 there are credible reports it no longer happens at all.
 See `platform-compliance.md`.

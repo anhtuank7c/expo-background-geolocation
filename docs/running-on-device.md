@@ -1,8 +1,8 @@
 # Running the example on a real device
 
-> 🌐 **English** · [Tiếng Việt](running-on-device.vi.md)
+> **English** and [Tiếng Việt](running-on-device.vi.md)
 
-Background location can only be trusted once it has run on real hardware — a simulator or emulator
+Background location can only be trusted once it has run on real hardware: a simulator or emulator
 cannot reproduce Doze, OEM background suppression, iOS suspension, `liveUpdates` self-pause/resume,
 or an OS relaunch. This guide walks through installing the [`example/`](../example) dev-build app on a
 physical **Android** and **iOS** device, and reading the results the honest way: from the SQLite
@@ -14,7 +14,7 @@ queue, not the on-screen log.
 ## Prerequisites
 
 ```bash
-npm install            # in the REPOSITORY ROOT, not example/ — see example/README.md
+npm install            # in the REPOSITORY ROOT, not example/; see example/README.md
 cd example
 ```
 
@@ -39,10 +39,10 @@ This is the platform the project has verified on hardware. You do **not** need a
    ```
    If several devices are attached, `--device` lets you pick.
 4. **Grant permissions** when the app prompts: *While using the app* first, then **Allow all the
-   time** (Android 10+ shows background location as a separate, later prompt — the flow is in
+   time** (Android 10+ shows background location as a separate, later prompt; the flow is in
    [`docs/flows.md`](flows.md) §7).
 5. For a realistic test, leave the device **off the battery-optimization whitelist** first, then
-   compare with it whitelisted — the OEM wake path depends on it (see the `CLAUDE.md` status table).
+   compare with it whitelisted: the OEM wake path depends on it (see the `CLAUDE.md` status table).
 
 After the first install, `npx expo start --dev-client` reloads JS without rebuilding.
 
@@ -52,23 +52,23 @@ After the first install, `npx expo start --dev-client` reloads JS without rebuil
 
 A paid Apple Developer Program membership ($99/yr) is **not** required to run on your own iPhone, and
 a free Apple ID is enough for everything this project needs verified. Background location rides on an
-`Info.plist` background mode (the config plugin sets it) plus a runtime permission — not a paid
+`Info.plist` background mode (the config plugin sets it) plus a runtime permission, not a paid
 entitlement. The only free-account gate that touches us is `CLLocationPushServiceExtension`, which
-backs the **force-quit** route — a deliberate anti-goal (see [`docs/parity.md`](parity.md)) — so no
+backs the **force-quit** route, a deliberate anti-goal (see [`docs/parity.md`](parity.md)), so no
 part of the tiered-rewrite verification is blocked.
 
 You need a **Mac with Xcode** and an iPhone on **iOS 17 or 18** to exercise the modern tier
-(`liveUpdates`, `CLServiceSession`, `CLMonitor`). On iOS 16.4–16.x the app runs the Legacy
+(`liveUpdates`, `CLServiceSession`, `CLMonitor`). On iOS 16.4-16.x the app runs the Legacy
 `CLLocationManager` path instead.
 
 1. **Enable Developer Mode** on the iPhone (required on iOS 16+): Settings → Privacy & Security →
    **Developer Mode** → on → reboot → confirm.
 2. **Add your Apple ID** to Xcode: Xcode → Settings → Accounts → **+** → Apple ID (free).
-3. **Set signing** — open the workspace and select the target:
+3. **Set signing**. Open the workspace and select the target:
    ```bash
    open example/ios/bggeoexample.xcworkspace
    ```
-   Target `bggeoexample` → **Signing & Capabilities** → "Automatically manage signing" ✓ →
+   Target `bggeoexample` → **Signing & Capabilities** → "Automatically manage signing" (ticked) →
    **Team** = *(Your Name) (Personal Team)*. The bundle id is already a unique
    `vn.meohamhoc.bglocation` (a placeholder `com.example.*` is rejected by free provisioning as
    "failed to register bundle identifier"); if you fork this, change it to your own reverse-DNS id in
@@ -79,7 +79,7 @@ You need a **Mac with Xcode** and an iPhone on **iOS 17 or 18** to exercise the 
    ```
 5. **Trust the certificate** on the phone: Settings → General → VPN & Device Management → trust your
    developer certificate.
-6. **Grant "Always"** location when prompted — the modern tier needs it for background delivery and
+6. **Grant "Always"** location when prompted: the modern tier needs it for background delivery and
    relaunch.
 
 ### Free-account caveats that matter for these tests
@@ -95,7 +95,7 @@ You need a **Mac with Xcode** and an iPhone on **iOS 17 or 18** to exercise the 
 ## Reading results from the SQLite queue
 
 The event log on screen only shows what arrives while JS is alive. For background, suspended or
-relaunched runs, inspect the native queue directly — this is how every verified claim in `CLAUDE.md`
+relaunched runs, inspect the native queue directly: this is how every verified claim in `CLAUDE.md`
 was measured.
 
 **Android** (the app is debuggable, so `run-as` works):
@@ -112,7 +112,7 @@ If the device has no `sqlite3`, copy the DB out instead:
 `dump.db` locally.
 
 **iOS**: Xcode → **Window → Devices and Simulators** → your iPhone → select the app → gear menu →
-**Download Container…**. Right-click the `.xcappdata` → *Show Package Contents* →
+**Download Container...**. Right-click the `.xcappdata` → *Show Package Contents* →
 `AppData/Library/Application Support/expo_background_geolocation.sqlite`. Open it with any SQLite
 viewer and query the `locations` table.
 
@@ -123,20 +123,20 @@ Columns worth watching: `event` (`location` / `motionchange` / `geofence` / `act
 
 ## What to exercise (and what's still unproven on iOS)
 
-Follow the ordered walkthrough in [`example/README.md`](../example/README.md#what-to-exercise-in-order)
-— start → walk → stand still → wake → geofence → sync → background → kill. On Android that path is
+Follow the ordered walkthrough in [`example/README.md`](../example/README.md#what-to-exercise-in-order):
+start → walk → stand still → wake → geofence → sync → background → kill. On Android that path is
 hardware-verified. On iOS it has **only run on a simulator**; a physical run is exactly what closes
 the open items tracked as `TODO(live-verify)`:
 
 - `liveUpdates` pausing itself when stationary and resuming on its own (iOS 17+);
 - the background session keeping delivery alive while suspended;
 - OS **relaunch** of a terminated app, and the iOS 18 `CLServiceSession(.always)` background delivery;
-- `CLMonitor` geofence boundaries actually firing (expect 3–5 min latency);
+- `CLMonitor` geofence boundaries actually firing (expect 3-5 min latency);
 - the `@MainActor` concurrency changes behaving correctly over the Legacy path.
 
-> HTTP **sync** has no server wired in the example by default — add a `url` in `App.tsx` to exercise
+> HTTP **sync** has no server wired in the example by default: add a `url` in `App.tsx` to exercise
 > it. See [`example/README.md`](../example/README.md#configuration).
 
 When an iOS run confirms these, update the `CLAUDE.md` status table and the
-[`roadmap.md`](roadmap.md) M1 row from 🟡 (compiles) to ✅ (verified). Until then, do not describe the
-iOS modern tier as working — see the [README build status](../README.md).
+[`roadmap.md`](roadmap.md) M1 row from In progress (compiles) to Done (verified). Until then, do not describe the
+iOS modern tier as working. See the [README build status](../README.md).

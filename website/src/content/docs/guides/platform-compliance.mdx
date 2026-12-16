@@ -9,7 +9,7 @@ Background location is one of the most scrutinised capabilities on both stores. 
 
 ## Google Play
 
-**Prominent disclosure before the prompt.** In normal use, before the system location dialog, you must show your own explanation containing the word *location* plus one of *background*, *when the app is closed*, *always in use*, or *when the app is not in use*. The library deliberately does not render this for you — you own the UI and the wording. [Getting started](/expo-background-geolocation/getting-started/#requesting-permission) shows where it goes in the flow.
+**Prominent disclosure before the prompt.** In normal use, before the system location dialog, you must show your own explanation containing the word *location* plus one of *background*, *when the app is closed*, *always in use*, or *when the app is not in use*. The library deliberately does not render this for you. You own the UI and the wording. [Getting started](/expo-background-geolocation/getting-started/#requesting-permission) shows where it goes in the flow.
 
 **Background location must be justifiable.** Play rejects `ACCESS_BACKGROUND_LOCATION` for features a foreground service could serve. So a foreground-service-only build is a first-class, documented path:
 
@@ -20,7 +20,7 @@ Background location is one of the most scrutinised capabilities on both stores. 
 With that set, the background-location permission and the background modes are not declared at all.
 
 <Aside type="note" title="Opted-out permissions are actively removed">
-A permission that a dependency declares cannot simply be omitted — the Android plugin emits it with `tools:node="remove"` so your merged manifest really does drop it.
+A permission that a dependency declares cannot simply be omitted: the Android plugin emits it with `tools:node="remove"` so your merged manifest really does drop it.
 </Aside>
 
 ## Apple App Review

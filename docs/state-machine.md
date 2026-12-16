@@ -1,14 +1,14 @@
 # The motion state machine
 
-> 🌐 **English** · [Tiếng Việt](state-machine.vi.md) — English is the primary version; the Vietnamese file is a secondary translation.
+> **English** and [Tiếng Việt](state-machine.vi.md). English is the primary version; the Vietnamese file is a secondary translation.
 
 The one idea that makes background tracking affordable.
 
 ## The problem
 
-Continuous GPS costs roughly 10–25% of a phone battery per hour. A naive
+Continuous GPS costs roughly 10-25% of a phone battery per hour. A naive
 tracker keeps it on for the whole session. But a tracked device is stationary
-most of the time — parked, indoors, asleep — and a stationary device produces no
+most of the time (parked, indoors, asleep), and a stationary device produces no
 information for that battery spend.
 
 ## The design
@@ -48,7 +48,7 @@ A 30-second ticker (`onTick`) exists because the interesting case is the one
 where fixes *stop arriving*: a device that goes still indoors often produces no
 further updates at all, so a purely fix-driven timer would never fire.
 
-When speed is unavailable — common indoors, and CoreLocation reports `-1` —
+When speed is unavailable (common indoors, and CoreLocation reports `-1`),
 speed is inferred from displacement over elapsed time between fixes.
 
 **STATIONARY → MOVING.** Either signal wakes it:
@@ -64,7 +64,7 @@ jitter at the region boundary. Default 0.
 
 A fixed `distanceFilter` samples at a rate proportional to speed, which is
 backwards. Walking at 1.4 m/s with a 10m filter yields a fix every ~7s. Driving
-at 28 m/s yields one every ~0.4s — far more than any consumer needs, and it
+at 28 m/s yields one every ~0.4s, far more than any consumer needs, and it
 dominates battery and payload size.
 
 So the filter is scaled by speed and snapped to a multiple of the base value:
@@ -75,8 +75,8 @@ else:               filter = distanceFilter × round((speed / 5) × elasticityMu
                     capped at distanceFilter × 20
 ```
 
-`elasticityMultiplier = 0` disables it. The curve is a heuristic, not physics —
-tune it against your own traces.
+`elasticityMultiplier = 0` disables it. The curve is a heuristic, not physics.
+Tune it against your own traces.
 
 ## Odometer jitter rejection
 
@@ -95,7 +95,7 @@ directly. On iOS that is no longer the best-practice assumption.
 resumes on its own**, and can relaunch a terminated app in the background when updates are
 ready. iOS 18 additionally pauses and resumes `liveUpdates` around background transitions
 when the app has not requested background usage. That is the same job as the MOVING ↔
-STATIONARY machine above — done by code with access to sensor fusion we cannot see.
+STATIONARY machine above, done by code with access to sensor fusion we cannot see.
 
 So on iOS the machine's role should tier by deployment target:
 
@@ -103,10 +103,10 @@ So on iOS the machine's role should tier by deployment target:
 |---|---|---|
 | iOS 18+ | `CLLocationUpdate.liveUpdates` + `CLServiceSession(.always)` | elastic `distanceFilter`, accuracy gate, odometer, persistence, sync, geofence policy |
 | iOS 17 | `liveUpdates` + `CLBackgroundActivitySession` | same |
-| iOS 15–16 | this machine, as written | everything |
+| iOS 15-16 | this machine, as written | everything |
 
 On the first two tiers the machine demotes from *hardware controller* to *policy engine*.
-Stop detection largely stops being our problem — which removes the hardest thing to tune on
+Stop detection largely stops being our problem, which removes the hardest thing to tune on
 iOS, and a good deal of code.
 
 The Android half keeps the full machine. There is no platform equivalent: FusedLocationProvider
@@ -115,7 +115,7 @@ when the device parks. Stop detection on Android is ours to own.
 
 This is the asymmetry that makes "the two state machines are twins" a rule with an asterisk:
 the *policy* halves must stay identical, while the hardware-control half becomes
-iOS-15–16-only. When implementing the tiering, keep the policy code in the shared shape and
+iOS-15-16-only. When implementing the tiering, keep the policy code in the shared shape and
 guard only the effect execution.
 
 ## What the defaults are not

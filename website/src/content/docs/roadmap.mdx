@@ -15,21 +15,21 @@ Both platforms cap monitored regions (iOS 20, Android 100), but apps may want th
 
 ## 3. Android headless JS
 
-`HeadlessDispatcher` is a stub. Events are persisted and sync regardless, so no data is lost — only the `registerHeadlessTask` callback does not fire. The integration point is expo-modules-core's `AppLoaderProvider`, with two version-specific hazards to settle first.
+`HeadlessDispatcher` is a stub. Events are persisted and sync regardless, so no data is lost. Only the `registerHeadlessTask` callback does not fire. The integration point is expo-modules-core's `AppLoaderProvider`, with two version-specific hazards to settle first.
 
 ## 4. Cheap parity wins
 
-Around eighteen config options are a few lines each — `desiredOdometerAccuracy`, `stopAfterElapsedMinutes`, `stopOnStationary`, `locationTemplate`, `persistMode`, `disableAutoSyncOnCellular`, `triggerActivities` and similar. They will be batched.
+Around eighteen config options are a few lines each: `desiredOdometerAccuracy`, `stopAfterElapsedMinutes`, `stopOnStationary`, `locationTemplate`, `persistMode`, `disableAutoSyncOnCellular`, `triggerActivities` and similar. They will be batched.
 
 ## 5. Deferred
 
 `watchPosition`, a GMS-free Android `LocationManager` fallback, an iOS background `URLSession`, and a built-in logger with `getLog` / `uploadLog`.
 
-## Anti-goals — deliberately not implemented
+## Anti-goals (deliberately not implemented)
 
 These are stated rather than quietly omitted:
 
-- **`preventSuspend`** (iOS) — keeping the app alive with a heartbeat. It works against the platform, drains the battery, and is the kind of thing App Review looks for.
-- **Relaunch-the-app-on-every-event** (`forceReloadOnLocationChange` and friends) — largely blocked by background-activity-launch restrictions and unpredictable on Chinese OEM ROMs. Headless tasks cover the real need.
-- **`locationAuthorizationAlert`** (iOS) — a library should not build UI. The app gets `providerchange` and decides.
-- **Proprietary demo-server / token options** — tied to a vendor's infrastructure.
+- **`preventSuspend`** (iOS): keeping the app alive with a heartbeat. It works against the platform, drains the battery, and is the kind of thing App Review looks for.
+- **Relaunch-the-app-on-every-event** (`forceReloadOnLocationChange` and friends): largely blocked by background-activity-launch restrictions and unpredictable on Chinese OEM ROMs. Headless tasks cover the real need.
+- **`locationAuthorizationAlert`** (iOS): a library should not build UI. The app gets `providerchange` and decides.
+- **Proprietary demo-server / token options**: tied to a vendor's infrastructure.

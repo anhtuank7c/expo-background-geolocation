@@ -1,6 +1,6 @@
 # Tham chiếu module và function
 
-> 🌐 [English](modules.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+> [English](modules.md) và **Tiếng Việt**. Bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
 
 Mọi module, thứ nó sở hữu, và thứ nó phơi ra. Các mục đánh dấu **unimplemented** là stub
 kèm một marker `TODO(topic):` tại điểm gọi.
@@ -29,11 +29,11 @@ Chỉ là bề mặt kiểu; không có hành vi runtime nào ngoài các enum d
 
 ### `src/BackgroundGeolocationModule.ts`
 
-`requireNativeModule<…>('BackgroundGeolocation')`, khai báo như một lớp con `NativeModule`
+`requireNativeModule<...>('BackgroundGeolocation')`, khai báo như một lớp con `NativeModule`
 được tham số hóa bởi event map. Chính sự tham số hóa đó khiến `addListener('location', cb)`
 kiểm tra kiểu cho callback của nó.
 
-### `src/index.ts` — facade công khai
+### `src/index.ts`: facade công khai
 
 | Nhóm | Function |
 |---|---|
@@ -59,16 +59,16 @@ Hành vi đáng biết:
 - `onLocation(success, failure)` subscribe cả `location` lẫn `locationerror` và
   trả về một `Subscription` duy nhất gỡ bỏ cả hai.
 - `registerHeadlessTask()` bọc task sao cho `finishHeadlessTask(taskId)` chạy trong một khối
-  `finally` — một task ném lỗi vẫn giải phóng slot task native. Là no-op trên iOS.
+  `finally`: một task ném lỗi vẫn giải phóng slot task native. Là no-op trên iOS.
 - `startSimulation(route, options?)` là **công cụ hỗ trợ test**: nó bắt đầu tracking và phát
   lại `route` (2+ điểm `{latitude, longitude}`) dưới dạng các fix tổng hợp qua đúng pipeline
-  thật — state machine chuyển động, odometer, elastic filter, lưu SQLite và HTTP sync đều chạy
+  thật: state machine chuyển động, odometer, elastic filter, lưu SQLite và HTTP sync đều chạy
   như với GPS thật, nên có thể chạy thử một tuyến đường mà không cần di chuyển. `options`:
   `speed` (m/s, mặc định 8), `interval` (ms giữa các fix, mặc định 1000), `loop` (mặc định
   false), `accuracy` (m, mặc định 5). Để chọn phương thức di chuyển, truyền `speed` từ
   `SIMULATION_SPEED_PRESETS` (walk / run / cycle / motorbike / car / horse), nhờ đó cùng một
   tuyến có thể phát lại ở nhiều tốc độ. Để phát lại một track đã ghi theo đúng nhịp tốc độ thay
-  đổi của nó thay vì tốc độ cố định, đặt `useRecordedTime: true` — chỉ có tác dụng khi mọi điểm
+  đổi của nó thay vì tốc độ cố định, đặt `useRecordedTime: true`. Nó chỉ có tác dụng khi mọi điểm
   đều có `timestamp` (ví dụ kết quả `parseGpx` từ GPX có thẻ `<time>`), nếu không sẽ quay về
   dùng `speed`; `timeScale` (mặc định 1) phát nhanh hơn (ví dụ 10 = gấp mười lần thời gian thực).
   Mỗi `Location` phát ra và mỗi dòng được lưu/sync đều mang
@@ -79,7 +79,7 @@ Hành vi đáng biết:
   thúc phát lại và phiên tracking. Cả hai nền tảng; xem `RouteSimulator` /
   `SimulatedLocationDriver` và hình học thuần có unit test `SimulatedTrack`.
 - `parseGpx(xml)` là helper không phụ thuộc thư viện ngoài, biến một tài liệu GPX thành
-  `SimulationPoint[]` cho `startSimulation` — để người dùng mang tuyến đường đã ghi của riêng
+  `SimulationPoint[]` cho `startSimulation`, để người dùng mang tuyến đường đã ghi của riêng
   họ thay vì thư viện phải bundle sẵn các tuyến. Ưu tiên `<trkpt>`, rồi `<rtept>`, rồi `<wpt>`,
   theo thứ tự xuất hiện. Phía gọi tự đọc file (picker, asset, fetch); thư viện không đụng tới
   file I/O. Xem thao tác "Load a GPX file" trong ví dụ food-delivery.
@@ -95,11 +95,11 @@ Façade DSL của Expo. `Name("BackgroundGeolocation")`, `Events(...)` cho 11 s�
 `TrackingController.eventSink`.
 
 Logic duy nhất không tầm thường là `requestPermission()`, vốn tuần tự hóa luồng hai bước của
-Android: location foreground trước, rồi — trên API 29+ và chỉ khi foreground đã được cấp —
+Android: location foreground trước, rồi (trên API 29+ và chỉ khi foreground đã được cấp)
 `ACCESS_BACKGROUND_LOCATION` trong một prompt riêng, resolve với kết quả tổng hợp.
 Hỏi cả hai cùng một lúc sẽ khiến quyền background bị âm thầm bỏ qua.
 
-### `TrackingController.kt` — orchestrator (`object`)
+### `TrackingController.kt`: orchestrator (`object`)
 
 | Thành phần | Mục đích |
 |---|---|
@@ -114,15 +114,15 @@ Hỏi cả hai cùng một lúc sẽ khiến quyền background bị âm thầm 
 | `odometer()` / `setOdometer(value)` | Truy cập odometer |
 | `requestSingleFix(timeout, persist, cb)` | Fix một lần cho `getCurrentPosition` |
 | `providerState()` | Ảnh chụp quyền + provider |
-| `apply(effects)` | Thực thi các `MotionStateMachine.Effect` — trái tim của lớp này |
+| `apply(effects)` | Thực thi các `MotionStateMachine.Effect`, trái tim của lớp này |
 | `emit(event, payload)` | Sink nếu có, nếu không thì `HeadlessDispatcher` khi `enableHeadless` |
 
 Hiện thực `LocationEngine.Listener`: `onLocation`, `onLocationError`, `onActivity`.
 
 Một ticker `Handler` 30 giây điều khiển `machine.onTick()` để stop detection kích hoạt khi các
-fix ngừng đến hoàn toàn — trường hợp bình thường của một thiết bị đứng yên trong nhà.
+fix ngừng đến hoàn toàn, trường hợp bình thường của một thiết bị đứng yên trong nhà.
 
-### `MotionStateMachine.kt` — phần lõi
+### `MotionStateMachine.kt`: phần lõi
 
 Thuần: không dùng API Android, có `clock` tiêm được. Xem `state-machine.md`.
 
@@ -139,7 +139,7 @@ Thuần: không dùng API Android, có `clock` tiêm được. Xem `state-machin
 | `effectiveDistanceFilter(speed?)` | Đường cong elasticity. Public để phục vụ testing |
 | `restore(state, odometer)` / `setOdometer(value)` | Nạp lại state |
 
-### `TrackingService.kt` — foreground service
+### `TrackingService.kt`: foreground service
 
 `foregroundServiceType="location"`, `START_STICKY`, `stopWithTask="false"`.
 
@@ -150,7 +150,7 @@ Thuần: không dùng API Android, có `clock` tiêm được. Xem `state-machin
   `SecurityException` (thiếu `FOREGROUND_SERVICE_LOCATION` trên API 34+) rồi phát
   `locationerror` thay vì chết âm thầm
 - `resolveSmallIcon` lùi về dùng icon của app khi tên drawable đã cấu hình không
-  resolve được — một icon resource bị thiếu sẽ ném lỗi tại thời điểm post và sẽ làm sập tracking
+  resolve được: một icon resource bị thiếu sẽ ném lỗi tại thời điểm post và sẽ làm sập tracking
 
 ### `LocationEngine.kt`
 
@@ -164,7 +164,7 @@ Lớp bọc quanh `FusedLocationProviderClient` và activity-transition updates.
 `setMinUpdateIntervalMillis(interval / 2)` được đặt một cách có chủ ý: thiếu nó thì fused
 provider sẽ gửi các fix của app khác theo nhịp của chúng.
 
-**Unimplemented**: `requestSingleFixLegacy` — đường `LocationManager` cho các thiết bị
+**Unimplemented**: `requestSingleFixLegacy`, đường `LocationManager` cho các thiết bị
 không có Play Services. `TODO(gms-free)`.
 
 Khi một route replay đang được arm (`armSimulation(spec)` / `disarmSimulation()`, do
@@ -172,7 +172,7 @@ Khi một route replay đang được arm (`armSimulation(spec)` / `disarmSimula
 thay vì phần cứng, nên các fix mô phỏng đi đúng đường `onLocation`. `isSimulating` cho phép
 controller gắn nhãn các fix đó.
 
-### `RouteSimulator.kt` / `SimulatedTrack.kt` — phát lại tuyến đường (công cụ test)
+### `RouteSimulator.kt` / `SimulatedTrack.kt`: phát lại tuyến đường (công cụ test)
 
 `RouteSimulator` phát các fix `Location` tổng hợp trên một timer `Handler` dọc theo tuyến
 đường, ở tốc độ/nhịp đặt sẵn, tùy chọn lặp; `SimulatedTrack` là phần hình học thuần có unit
@@ -189,7 +189,7 @@ geofence của người dùng.
 
 **Unimplemented**: paging vượt quá `MAX_OS_GEOFENCES` (100). `TODO(paging)`.
 
-### `LocationStore.kt` — SQLite
+### `LocationStore.kt`: SQLite
 
 Hai bảng: `locations` (có một cột `locked` cho ngữ nghĩa claim) và `geofences`.
 
@@ -212,7 +212,7 @@ Một receiver cho geofence và activity transition; wake path. Điều phối
 stationary fence đến `onStationaryExit()` và mọi thứ khác đến `onUserGeofence()`.
 
 Với activity transition, nó chỉ lấy sự kiện `ACTIVITY_TRANSITION_ENTER` cuối cùng và
-báo confidence 100, bởi transition API không mang theo giá trị confidence — một
+báo confidence 100, bởi transition API không mang theo giá trị confidence: một
 transition đã kích hoạt *chính là* tín hiệu độ-tin-cậy-cao của hệ thống, và một EXIT-từ-STILL
 cộng với một ENTER-tới-WALKING đến cùng lúc và nếu không xử lý sẽ bắn kép (double-fire).
 
@@ -222,10 +222,10 @@ cộng với một ENTER-tới-WALKING đến cùng lúc và nếu không xử l
 thiếu `ACCESS_BACKGROUND_LOCATION` thì nó chỉ khôi phục geofence monitoring và để
 tracking đầy đủ cho lần khởi chạy app tiếp theo, bởi một boot receiver chạy trong background.
 
-### `HeadlessDispatcher.kt` — **unimplemented**
+### `HeadlessDispatcher.kt`: **unimplemented**
 
 `dispatch(context, event, payload)` chỉ ghi log rồi trả về; `finishTask(taskId)` trả về false.
-Các bản ghi được lưu và sẽ sync bất kể thế nào, nên không mất dữ liệu — chỉ là callback JS
+Các bản ghi được lưu và sẽ sync bất kể thế nào, nên không mất dữ liệu. Chỉ là callback JS
 không kích hoạt. `TODO(headless)` mang theo phần hiện thực `AppLoaderProvider` dự kiến và
 hai rủi ro cần giải quyết trước.
 
@@ -248,13 +248,13 @@ authorization *hiện tại* thay vì đợi callback của delegate, bởi iOS 
 prompt lại một khi người dùng đã trả lời và việc đợi sẽ gây deadlock. Các app quan sát
 quá trình chuyển trạng thái qua `providerchange`.
 
-### `TrackingController.swift` — orchestrator (`shared`)
+### `TrackingController.swift`: orchestrator (`shared`)
 
 Cùng bề mặt với controller Kotlin, cộng thêm:
 
 - `initializeIfNeeded()` bật battery monitoring và, khi `Config.isEnabled` và state đã
   khôi phục không phải `.stopped`, gọi `resumeAfterRelaunch()`
-- `resumeAfterRelaunch()` khởi động lại đúng cơ chế cho state đã khôi phục — đây là
+- `resumeAfterRelaunch()` khởi động lại đúng cơ chế cho state đã khôi phục. Đây là
   thứ khiến một lần relaunch background của CoreLocation trở nên hữu ích
 - `handleUserGeofence(id, action)` lấy một fix đơn lẻ để gắn vào sự kiện geofence,
   bởi các region callback không mang theo location
@@ -273,7 +273,7 @@ chuyển động ngược.
 
 ### `LocationEngine.swift`
 
-Một `CLLocationManager` cho mọi thứ — nhiều instance trong cùng một process sẽ chia sẻ
+Một `CLLocationManager` cho mọi thứ: nhiều instance trong cùng một process sẽ chia sẻ
 authorization và tranh nhau `allowsBackgroundLocationUpdates`.
 
 `startUpdates(config, distanceFilter)`, `stopUpdates()`,
@@ -288,10 +288,10 @@ background mode sẽ raise lỗi), và nó được xóa khi `stopUpdates()` đ�
 background execution và ngừng hiển thị indicator.
 
 `requestAuthorization(always:)` cố ý không nhảy thẳng lên `Always` từ
-`notDetermined` khi chưa có bối cảnh — prompt nâng cấp từ WhenInUse→Always chỉ có thể trình
+`notDetermined` khi chưa có bối cảnh: prompt nâng cấp từ WhenInUse→Always chỉ có thể trình
 ra một lần duy nhất cho mỗi lần cài đặt.
 
-### `SimulatedLocationDriver.swift` / `SimulatedTrack.swift` — phát lại tuyến đường (công cụ test)
+### `SimulatedLocationDriver.swift` / `SimulatedTrack.swift`: phát lại tuyến đường (công cụ test)
 
 `SimulatedLocationDriver` là một `LocationDriver` phát các fix `CLLocation` tổng hợp trên một
 `Timer` dọc tuyến đường (tốc độ/nhịp/lặp); `startSimulation` hoán nó vào thay driver thật, nên
@@ -325,8 +325,8 @@ suspension. `TODO(background-session)`.
 ### `BackgroundGeolocationAppDelegate.swift`
 
 `ExpoAppDelegateSubscriber` được đăng ký qua `expo-module.config.json`. Trong
-`didFinishLaunchingWithOptions`, nếu `launchOptions[.location]` có mặt — tức app
-được khởi chạy *vì* một sự kiện location — hoặc `Config.isEnabled`, nó dựng controller
+`didFinishLaunchingWithOptions`, nếu `launchOptions[.location]` có mặt (tức app
+được khởi chạy *vì* một sự kiện location) hoặc `Config.isEnabled`, nó dựng controller
 lên ngay lập tức thay vì đợi JS bundle. Thiếu điều này, một lần relaunch background
 có thể làm mất sự kiện đã gây ra nó.
 

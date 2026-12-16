@@ -1,29 +1,29 @@
-# Kế hoạch & roadmap — expo-background-geolocation
+# Kế hoạch & roadmap: expo-background-geolocation
 
-> 🌐 [English](roadmap.md) · **Tiếng Việt** — bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
+> [English](roadmap.md) và **Tiếng Việt**. Bản tiếng Anh là bản chính; bản này là bản dịch thứ cấp.
 
 ## Tổng quan trạng thái
 
-Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nhật bảng này trong cùng PR với phần việc**
+Chú thích: xong, đang làm, chưa bắt đầu. **Cập nhật bảng này trong cùng PR với phần việc**
 (xem [Cách làm việc xuyên suốt](#cách-làm-việc-xuyên-suốt)); chi tiết nằm ở từng mục milestone bên dưới.
 
 | Milestone | Trạng thái | Ghi chú |
 |---|---|---|
-| Phase 0 — chuẩn bị | ✅ xong | TS compile; Android build + chạy trên máy thật; iOS build + chạy trên simulator; `example/` chạy; đã có harness unit-test JVM cho `MotionStateMachine` (`:expo-background-geolocation:testDebugUnitTest`) |
-| M1 — Viết lại iOS theo tier (CoreLocation hiện đại) | 🟡 đang làm | Chia thành 4 PR. ✅ **1a**: input twin `onPlatformStationary()` + harness unit-test Kotlin (9 test pass). ✅ **1b**: seam `LocationDriver`/`RegionMonitor` — controller áp dụng effect qua protocol; `LocationEngine`/`GeofenceEngine` là bản Legacy. 🟡 **2a** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + tier iOS-17 — machine hạ xuống policy qua `platformManagesMotion` (cờ twin), nối `onPlatformStationary` với pause/resume của nền tảng, `apply()` bỏ qua effect phần cứng ở tier managed. 🟡 **2b** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `CLMonitorRegionMonitor` — geofence người dùng chạy trên `CLMonitor` cho iOS 17+ (một monitor có tên sống lâu, đăng ký `events` một lần duy nhất có chống tạo trùng do actor reentrancy, giới hạn 20 vùng → ghi log `.unmonitored`, tự lọc vào/ra theo từng fence vì `CLMonitor` không có sẵn); sự kiện biên giao qua `RegionMonitorDelegate`. Thêm/xóa geofence được chuyển khỏi façade module vào `TrackingController` (bất biến #1) để luôn đi qua monitor theo tier. ✅ **4** docs/diagram: viết lại phần iOS trong `architecture.md` từ "dự kiến" sang đã-hiện-thực-nhưng-CHƯA-xác-minh (seam, conformer theo từng tier, trạng thái trung thực), thêm callout tier iOS trong `parity.md` (ngữ nghĩa option ở tier hiện đại + chưa xác minh), tạo lại trang 4 "iOS tiered strategy" (tên conformer, các phần còn thiếu của slice 3, input twin) — EN + VI. 🟡 **3a** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): relaunch background nay là hạng nhất — `resumeAfterRelaunch()` rebuild vòng `liveUpdates` + `CLBackgroundActivitySession` + (iOS 18+) `CLServiceSession(.always)` từ `didFinishLaunching`, trước JS; `LiveUpdatesDriver` giữ service session suốt phiên (`TODO(live-relaunch)` đã xử lý). 🟡 **3b** (⚠️ compile trên sim, **CHƯA xác minh trên thiết bị**): `TrackingController` + ba protocol callback của nó (`LocationDriverDelegate`, `RegionMonitorDelegate`, `LocationEngine.Listener`) là `@MainActor`, nên bất biến "mọi thứ trên main" được compiler ép buộc — các biên ngoài-actor (giao hàng CoreLocation, các hop `CLMonitor`/liveUpdates, ticker, callback sync URLSession) vào qua `MainActor.assumeIsolated` / `Task { @MainActor }`, và façade Expo hop bằng `await MainActor.run`; `Config.load()` nay phủ các key đã lưu lên một default thay vì fail toàn bộ decode khi thiếu field (robust khi migrate). Toàn bộ M1 nay đã compile; phần còn lại là phần cứng. Cũng xử lý `TODO(oem-wake)`. **Xác minh một phần trên iPhone thật (2026-12-16, 12 Pro Max, iOS 27.2):** tier hiện đại nay đã chạy trên thiết bị thật. ✅ **stop/teardown** — `stop()` giải phóng vòng `liveUpdates`, `CLBackgroundActivitySession`, `CLServiceSession` và `CLMonitor` (qua `RegionMonitor.teardown()`), nên chỉ báo vị trí tắt và iOS ngừng relaunch app đã bị force-quit. ✅ **Biên EXIT của `CLMonitor`** kích hoạt trên thiết bị (nền ENTER → dwell → EXIT → ENTER lại). ✅ **Giao hàng `CMMotionActivityManager → onActivity`**. Vẫn ⬜ trên thiết bị: self-pause/resume, *giao hàng* `liveUpdates` ở nền/suspended, `CLServiceSession(.always)` của iOS 18, và một lần OS relaunch thật trong lúc đang có phiên tracking (`TODO(live-verify)`) |
-| M2 — Geofence paging ("infinite geofencing") | 🟡 đã làm, ⚠️ CHƯA verify thiết bị | Chia 2 PR. ✅ **1**: `GeofencePager` — lớp quyết định thuần (cặp song sinh): N gần nhất + proximity fence tự tính bán kính + diff on/off, 7 test JVM. ✅ **2**: ghép vào cả hai `TrackingController` — `repageGeofences()` đăng ký tập đã page, ra khỏi proximity fence thì re-page (không cần JS, invariant #4), phát `geofenceschange`; tập id đang giám sát được lưu bền (SharedPreferences/UserDefaults) để sống qua process death; add/remove geofence định tuyến qua controller (invariant #1); `GeofenceEngine.sync` legacy của iOS giờ reconcile để khớp tầng CLMonitor. Đã verify biên dịch cả hai nền tảng. Knob `geofenceProximityRadius` cố ý **không** expose — bán kính được tính tới mép của geofence chưa giám sát gần nhất (đảm bảo mạnh hơn bán kính cố định). Đã giảm rủi ro: bản thân đường biên `CLMonitor` nay đã kích hoạt trên iPhone thật (EXIT đã xác minh 2026-12-16 — xem M1). Còn lại: bài đi bộ ~500 fence trên phần cứng để kiểm riêng phần re-page (`TODO(paging-verify)`); wake khi ra khỏi proximity vẫn chịu chung rủi ro OEM chặn broadcast / trễ region 3–5 phút như phần còn lại của đường geofence |
-| M3 — Android headless JS | ⬜ chưa bắt đầu | `HeadlessDispatcher` còn stub; `TODO(headless)` ×2 |
-| M4 — Cheap parity wins | 🟡 đang làm | ✅ `isAutoStartEnabled()`; ✅ chống trùng activitychange (sự kiện + hàng audit); ✅ dừng giám sát geofence khi `stop()`. Còn lại: ~18 option config, bước disclosure cho `requestPermission`, docs `enableBackgroundLocation:false` là đường chính, bộ lọc speed-jump (`TODO(speed-jump)` ×2) |
-| M5 — Hiển thị tracking trực tiếp | ⬜ API thư viện chưa build; ✅ bản tham chiếu trong examples | Thiết kế 3 tier đã ghi. API notification-template / điểm mở rộng UI ở tầng thư viện vẫn chưa build, nhưng đã có bản chạy được trong `examples/food-delivery/app` — iOS Live Activity (ActivityKit) và Android 16 Live Update (ProgressStyle), chạy theo đơn hàng đang giao (`modules/live-activity`, `modules/live-update`, `services/liveActivity.ts`). iOS Live Activity đã thử trên thiết bị; Android Live Update cần Android 16 (no-op trên máy cũ hơn) |
-| M6 — Deferred | ⬜ chưa lên kế hoạch | `watchPosition`, fallback không GMS, iOS background `URLSession`, logger |
+| Phase 0: chuẩn bị | Xong | TS compile; Android build + chạy trên máy thật; iOS build + chạy trên simulator; `example/` chạy; đã có harness unit-test JVM cho `MotionStateMachine` (`:expo-background-geolocation:testDebugUnitTest`) |
+| M1: Viết lại iOS theo tier (CoreLocation hiện đại) | Đang làm | Chia thành 4 PR. Xong **1a**: input twin `onPlatformStationary()` + harness unit-test Kotlin (9 test pass). Xong **1b**: seam `LocationDriver`/`RegionMonitor`, controller áp dụng effect qua protocol; `LocationEngine`/`GeofenceEngine` là bản Legacy. Đang làm **2a** (compile trên sim, **CHƯA xác minh trên thiết bị**): `LiveUpdatesDriver` (`CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`) + tier iOS-17, machine hạ xuống policy qua `platformManagesMotion` (cờ twin), nối `onPlatformStationary` với pause/resume của nền tảng, `apply()` bỏ qua effect phần cứng ở tier managed. Đang làm **2b** (compile trên sim, **CHƯA xác minh trên thiết bị**): `CLMonitorRegionMonitor`, geofence người dùng chạy trên `CLMonitor` cho iOS 17+ (một monitor có tên sống lâu, đăng ký `events` một lần duy nhất có chống tạo trùng do actor reentrancy, giới hạn 20 vùng nên ghi log `.unmonitored`, tự lọc vào/ra theo từng fence vì `CLMonitor` không có sẵn); sự kiện biên giao qua `RegionMonitorDelegate`. Thêm/xóa geofence được chuyển khỏi façade module vào `TrackingController` (bất biến #1) để luôn đi qua monitor theo tier. Xong **4** docs/diagram: viết lại phần iOS trong `architecture.md` từ "dự kiến" sang đã-hiện-thực-nhưng-CHƯA-xác-minh (seam, conformer theo từng tier, trạng thái trung thực), thêm callout tier iOS trong `parity.md` (ngữ nghĩa option ở tier hiện đại + chưa xác minh), tạo lại trang 4 "iOS tiered strategy" (tên conformer, các phần còn thiếu của slice 3, input twin), cả EN và VI. Đang làm **3a** (compile trên sim, **CHƯA xác minh trên thiết bị**): relaunch background nay là hạng nhất: `resumeAfterRelaunch()` rebuild vòng `liveUpdates` + `CLBackgroundActivitySession` + (iOS 18+) `CLServiceSession(.always)` từ `didFinishLaunching`, trước JS; `LiveUpdatesDriver` giữ service session suốt phiên (`TODO(live-relaunch)` đã xử lý). Đang làm **3b** (compile trên sim, **CHƯA xác minh trên thiết bị**): `TrackingController` + ba protocol callback của nó (`LocationDriverDelegate`, `RegionMonitorDelegate`, `LocationEngine.Listener`) là `@MainActor`, nên bất biến "mọi thứ trên main" được compiler ép buộc: các biên ngoài-actor (giao hàng CoreLocation, các hop `CLMonitor`/liveUpdates, ticker, callback sync URLSession) vào qua `MainActor.assumeIsolated` / `Task { @MainActor }`, và façade Expo hop bằng `await MainActor.run`; `Config.load()` nay phủ các key đã lưu lên một default thay vì fail toàn bộ decode khi thiếu field (robust khi migrate). Toàn bộ M1 nay đã compile; phần còn lại là phần cứng. Cũng xử lý `TODO(oem-wake)`. **Xác minh một phần trên iPhone thật (2026-12-16, 12 Pro Max, iOS 27.2):** tier hiện đại nay đã chạy trên thiết bị thật. Xong **stop/teardown**: `stop()` giải phóng vòng `liveUpdates`, `CLBackgroundActivitySession`, `CLServiceSession` và `CLMonitor` (qua `RegionMonitor.teardown()`), nên chỉ báo vị trí tắt và iOS ngừng relaunch app đã bị force-quit. Xong **Biên EXIT của `CLMonitor`** kích hoạt trên thiết bị (nền ENTER → dwell → EXIT → ENTER lại). Xong **Giao hàng `CMMotionActivityManager → onActivity`**. Vẫn chưa trên thiết bị: self-pause/resume, *giao hàng* `liveUpdates` ở nền/suspended, `CLServiceSession(.always)` của iOS 18, và một lần OS relaunch thật trong lúc đang có phiên tracking (`TODO(live-verify)`) |
+| M2: Geofence paging ("infinite geofencing") | Đã làm, CHƯA verify thiết bị | Chia 2 PR. Xong **1**: `GeofencePager`, lớp quyết định thuần (cặp song sinh): N gần nhất + proximity fence tự tính bán kính + diff on/off, 7 test JVM. Xong **2**: ghép vào cả hai `TrackingController`: `repageGeofences()` đăng ký tập đã page, ra khỏi proximity fence thì re-page (không cần JS, invariant #4), phát `geofenceschange`; tập id đang giám sát được lưu bền (SharedPreferences/UserDefaults) để sống qua process death; add/remove geofence định tuyến qua controller (invariant #1); `GeofenceEngine.sync` legacy của iOS giờ reconcile để khớp tầng CLMonitor. Đã verify biên dịch cả hai nền tảng. Knob `geofenceProximityRadius` cố ý **không** expose: bán kính được tính tới mép của geofence chưa giám sát gần nhất (đảm bảo mạnh hơn bán kính cố định). Đã giảm rủi ro: bản thân đường biên `CLMonitor` nay đã kích hoạt trên iPhone thật (EXIT đã xác minh 2026-12-16, xem M1). Còn lại: bài đi bộ ~500 fence trên phần cứng để kiểm riêng phần re-page (`TODO(paging-verify)`); wake khi ra khỏi proximity vẫn chịu chung rủi ro OEM chặn broadcast / trễ region 3-5 phút như phần còn lại của đường geofence |
+| M3: Android headless JS | Chưa bắt đầu | `HeadlessDispatcher` còn stub; `TODO(headless)` ×2 |
+| M4: Cheap parity wins | Đang làm | Xong `isAutoStartEnabled()`; Xong chống trùng activitychange (sự kiện + hàng audit); Xong dừng giám sát geofence khi `stop()`. Còn lại: ~18 option config, bước disclosure cho `requestPermission`, docs `enableBackgroundLocation:false` là đường chính, bộ lọc speed-jump (`TODO(speed-jump)` ×2) |
+| M5: Hiển thị tracking trực tiếp | API thư viện chưa build; có bản tham chiếu trong examples | Thiết kế 3 tier đã ghi. API notification-template / điểm mở rộng UI ở tầng thư viện vẫn chưa build, nhưng đã có bản chạy được trong `examples/food-delivery/app`: iOS Live Activity (ActivityKit) và Android 16 Live Update (ProgressStyle), chạy theo đơn hàng đang giao (`modules/live-activity`, `modules/live-update`, `services/liveActivity.ts`). iOS Live Activity đã thử trên thiết bị; Android Live Update cần Android 16 (no-op trên máy cũ hơn) |
+| M6: Deferred | Chưa lên kế hoạch | `watchPosition`, fallback không GMS, iOS background `URLSession`, logger |
 
-**Khoảng trống kiểm chứng** (không phải milestone — theo dõi tính trung thực, xem [CLAUDE.md](../CLAUDE.md)):
+**Khoảng trống kiểm chứng** (không phải milestone, theo dõi tính trung thực, xem [CLAUDE.md](../CLAUDE.md)):
 
-- 🟡 iOS trên **iPhone thật** — đã chạy lần đầu (12 Pro Max, iOS 27.2). Đã xác minh: stop/teardown, EXIT của `CLMonitor`, giao hàng `onActivity` (bên dưới). Còn hở: *giao hàng* `liveUpdates` ở foreground/nền/suspended, xác nhận từ các hàng SQLite
-- 🟡 Đường `liveUpdates` iOS 17+ (slice 2a) — đã chạy trên thiết bị (các app example khởi động nó trên iPhone thật), nhưng self-pause/resume và *giao hàng* nền/suspended chưa được xác nhận từ các fix đã lưu, và một lần OS relaunch thật trong lúc đang có phiên tracking thì vẫn chưa quan sát được (`TODO(live-verify)`)
-- ✅ Region monitoring `CLMonitor` iOS 17+ (slice 2b) — **biên EXIT đã xác minh trên iPhone thật** (2026-12-16): nền ENTER → dwell nhiều giờ → EXIT → ENTER lại, đã lưu. (Bài đi bộ ~500 fence để kiểm re-page vẫn còn chờ — xem M2.)
-- ✅ Đường `CMMotionActivityManager → onActivity` trên iOS — đã xác minh trên iPhone thật (CoreMotion không có trên simulator); nó nhảy đủ nhiều để thúc đẩy phần chống trùng activitychange
-- ✅ **HTTP batch sync (Android)** đầu-cuối — đã xác minh trên thiết bị (2026-12-16): đường queue → `SyncWorker` → `POST` của thư viện đẩy các hàng gieo bằng `insertLocation` tới một server HTTP thật, 2xx làm cạn hàng đợi, và `sync()` trên hàng đợi rỗng là no-op đúng. Cần một fix thật — R8 full mode strip mất `OverwritingInputMerger` của WorkManager, làm mọi job fail trước `doWork()`; consumer ProGuard rules nay giữ mọi `InputMerger`. HTTP sync **iOS** (`SyncService.swift`) vẫn chưa xác minh
+- Một phần. iOS trên **iPhone thật** đã chạy lần đầu (12 Pro Max, iOS 27.2). Đã xác minh: stop/teardown, EXIT của `CLMonitor`, giao hàng `onActivity` (bên dưới). Còn hở: *giao hàng* `liveUpdates` ở foreground/nền/suspended, xác nhận từ các hàng SQLite
+- Một phần. Đường `liveUpdates` iOS 17+ (slice 2a) đã chạy trên thiết bị (các app example khởi động nó trên iPhone thật), nhưng self-pause/resume và *giao hàng* nền/suspended chưa được xác nhận từ các fix đã lưu, và một lần OS relaunch thật trong lúc đang có phiên tracking thì vẫn chưa quan sát được (`TODO(live-verify)`)
+- Đã kiểm chứng. Region monitoring `CLMonitor` iOS 17+ (slice 2b): **biên EXIT đã xác minh trên iPhone thật** (2026-12-16): nền ENTER → dwell nhiều giờ → EXIT → ENTER lại, đã lưu. (Bài đi bộ ~500 fence để kiểm re-page vẫn còn chờ, xem M2.)
+- Đã kiểm chứng. Đường `CMMotionActivityManager → onActivity` trên iOS đã xác minh trên iPhone thật (CoreMotion không có trên simulator); nó nhảy đủ nhiều để thúc đẩy phần chống trùng activitychange
+- Đã kiểm chứng. **HTTP batch sync (Android)** đầu-cuối đã xác minh trên thiết bị (2026-12-16): đường queue → `SyncWorker` → `POST` của thư viện đẩy các hàng gieo bằng `insertLocation` tới một server HTTP thật, 2xx làm cạn hàng đợi, và `sync()` trên hàng đợi rỗng là no-op đúng. Cần một fix thật: R8 full mode strip mất `OverwritingInputMerger` của WorkManager, làm mọi job fail trước `doWork()`; consumer ProGuard rules nay giữ mọi `InputMerger`. HTTP sync **iOS** (`SyncService.swift`) vẫn chưa xác minh
 
 > Không nằm trong roadmap đánh số nhưng **đã xong + kiểm chứng**: các audit row `event` (`motionchange`/`geofence`/`activitychange`) và luồng battery-optimization / OEM auto-start. Xem bảng trạng thái trong CLAUDE.md.
 
@@ -31,13 +31,13 @@ Chú thích: ✅ xong · 🟡 đang làm · ⬜ chưa bắt đầu. **Cập nh�
 
 **Không** cần tài khoản Apple Developer Program trả phí ($99/năm) để đóng các khoảng trống xác minh
 iOS ở trên. Một Apple ID miễn phí + provisioning "personal team" của Xcode là đủ để chạy lên iPhone
-của chính bạn, và đủ cho mọi thứ cần xác minh ở đây — vì background location dựa trên một background
+của chính bạn, và đủ cho mọi thứ cần xác minh ở đây, vì background location dựa trên một background
 mode trong `Info.plist` (config plugin đã khai báo sẵn) cộng với một quyền runtime, **không** dựa
 trên entitlement trả phí.
 
 Những gì tài khoản miễn phí chặn: Push Notifications, App Groups, iCloud, Associated Domains, và
 location **push** service extension (`CLLocationPushServiceExtension`). Chỉ cái cuối liên quan tới ta,
-và nó phục vụ đường sống sót sau **force-quit** — vốn là anti-goal cố ý (xem `parity.md`), nên không
+và nó phục vụ đường sống sót sau **force-quit**, vốn là anti-goal cố ý (xem `parity.md`), nên không
 có mục nào trong danh sách xác minh slice 2/3 bị chặn. `liveUpdates`, `CLBackgroundActivitySession`,
 `CLServiceSession(.always)`, geofencing `CLMonitor` và OS background-relaunch đều ký và chạy được.
 
@@ -57,11 +57,11 @@ Những lưu ý quan trọng cho đúng các test này:
 - **Rút cáp trước khi test relaunch.** Debugger của Xcode giữ app sống và che mất hành vi thật
   suspend → terminate → OS-relaunch (`TODO(live-verify)`). Mở app từ màn hình chính, rút cáp, để nó
   tự background/suspend.
-- **Đọc kết quả từ SQLite, không phải UI** — cùng cách dùng trên Android. Lấy app container qua
+- **Đọc kết quả từ SQLite, không phải UI**: cùng cách dùng trên Android. Lấy app container qua
   Xcode → Window → Devices and Simulators → thiết bị → app → "Download Container", và soi các hàng
   `location` (`event`, `geofence_*`, `is_moving`, timestamp). Log trực tiếp qua Console.app, lọc theo app.
 
-Đây là thứ lật hàng OS-terminate/boot trong `parity.md` từ 🟡 sang ✅.
+Đây là thứ lật hàng OS-terminate/boot trong `parity.md` từ "đang làm" sang "xong".
 
 ## Context
 
@@ -104,7 +104,7 @@ Khảo sát code tìm được các vấn đề chính, sẽ được xử lý t
 
 ---
 
-## Phase 0 — Điều kiện tiên quyết (≈1 lượt làm)
+## Phase 0: Điều kiện tiên quyết (≈1 lượt làm)
 
 Mục tiêu: `npm install`, typecheck, unit test hai state machine và example app chạy được trên cả hai nền tảng.
 
@@ -152,23 +152,23 @@ Mục tiêu: `npm install`, typecheck, unit test hai state machine và example a
 
 ---
 
-## Milestone 1 — Viết lại iOS theo tầng (roadmap #1)
+## Milestone 1: Viết lại iOS theo tầng (roadmap #1)
 
 Bám trang "iOS tiered strategy". Floor thực tế là **16.4**, nên có ba tầng:
 
 | Tầng | Điều khiển phần cứng | Quyền | Region | Ai quyết định stop |
 |---|---|---|---|---|
-| 16.4–16.x | `CLLocationManager` (giữ đường cũ, đã sửa bug) | `requestAlwaysAuthorization` | `CLCircularRegion` | `MotionStateMachine` |
+| 16.4-16.x | `CLLocationManager` (giữ đường cũ, đã sửa bug) | `requestAlwaysAuthorization` | `CLCircularRegion` | `MotionStateMachine` |
 | 17 | `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession` | phiên ngầm | `CLMonitor` | nền tảng (machine làm *policy*) |
 | 18+ | như 17 | `CLServiceSession(.always)`, chỉ tạo khi app **ở foreground** | `CLMonitor` | nền tảng |
 
 > **Được `expo-location/next` của chính Expo (SDK 58) xác nhận.** Module mới của Expo được xây đúng
-> trên stack này — `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`, `CLServiceSession(.always)`
-> trên iOS 18+, với relaunch significant-change chỉ ở fallback `CLLocationManager` cũ — điều này xác nhận
+> trên stack này: `CLLocationUpdate.liveUpdates` + `CLBackgroundActivitySession`, `CLServiceSession(.always)`
+> trên iOS 18+, với relaunch significant-change chỉ ở fallback `CLLocationManager` cũ. Điều này xác nhận
 > độc lập cách chia tier ở trên. Chỗ khác biệt cố ý duy nhất: `expo-location/next` **bỏ qua**
 > `CLLocationUpdate.isStationary` và nhường hoàn toàn pause/resume cho OS, trong khi `LiveUpdatesDriver`
 > của ta đọc nó và định tuyến qua `onPlatformStationary` nên `motionchange`, đoạn odometer và row kiểm
-> toán wake đều sống sót. Source của họ là một bản tham chiếu được bảo trì cho slice 3 — nhưng lưu ý
+> toán wake đều sống sót. Source của họ là một bản tham chiếu được bảo trì cho slice 3, nhưng lưu ý
 > đường background của họ tạo `CLServiceSession(.always)` mà **không bảo vệ điều kiện khởi động ở
 > foreground**; hãy giữ kỷ luật của ta. Bản đối chiếu đầy đủ ở `architecture.md` → "iOS: nền tảng giờ đã
 > làm một phần công việc của chúng ta".
@@ -220,7 +220,7 @@ Thiết kế:
 
 ---
 
-## Milestone 2 — Geofence paging (roadmap #2), cả hai nền tảng — 🟡 ĐÃ LÀM, CHƯA verify thiết bị
+## Milestone 2: Geofence paging (roadmap #2), cả hai nền tảng. ĐÃ LÀM, CHƯA verify thiết bị
 
 Đã ship qua 2 PR. Có hai điểm cố ý khác với phác thảo bên dưới:
 
@@ -230,30 +230,30 @@ Thiết kế:
   trên JVM (`GeofencePagerTest`, 7 ca), độc lập thiết bị như state machine.
 - **Ghép vào controller (PR 2):** `TrackingController.repageGeofences()` (cả hai nền tảng) chạy pager, reconcile OS
   monitor, lưu bền tập id đang giám sát (SharedPreferences / UserDefaults), và phát `geofenceschange {on, off}`. Ra
-  khỏi proximity fence dành riêng (`PROXIMITY_ID`) sẽ re-page; đường này chạy **không cần JS** (invariant #4) — chỉ
+  khỏi proximity fence dành riêng (`PROXIMITY_ID`) sẽ re-page; đường này chạy **không cần JS** (invariant #4): chỉ
   đọc SQLite + prefs + fix kích hoạt. Add/remove geofence được chuyển khỏi façade module vào controller (invariant
   #1) để mọi thay đổi đều re-page.
-- **Khác biệt 1 — `geofenceProximityRadius` không phải knob config.** Bán kính proximity được tính để chạm mép gần
+- **Khác biệt 1: `geofenceProximityRadius` không phải knob config.** Bán kính proximity được tính để chạm mép gần
   của geofence *chưa giám sát* gần nhất (sàn ở `MIN_PROXIMITY_RADIUS_M`), nên thiết bị không thể chạm geofence chưa
   giám sát mà không cắt qua proximity fence trước. Một `geofenceProximityRadius` cố định (mặc định thương mại 1000 m)
-  sẽ *phá vỡ* đảm bảo đó trong tập dày — thiết bị vào geofence chưa giám sát trong khi vẫn ở trong proximity fence.
+  sẽ *phá vỡ* đảm bảo đó trong tập dày: thiết bị vào geofence chưa giám sát trong khi vẫn ở trong proximity fence.
   Có thể expose sau dưới dạng override tùy chọn; tự tính bán kính là mặc định an toàn và là lý do không thêm config.
-- **Khác biệt 2 — không có truy vấn SQL "N gần nhất".** Việc xếp hạng nằm trong pager thuần trên `store.geofences()`,
+- **Khác biệt 2: không có truy vấn SQL "N gần nhất".** Việc xếp hạng nằm trong pager thuần trên `store.geofences()`,
   không qua truy vấn bounding-box trong `LocationStore`. Ổn ở quy mô hàng trăm fence; xem lại nếu người dùng nạp hàng
   chục nghìn.
 - **Bất đối xứng reconcile (ghi trong code):** Android re-page *tăng dần* (chỉ (đăng ký lại) fence mới gần nhất) vì
   `GeofencingClient` kích lại initial-enter trigger với bất kỳ fence đăng ký lại nào. Cả hai tầng iOS reconcile theo
   toàn bộ danh sách (đăng ký lại một region đang giám sát không kích lại), nên controller lái iOS bằng một
-  `sync(full)` — việc này đòi dạy `GeofenceEngine.sync` legacy biết reconcile, khớp với tầng CLMonitor.
+  `sync(full)`: việc này đòi dạy `GeofenceEngine.sync` legacy biết reconcile, khớp với tầng CLMonitor.
 
 **Còn phải verify (`TODO(paging-verify)`):** trên máy thật, nạp ~500 fence quanh vị trí, đi ra khỏi proximity fence
 và xác nhận `geofenceschange` cùng ENTER/EXIT trên fence mới. Việc này chịu chung rủi ro OEM chặn broadcast và trễ
-region 3–5 phút như phần còn lại của đường geofence/wake — đừng gọi paging là chạy đầu-cuối cho tới khi có bài test
+region 3-5 phút như phần còn lại của đường geofence/wake. Đừng gọi paging là chạy đầu-cuối cho tới khi có bài test
 đó.
 
 ---
 
-## Milestone 3 — Android headless JS (roadmap #3)
+## Milestone 3: Android headless JS (roadmap #3)
 
 - Hiện thực `HeadlessDispatcher.kt` qua `AppLoaderProvider` / `HeadlessAppLoader` của expo-modules-core 58,
   theo cách `expo-task-manager` làm. Không dùng reflection `HeadlessJsTaskContext`.
@@ -264,82 +264,82 @@ region 3–5 phút như phần còn lại của đường geofence/wake — đ�
   Có kết luận rồi mới code.
 - **Kiểm chứng:** kill process → đi ra khỏi stationary fence → callback `registerHeadlessTask` chạy (xem bằng logcat).
 
-## Milestone 4 — Cheap parity wins (roadmap #4)
+## Milestone 4: Cheap parity wins (roadmap #4)
 
-Gom khoảng 18 option 🟢 trong `docs/parity.md` thành 2–3 batch. Mỗi option chạm đủ 4 nơi: `types.ts`,
+Gom khoảng 18 option nhóm "vài dòng" trong `docs/parity.md` thành 2-3 batch. Mỗi option chạm đủ 4 nơi: `types.ts`,
 `Config.kt`, `Config.swift`, `parity.md`. Option nào ảnh hưởng quyết định thì có test fixture. Đi kèm
 milestone này là phần compliance:
 - `requestPermission()` có bước disclosure (`backgroundPermissionRationale`).
 - Docs coi `enableBackgroundLocation: false` là đường chính.
-- ✅ **Đọc trạng thái auto-start của OEM (độ tin cậy, Android) — đã ship.** `isAutoStartEnabled()` trả về
+- Xong. **Đọc trạng thái auto-start của OEM (độ tin cậy, Android), đã ship.** `isAutoStartEnabled()` trả về
   tri-state (`enabled` / `disabled` / `unknown` cho OEM không hỗ trợ), đọc app-op auto-start (`10008`) của
   MIUI bằng reflection nên `openSettings('autostart')` không còn fire-and-blind; hạ về `unknown` trên ROM
   không phải MIUI hoặc khi API bị dời, thay vì đoán. Đã kiểm chứng trên thiết bị MIUI 12.5 (mapping
   `MODE_ALLOWED`/`MODE_IGNORED` được A/B trên phần cứng). Xem `docs/integration.md` §7 và `docs/parity.md`.
 
-## Milestone 5 — Hiển thị tracking trực tiếp: template notification + điểm mở rộng UI
+## Milestone 5: Hiển thị tracking trực tiếp: template notification + điểm mở rộng UI
 
-UI "live tracking" phong phú — ticker quãng đường/thời lượng trong notification Android, Live Activity của
-iOS, chip Dynamic Island / "Live Updates" (Android 16) — là **điểm nhấn, không phải lõi**, và phần lớn là
+UI "live tracking" phong phú, gồm ticker quãng đường/thời lượng trong notification Android, Live Activity của
+iOS, chip Dynamic Island / "Live Updates" (Android 16), là **điểm nhấn, không phải lõi**, và phần lớn là
 UI của *app*. Dự án giữ nguyên tắc không dựng UI (anti-goal: "một thư viện không nên dựng UI", cùng quy tắc
 từ chối `locationAuthorizationAlert`). Nên milestone này ship **cơ chế, không phải chính sách**: thư viện chỉ
 sở hữu notification bắt buộc của Android, và lộ ra dữ liệu + tín hiệu mà app cần để tự dựng phần còn lại.
 
 Ba tầng, mỗi tầng opt-in; thư viện không bao giờ import ActivityKit hay ship widget:
 
-- **Tier 0 — Baseline (thư viện sở hữu).** Notification FGS bắt buộc của Android có thêm **template** với token
+- **Tier 0: Baseline (thư viện sở hữu).** Notification FGS bắt buộc của Android có thêm **template** với token
   (`{odometer}`, `{distance}`, `{speed}`, `{elapsed}`) để ngay cả mặc định cũng hiện text động. Hạ tầng đã
   ~80%: `TrackingService.buildNotification` đã đọc `config.notificationText`, và `updateNotification(context,
-  isMoving)` đã phát lại khi đổi trạng thái chuyển động — còn thiếu là render template theo odometer trực
+  isMoving)` đã phát lại khi đổi trạng thái chuyển động: còn thiếu là render template theo odometer trực
   tiếp, có **throttle** (không phải mỗi fix ~3s: spam notification + hao pin). Gộp với `locationTemplate`
   (roadmap #4, cùng cơ chế). Tier 0 trên iOS = không gì ngoài pill của OS.
-- **Tier 1 — App điều khiển, foreground/còn sống (đã hỗ trợ).** App lắng nghe các event `onLocation` /
+- **Tier 1: App điều khiển, foreground/còn sống (đã hỗ trợ).** App lắng nghe các event `onLocation` /
   `onMotionChange` sẵn có và tự dựng Live Activity (iOS) / promoted notification (Android). Không cần dựng
-  gì thêm — chỉ cần tiếp tục phát event tốt.
-- **Tier 2 — App điều khiển, background/suspended (phần cần thiết kế).** Live Activity / Live Update phải cập
+  gì thêm: chỉ cần tiếp tục phát event tốt.
+- **Tier 2: App điều khiển, background/suspended (phần cần thiết kế).** Live Activity / Live Update phải cập
   nhật **khi JS đã chết**, nhưng event của ta đi qua JS, vốn dừng ngay khi app suspend. Cách sửa không-UI:
   phát một **tín hiệu phía native ở bước lưu trữ** (không phải ở chỗ emit JS), để nó cũng kích hoạt trên
-  đường headless/wake — invariant #4 (wake chạy không cần JS) và #5 (lưu trước khi emit).
+  đường headless/wake: invariant #4 (wake chạy không cần JS) và #5 (lưu trước khi emit).
   - **iOS:** post một notification `NotificationCenter` (vd `.backgroundGeolocationDidUpdateLocation`) để code
     ActivityKit của app lắng nghe.
   - **Android:** phát local broadcast, hoặc cho app đăng ký một interface kiểu `NotificationContentProvider`
     mà service gọi khi dựng lại notification; tùy chọn `requestPromotedOngoing` trên API 36+ cho chip Live
     Updates trên status bar (nâng cấp tiệm tiến, phụ thuộc OEM).
 
-Không có Tier 2, "lộ event và để họ tự dựng" là một cái bẫy chỉ chạy khi app còn thức — tín hiệu native đó là
+Không có Tier 2, "lộ event và để họ tự dựng" là một cái bẫy chỉ chạy khi app còn thức. Tín hiệu native đó là
 thứ duy nhất ta thực sự nợ app.
 
 Config mới/bị ảnh hưởng: mở rộng `NotificationConfig` (`template`, `promoteOngoing?`), đụng `types.ts`,
 `Config.kt`, `Config.swift`, `docs/parity.md`. **Kiểm chứng** phải gồm một lần chạy *backgrounded*: xác nhận
 text notification Android tiến triển và tín hiệu Tier 2 kích hoạt trên đường wake khi JS vắng mặt.
 
-## Milestone 6 — Deferred
+## Milestone 6: Deferred
 
 `watchPosition`, background `URLSession` trên iOS, logger. Chưa lên kế hoạch chi tiết.
 
-**Fallback `LocationManager` không-GMS — 🟡 ĐÃ LÀM (chỉ location), CHƯA verify trên thiết bị.** Một
+**Fallback `LocationManager` không-GMS: ĐÃ LÀM (chỉ location), CHƯA verify trên thiết bị.** Một
 interface `LocationProvider` (`GmsLocationProvider` / `AndroidLocationProvider`) nay backing cập nhật
 liên tục và single fix, chọn bởi config `locationProvider` (`'auto' | 'gms' | 'android'`, mặc định
 `'auto'` = GMS-nếu-có-else-framework). Phần chọn thuần (`LocationProvider.choose`) có test JVM; đường
 framework `LocationManager` biên dịch và test đơn vị pass nhưng **chưa chạy trên thiết bị không-GMS**.
 Vẫn chỉ-GMS, nên chưa xong cho thiết bị thực sự không-Play-Services: **nhận dạng hoạt động** (không có
-tương đương framework) và **geofencing** (`GeofencingClient` — cơ chế wake đứng yên), theo dõi bằng
+tương đương framework) và **geofencing** (`GeofencingClient`, cơ chế wake đứng yên), theo dõi bằng
 `TODO(gms-free-geofence)`. `play-services-location` vẫn là dep `implementation`, nên đây là công tắc
-runtime, chưa phải binary không-GMS — cùng đánh đổi mà `expo-location/next` chọn.
+runtime, chưa phải binary không-GMS, cùng đánh đổi mà `expo-location/next` chọn.
 
 > **Được `expo-location/next` của Expo (SDK 58) xác nhận.** Module mới của họ ship một `LocationProvider`
-> Android cắm-thay-được — `.Gms()` (fused của Play Services), `.Android()` (framework `LocationManager`,
-> không cần Play Services) và `.Fallback([...])` (thử theo thứ tự) — xác nhận cả nhu cầu lẫn hình hài của
+> Android cắm-thay-được: `.Gms()` (fused của Play Services), `.Android()` (framework `LocationManager`,
+> không cần Play Services) và `.Fallback([...])` (thử theo thứ tự), xác nhận cả nhu cầu lẫn hình hài của
 > đường không-Play-Services, và là bản tham chiếu được bảo trì để làm nốt nửa geofence/activity.
 
-**Opt-out HTTP sync — `enableHttpSync` (`TODO(http-sync-optout)`).** Làm cho *bề mặt khai báo* của
+**Opt-out HTTP sync: `enableHttpSync` (`TODO(http-sync-optout)`).** Làm cho *bề mặt khai báo* của
 uploader có sẵn có thể bỏ được, dành cho các app chỉ luôn tự mang transport của mình (rút queue trong
 JS; xem `architecture.md` "Core và tùy chọn: queue chính là hợp đồng"). Uploader vốn đã nằm im ở runtime
 khi không cấu hình `url`, nên việc này là cắt bớt dấu chân permission / dependency / background-mode mà
 một reviewer của store nhìn thấy, không phải chuyện đúng/sai. Hai tầng, cùng một đánh đổi
 binary-so-với-công-tắc-runtime như đường GMS-free phía trên:
 
-- **Tầng A — opt-out bề mặt khai báo (khả thi, ~1 lượt plugin).** Thêm `enableHttpSync?: boolean`
+- **Tầng A: opt-out bề mặt khai báo (khả thi, ~1 lượt plugin).** Thêm `enableHttpSync?: boolean`
   (mặc định `true`) vào `BackgroundGeolocationPluginProps` trong `plugin/src/index.ts`, luồn vào cả hai
   sub-plugin:
   - Android (`withAndroid.ts`, `buildPermissions`): khi `false`, bỏ `INTERNET` và `ACCESS_NETWORK_STATE`
@@ -351,10 +351,10 @@ binary-so-với-công-tắc-runtime như đường GMS-free phía trên:
     việc này không có rủi ro runtime: nó chỉ thu nhỏ những gì app khai báo. Tài liệu hóa trong `modules.md`
     và `parity.md`.
   - Chi phí: không đáng kể. Điểm tinh tế duy nhất là ưu tiên `enableBackgroundFetch` trên iOS ở trên. Gộp
-    việc này với công việc compliance của Milestone 4 — cùng chủ đề "thu nhỏ bề mặt khai báo" như
+    việc này với công việc compliance của Milestone 4: cùng chủ đề "thu nhỏ bề mặt khai báo" như
     `enableBackgroundLocation: false`.
 
-- **Tầng B — compile-out khỏi binary thật sự (hoãn lại, lớn hơn).** Gỡ `SyncWorker.kt` + dependency
+- **Tầng B: compile-out khỏi binary thật sự (hoãn lại, lớn hơn).** Gỡ `SyncWorker.kt` + dependency
   `androidx.work` và `SyncService.swift` khỏi build để các byte biến mất. Không tương xứng trong một Expo
   module, nên bị hoãn:
   - Android: một config plugin sẽ phải loại trừ source khỏi `sourceSets` và làm cho `androidx.work` trở
