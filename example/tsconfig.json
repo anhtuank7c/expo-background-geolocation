@@ -3,7 +3,10 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "expo-background-geolocation": ["../src/index.ts"]
+      "expo-background-geolocation": ["../src/index.ts"],
+      "expo-file-system/legacy": [
+        "../node_modules/expo/node_modules/expo-file-system/build/legacy/index.d.ts"
+      ]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"]
