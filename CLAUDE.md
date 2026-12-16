@@ -126,9 +126,23 @@ kept being relaunched. Still **not** exercised on device: self-pause/resume, bac
 (code-complete, compiles; only the stop/teardown path has run on a physical iPhone — see the M1 partial
 verification above); iOS foreground/background/suspended *delivery* (has only run on a simulator); iOS
 self-pause/resume and genuine OS relaunch of a terminated app during a tracked session (not exercised on
-device); HTTP sync (no server wired); and the Android boot/headless path (`HeadlessDispatcher` is still a
+device); **iOS** HTTP sync (`SyncService.swift` is not exercised — the Android batch-upload path is now
+verified, see below); and the Android boot/headless path (`HeadlessDispatcher` is still a
 stub). (The Android **field wake path with a battery-optimization exemption** and **user-geofence boundary
 crossing** are now verified — see the A/B follow-up above; without the exemption it does not wake.)
+
+**HTTP batch sync (Android) is now device-verified end to end (2026-12-16).** On the Redmi, the library's
+queue → `SyncWorker` → HTTP path was driven with `insertLocation`-seeded rows against a live HTTP server:
+a single `POST` carried the whole batch (config `params` merged in, `httpRootProperty` wrapping the
+location array), the server's 2xx drained the queue, and a second `sync()` over the empty queue was a
+correct no-op. This required a real fix. Android release builds minify with R8 in full mode, which
+stripped WorkManager's `OverwritingInputMerger` — WorkManager instantiates the WorkSpec's InputMerger
+reflectively by class name, so the job failed with "Could not create Input Merger" and was torn down
+**before** `SyncWorker.doWork()` ever ran. The queue then silently never uploaded in any minified release
+app, the examples included (this is why earlier food-delivery driver runs left no server rows). The
+library's consumer ProGuard rules now keep every `androidx.work.InputMerger`; they already kept the
+`WorkDatabase`, which had fixed only the earlier *launch* crash, not this runtime one. iOS HTTP sync is
+still unverified.
 
 **Do not describe this library as working, tested, feature-complete or production-ready beyond the
 device/simulator-verified foreground path above** — in README, docs, commit messages or npm metadata —
