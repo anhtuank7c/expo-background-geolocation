@@ -1,6 +1,7 @@
 node_modules/
 .expo/
 examples/
+website/
 build/
 plugin/build/
 dist/

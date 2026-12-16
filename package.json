@@ -2,7 +2,7 @@
   "name": "expo-background-geolocation",
   "version": "0.1.1",
   "description": "Battery-conscious background location tracking with motion-based stop detection for Expo. Built on Expo Modules (FusedLocationProvider / CoreLocation), no proprietary binary dependency. MIT.",
-  "homepage": "https://github.com/anhtuank7c/expo-background-geolocation#readme",
+  "homepage": "https://anhtuank7c.github.io/expo-background-geolocation/",
   "bugs": {
     "url": "https://github.com/anhtuank7c/expo-background-geolocation/issues"
   },

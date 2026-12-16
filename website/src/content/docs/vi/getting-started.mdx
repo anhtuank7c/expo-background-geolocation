@@ -1,0 +1,87 @@
+---
+title: Bắt đầu
+description: Cài đặt expo-background-geolocation, thêm config plugin, và xin quyền vị trí đúng cách mà Google Play và App Review yêu cầu.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+Thư viện này là một native module Expo Modules (Kotlin + Swift). Nó cần một [development build](https://docs.expo.dev/develop/development-builds/introduction/) và không chạy được trong Expo Go.
+
+## Cài đặt
+
+<Steps>
+
+1. Thêm gói:
+
+   ```bash
+   npx expo install expo-background-geolocation
+   ```
+
+2. Thêm config plugin vào `app.json`. Các chuỗi ở đây trở thành thông báo xin quyền trên iOS và cũng được hiển thị cho người kiểm duyệt Play, nên hãy viết cho người dùng, không phải cho một biểu mẫu:
+
+   ```json
+   {
+     "expo": {
+       "plugins": [
+         ["expo-background-geolocation", {
+           "locationAlwaysAndWhenInUsePermission": "Chúng tôi ghi lại lộ trình của bạn ở chế độ nền để chuyến đi đầy đủ ngay cả khi app đã đóng.",
+           "motionPermission": "Dữ liệu chuyển động giúp phát hiện khi bạn dừng lại, nhờ đó tiết kiệm rất nhiều pin."
+         }]
+       ]
+     }
+   }
+   ```
+
+3. Build lại app native:
+
+   ```bash
+   npx expo run:android
+   npx expo run:ios
+   ```
+
+</Steps>
+
+## Tùy chọn config plugin
+
+Plugin tự ghi các mục manifest Android và Info.plist iOS. Những tùy chọn thay đổi phần được khai báo:
+
+| Tùy chọn | Mặc định | Tác dụng |
+|---|---|---|
+| `locationAlwaysAndWhenInUsePermission` | chuỗi chung | iOS `NSLocationAlwaysAndWhenInUseUsageDescription`. |
+| `locationWhenInUsePermission` | chuỗi chung | iOS `NSLocationWhenInUseUsageDescription`. |
+| `motionPermission` | chuỗi chung | iOS `NSMotionUsageDescription`, cho nhận diện hoạt động. |
+| `enableBackgroundLocation` | `true` | Khi `false`, quyền vị trí nền và background modes **không** được khai báo. Dùng cho app chỉ dịch vụ tiền cảnh để Play không từ chối vị trí nền mà app không cần. |
+| `enableBatteryOptimizationExemption` | `false` | Khai báo `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` trên Android, cần cho luồng độ tin cậy xin miễn trừ Doze. |
+
+<Aside type="note" title="Vị trí nền có thể tắt, một cách có chủ đích">
+Google Play từ chối vị trí nền cho tính năng mà một dịch vụ tiền cảnh có thể phục vụ. Luồng chỉ-tiền-cảnh là một lựa chọn hạng nhất, được ghi tài liệu, không phải cờ ẩn. Xem [Tuân thủ nền tảng](/expo-background-geolocation/vi/guides/platform-compliance/).
+</Aside>
+
+## Xin quyền
+
+Google Play yêu cầu một **thông báo rõ ràng trước khi xin quyền**: trong sử dụng bình thường, trước hộp thoại hệ thống, bạn phải hiển thị giải thích của riêng mình chứa từ *vị trí* (location) cùng một trong các cụm *nền*, *khi app đã đóng*, *luôn luôn*, hoặc *khi không dùng app*.
+
+<Steps>
+
+1. Hiển thị UI thông báo của bạn và chờ người dùng chấp nhận.
+
+2. Rồi mới gọi thư viện:
+
+   ```ts
+   const status = await BackgroundGeolocation.requestPermission();
+   // status.location là 'always' | 'whenInUse' | 'denied'
+   ```
+
+   Trên Android 10+, hàm này chạy luồng hai bước: vị trí tiền cảnh trước, rồi quyền vị trí nền riêng (trên API 30+ hệ thống đưa bước thứ hai vào Cài đặt).
+
+</Steps>
+
+<Aside type="caution">
+Đừng gọi `requestPermission()` trước khi thông báo của bạn hiện trên màn hình. Thông báo phải xuất hiện trong sử dụng bình thường, trước hộp thoại hệ thống, nếu không bản review của Play có thể từ chối app. Thư viện cố ý không hiển thị UI thay bạn.
+</Aside>
+
+## Tiếp theo
+
+- [Cách dùng](/expo-background-geolocation/vi/usage/) — luồng start/stop đầy đủ và các sự kiện cốt lõi.
+- [Độ tin cậy trên thiết bị thật](/expo-background-geolocation/vi/guides/reliability/) — vì sao vị trí nền chết trên một số OEM Android, và luồng miễn trừ tối ưu hóa pin khắc phục nó.
+- [Những gì đã kiểm chứng](/expo-background-geolocation/vi/reference/status/) — trước khi phụ thuộc vào bất kỳ luồng nào, hãy kiểm tra nó đã thực sự được chạy.

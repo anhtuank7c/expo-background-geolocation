@@ -1,0 +1,93 @@
+---
+title: The route simulator
+description: Replay a route through the real tracking pipeline from a mode preset or your own GPX file, with no device movement. Fixes are tagged mock so they never pollute real data.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Testing background location usually means carrying a phone around a block. The simulator replays a route through the **same** pipeline a real GPS fix takes, so you can exercise tracking from your desk.
+
+<figure class="not-content" style="max-width: 420px; margin-inline: auto;">
+  <img src="/expo-background-geolocation/media/live-tracking.gif" alt="A live map following a simulated driver marker as it moves, a trail behind it" style="width: 100%; border-radius: 18px;" />
+  <figcaption style="text-align:center; font-size: 0.85rem; opacity: 0.8;">The food-delivery example, driven entirely by the simulator.</figcaption>
+</figure>
+
+## What it does, and does not
+
+`startSimulation(route, options?)` starts a tracking session and feeds `route` (two or more `{ latitude, longitude }` points) as synthetic fixes. The motion machine, elastic distance filter, odometer, SQLite persistence and HTTP sync all run exactly as they do for real GPS.
+
+<Aside type="note" title="It is a testing aid, not a mock-location injector">
+The simulator does **not** exercise the platform GPS, the motion and activity sensors, geofence wake, or Doze survival — those need a real device moving. Any geofences keep monitoring the device's *actual* position, not the route. It still needs location permission, because it runs the full foreground service.
+</Aside>
+
+Every emitted `Location` and every persisted or synced row carries `mock: true`, so simulated data is always distinguishable from real.
+
+## Travel modes
+
+Pass a `speed` (metres per second) from `SIMULATION_SPEED_PRESETS` to replay the same route at any pace:
+
+```ts
+import BackgroundGeolocation, { SIMULATION_SPEED_PRESETS } from 'expo-background-geolocation';
+
+await BackgroundGeolocation.startSimulation(route, {
+  speed: SIMULATION_SPEED_PRESETS.motorbike, // walk | run | cycle | motorbike | car | horse
+  interval: 1000, // ms between fixes
+  loop: true,
+});
+
+// later
+await BackgroundGeolocation.stopSimulation();
+```
+
+| Mode | Speed |
+|---|---|
+| `walk` | 1.4 m/s |
+| `run` | 3.0 m/s |
+| `cycle` | 5.5 m/s |
+| `motorbike` | 11.0 m/s |
+| `car` | 14.0 m/s |
+| `horse` | 4.0 m/s |
+
+## Bring your own GPX file
+
+Rather than bundle routes, the library parses a GPX document you supply. `parseGpx(xml)` is dependency-free and does no file I/O itself — you read the file (a document picker, a bundled asset, a fetch) and hand it the text:
+
+```ts
+import BackgroundGeolocation, { parseGpx } from 'expo-background-geolocation';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+
+const picked = await DocumentPicker.getDocumentAsync({ type: 'application/gpx+xml' });
+if (!picked.canceled) {
+  const xml = await FileSystem.readAsStringAsync(picked.assets[0].uri);
+  const route = parseGpx(xml); // SimulationPoint[]
+  await BackgroundGeolocation.startSimulation(route, { speed: SIMULATION_SPEED_PRESETS.cycle });
+}
+```
+
+`parseGpx` prefers `<trkpt>`, then `<rtept>`, then `<wpt>`, in document order, and reads each point's `<time>` when present.
+
+## Replay at the recorded pace
+
+A GPX track with `<time>` tags carries its own varying pace. Set `useRecordedTime: true` to replay it at that pace instead of a constant speed:
+
+```ts
+await BackgroundGeolocation.startSimulation(route, {
+  useRecordedTime: true, // takes effect only if every point has a timestamp
+  timeScale: 10,         // 10 = ten times real time; default 1
+});
+```
+
+If any point lacks a timestamp, it falls back to `speed`. `timeScale` compresses the replay so an hour-long track can run in minutes.
+
+## What has actually been driven
+
+| Piece | Status |
+|---|---|
+| `parseGpx` | <span class="badge ok">Unit-tested</span> on the JVM. |
+| Travel-mode presets on device | <span class="badge ok">Device-verified</span> on Android (a clean Car-then-Walk A/B landed fixes at exactly 14.0 and 1.4 m/s). |
+| Recorded-time replay engine | <span class="badge ok">Unit-tested</span> on the JVM (`SimulatedTrack.sampleAtTime`). |
+| Points to the real pipeline | <span class="badge ok">Device-verified</span> on Android (synthetic fixes through odometer, SQLite and events). |
+| The in-app GPX file picker | <span class="badge part">Not device-exercised</span> — the MIUI document picker blocks UI automation, so the pick itself has not been driven on hardware; the parser and replay beneath it are tested. |
+
+See the full table on the [status page](/expo-background-geolocation/reference/status/).

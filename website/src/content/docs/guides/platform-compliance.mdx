@@ -1,0 +1,36 @@
+---
+title: Platform compliance
+description: What Google Play and Apple App Review require of a background location app, and how this library makes the compliant path the default.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Background location is one of the most scrutinised capabilities on both stores. Compliance is part of this library's API surface, not an afterthought. The full checklist lives in [`docs/platform-compliance.md`](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/platform-compliance.md); this is the shape of it.
+
+## Google Play
+
+**Prominent disclosure before the prompt.** In normal use, before the system location dialog, you must show your own explanation containing the word *location* plus one of *background*, *when the app is closed*, *always in use*, or *when the app is not in use*. The library deliberately does not render this for you — you own the UI and the wording. [Getting started](/expo-background-geolocation/getting-started/#requesting-permission) shows where it goes in the flow.
+
+**Background location must be justifiable.** Play rejects `ACCESS_BACKGROUND_LOCATION` for features a foreground service could serve. So a foreground-service-only build is a first-class, documented path:
+
+```json
+["expo-background-geolocation", { "enableBackgroundLocation": false }]
+```
+
+With that set, the background-location permission and the background modes are not declared at all.
+
+<Aside type="note" title="Opted-out permissions are actively removed">
+A permission that a dependency declares cannot simply be omitted — the Android plugin emits it with `tools:node="remove"` so your merged manifest really does drop it.
+</Aside>
+
+## Apple App Review
+
+**Background modes are opt-in.** The config plugin adds the `location` background mode (needed for `allowsBackgroundLocationUpdates`), but the heavier modes are not enabled by default. There are credible reports that adding `BGProcessingTask` destabilised `CLServiceSession(.always)` delivery on iOS 18, so `fetch`/`processing` are not switched on for you, and location delivery should be re-measured after any change to the background-mode set.
+
+**`Always` authorization needs a reason.** iOS presents the WhenInUse-to-Always upgrade prompt only once per install, and refuses the Always prompt entirely if the usage-description string is missing. The library will not jump to `Always` from `notDetermined` without context, so the prompt is not wasted.
+
+## Force-quit is out of scope, on purpose
+
+Apple documents relaunch of a terminated app only for significant-change, visits and region monitoring, only with `Always`, and as of iOS 26 there are credible reports it no longer happens at all. The only remaining route is a `CLLocationPushServiceExtension` driven by APNs location pushes, which needs a special entitlement and server infrastructure.
+
+This library targets *works while backgrounded or suspended*, not *survives force-quit*. That is a deliberate scope decision, stated plainly rather than quietly omitted. See the [roadmap](/expo-background-geolocation/roadmap/) for what is and is not planned.

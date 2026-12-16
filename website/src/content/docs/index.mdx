@@ -1,0 +1,116 @@
+---
+title: Background Geolocation for Expo
+description: Battery-conscious background location tracking for Expo, on open platform APIs. Motion-based stop detection, geofencing, a durable offline queue and a built-in route simulator. MIT, no proprietary SDK.
+template: splash
+hero:
+  tagline: Background location tracking for Expo, built on Expo Modules over the open platform APIs (FusedLocationProvider and CoreLocation). A motion model that switches the GPS off when you stop, geofencing, a durable SQLite queue with HTTP sync, and a route simulator so you can test without walking. MIT, no proprietary binary.
+  image:
+    html: '<img class="hero-gif" src="/expo-background-geolocation/media/live-tracking.gif" alt="A live map following a driver marker as it moves along a street, a trail drawing behind it" width="260" />'
+  actions:
+    - text: Get started
+      link: /expo-background-geolocation/getting-started/
+      icon: right-arrow
+    - text: What is verified
+      link: /expo-background-geolocation/reference/status/
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/anhtuank7c/expo-background-geolocation
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Early library — read the status first">
+This is a pre-1.0 library. The **Android** tracking path is verified on real hardware; **iOS** is largely verified on a simulator, with only the stop/teardown path exercised on a physical iPhone. The capability table on every page says what has actually been driven and what has not. Start with [What is verified](/expo-background-geolocation/reference/status/) before you build on it.
+</Aside>
+
+## Install
+
+```bash
+npx expo install expo-background-geolocation
+```
+
+It is an Expo Modules native library (Kotlin + Swift), so it needs a development build. It cannot run in Expo Go.
+
+## Track in the background without draining the battery
+
+<CardGrid>
+  <Card title="Motion stop detection" icon="approve-check">
+    A two-state machine demotes to stationary after you stop and turns the location hardware **off** — the battery saving is the hardware going quiet, not a timer. It wakes again on movement. Verified on an Android device.
+  </Card>
+  <Card title="Foreground, background, suspended" icon="rocket">
+    An Android `location` foreground service that stays up for the whole session; iOS continuous updates with a background-relaunch entry point. Surviving force-quit is deliberately out of scope.
+  </Card>
+  <Card title="Geofencing" icon="map-pin">
+    Circular geofences persisted across reboots, with enter/exit events written to the database whether or not JavaScript is alive. Boundary crossing is verified on Android with a battery-optimization exemption.
+  </Card>
+  <Card title="Durable offline queue" icon="list-format">
+    Every fix is written to SQLite before it is emitted, with claim/release semantics so a crash mid-upload loses nothing. HTTP batch sync is verified end to end on Android.
+  </Card>
+  <Card title="Route simulator" icon="random">
+    Replay a route through the real pipeline from mode presets or a GPX file you load, with no device movement. The map above is the simulator driving the example app. [See the simulation guide](/expo-background-geolocation/guides/simulation/).
+  </Card>
+  <Card title="Config plugin, no eject" icon="setting">
+    An Expo config plugin writes the manifest and Info.plist entries, with first-class opt-outs for background location so a foreground-service-only app passes Play review.
+  </Card>
+</CardGrid>
+
+## A route simulator, built in
+
+Testing background location usually means carrying a phone around a block. This library ships a documented simulator: pick a travel mode or load your own GPX file, and synthetic fixes flow through the same `onLocation` pipeline, each row tagged `mock: true` so it never pollutes real data.
+
+<div class="gallery not-content">
+  <figure>
+    <img src="/expo-background-geolocation/media/simulator.gif" alt="Picking a travel mode and starting a route in the example app" loading="lazy" />
+    <figcaption><strong>Pick a mode or a GPX file</strong><span>Walk, cycle, motorbike, car or horse presets, or replay a recorded GPX track at its own pace.</span></figcaption>
+  </figure>
+  <figure>
+    <img src="/expo-background-geolocation/media/live-tracking.gif" alt="A live map following the simulated driver marker" loading="lazy" />
+    <figcaption><strong>Fixes flow through the real pipeline</strong><span>The same odometer, persistence and events as a real device. This is the food-delivery example driven by the simulator.</span></figcaption>
+  </figure>
+</div>
+
+## Quick start
+
+```ts
+import BackgroundGeolocation from 'expo-background-geolocation';
+
+// Module scope, once.
+BackgroundGeolocation.onLocation((location) => {
+  console.log('[location]', location.coords);
+});
+
+await BackgroundGeolocation.ready({
+  desiredAccuracy: -1,
+  distanceFilter: 10,
+  stopTimeout: 5,
+  url: 'https://api.example.com/locations',
+  autoSync: true,
+  stopOnTerminate: false,
+  startOnBoot: true,
+  notification: { title: 'Trip in progress', text: 'Recording your route' },
+});
+
+await BackgroundGeolocation.requestPermission();
+await BackgroundGeolocation.start();
+```
+
+[Usage](/expo-background-geolocation/usage/) has the whole flow, including the prominent-disclosure step Google Play requires before the permission prompt.
+
+## Why not `expo-location/next`?
+
+They sit at different levels. Expo's new location module is a modern platform binding: read a fix, watch while the app is open, receive background fixes through a task. This library is a tracking product built on the same APIs: a motion model that saves battery, a durable queue, geofencing and sync.
+
+Reach for `expo-location/next` when you need *where is the user now, or a stream while the app is open*. Reach for this when you need geofencing, an offline-durable queue, motion-aware battery savings, an odometer, or sync that survives process death. The full option-by-option comparison is in the [parity doc](https://github.com/anhtuank7c/expo-background-geolocation/blob/main/docs/parity.md).
+
+## Open source, no proprietary dependency
+
+It is a from-scratch reimplementation of the feature category served commercially by `react-native-background-geolocation`, with no proprietary binary: everything runs on FusedLocationProvider and CoreLocation. MIT licensed.
+
+<CardGrid>
+  <LinkCard title="Get started" description="Install, the config plugin, permissions and the prominent disclosure" href="/expo-background-geolocation/getting-started/" />
+  <LinkCard title="What is verified" description="The honest capability table: device, simulator, unit-test, unverified" href="/expo-background-geolocation/reference/status/" />
+  <LinkCard title="API reference" description="Every method, event and config option" href="/expo-background-geolocation/reference/api/" />
+  <LinkCard title="Reliability on real devices" description="Battery optimization, OEM auto-start and the wake path" href="/expo-background-geolocation/guides/reliability/" />
+</CardGrid>

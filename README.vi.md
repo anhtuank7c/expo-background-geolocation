@@ -5,6 +5,27 @@
 Theo dõi vị trí nền (background location) tiết kiệm pin cho Expo, xây trên **Expo Modules**
 (Kotlin + Swift, không dùng TurboModule codegen). Giấy phép MIT, không phụ thuộc binary độc quyền nào.
 
+Tài liệu và demo: **[anhtuank7c.github.io/expo-background-geolocation](https://anhtuank7c.github.io/expo-background-geolocation/)**
+
+## Demo
+
+<table>
+<tr>
+<td width="50%" align="center">
+<img src="docs/demo/live-tracking.gif" alt="Bản đồ trực tiếp bám theo điểm tài xế khi di chuyển, để lại vệt đường" width="300" /><br/>
+<sub>App ví dụ food-delivery, điều khiển bởi trình giả lập lộ trình tích hợp sẵn.</sub>
+</td>
+<td width="50%" align="center">
+<img src="docs/demo/simulator.gif" alt="Chọn chế độ di chuyển và bắt đầu một lộ trình trong app ví dụ" width="300" /><br/>
+<sub>Chọn chế độ di chuyển hoặc nạp file GPX. Không cần đi bộ.</sub>
+</td>
+</tr>
+</table>
+
+Các GIF này là bản ghi thật từ một thiết bị Android. Để biết chính xác cái gì đã và chưa được
+kiểm chứng trên phần cứng, hãy đọc bảng trạng thái build bên dưới và
+[trang trạng thái](https://anhtuank7c.github.io/expo-background-geolocation/vi/reference/status/).
+
 ## ⚠️ Trạng thái build — đọc phần này trước
 
 |  | Trạng thái |

@@ -29,6 +29,9 @@ module.exports = defineConfig([
     // Self-contained example projects with their own ESLint/Prettier/tsconfig
     // and their own dependencies — linted inside each, not by the root config.
     'examples/',
+    // The documentation site (Astro + Starlight) has its own toolchain and
+    // uses virtual modules like `astro:content` the root config cannot resolve.
+    'website/',
   ]),
 
   expoConfig,
