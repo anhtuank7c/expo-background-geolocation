@@ -48,6 +48,17 @@ object TrackingController : LocationEngine.Listener {
     /** Last fix seen, so an activitychange audit row can be anchored while stationary. */
     private var lastLocation: AndroidLocation? = null
 
+    /**
+     * Last activity type surfaced to JS / the audit queue, for de-duplication.
+     * The iOS twin's `CMMotionActivityManager` flaps between `unknown` and
+     * `still` every few seconds; without this guard every delivery became an
+     * emitted event and a SQLite row. Kept in step with iOS even though
+     * Android's `ActivityTransition` API is already transition-based, so the
+     * de-dup semantics are identical across platforms. Transient on purpose: a
+     * fresh process re-records the first observed activity.
+     */
+    private var lastEmittedActivity = "unknown"
+
     /** A paging round ran before any fix was available; re-page on the next one. */
     private var pendingGeofenceRepage = false
 
@@ -350,17 +361,27 @@ object TrackingController : LocationEngine.Listener {
     }
 
     override fun onActivity(type: String, confidence: Int) {
-        emit("activitychange", mapOf("type" to type, "confidence" to confidence))
-        // Persist an audit row so the activity timeline survives without JS — in
-        // particular, an activity-triggered wake leaves a trace a geofence-
-        // triggered one does not. Anchored to the last known fix; skipped if we
-        // have never had one.
-        if (appContext.isEnabled) {
-            lastLocation?.let { loc ->
-                val record = loc.toRecord(isMoving = machine.state == MotionStateMachine.State.MOVING)
-                    .copy(event = "activitychange", activityType = type, activityConfidence = confidence)
-                persist(record)
-                maybeSync()
+        // Emit + persist only on a genuine transition. "unknown" is the
+        // recognizer declining to classify, never a real activity, so it is
+        // dropped outright; repeats of the same type are collapsed. This de-dup
+        // is the sole guard against the iOS twin's CoreMotion every-few-seconds
+        // unknown<->still flapping flooding the JS listener and the SQLite audit
+        // queue. The wake decision below still sees every delivery, so detection
+        // latency is unchanged.
+        if (type != "unknown" && type != lastEmittedActivity) {
+            lastEmittedActivity = type
+            emit("activitychange", mapOf("type" to type, "confidence" to confidence))
+            // Persist an audit row so the activity timeline survives without JS — in
+            // particular, an activity-triggered wake leaves a trace a geofence-
+            // triggered one does not. Anchored to the last known fix; skipped if we
+            // have never had one.
+            if (appContext.isEnabled) {
+                lastLocation?.let { loc ->
+                    val record = loc.toRecord(isMoving = machine.state == MotionStateMachine.State.MOVING)
+                        .copy(event = "activitychange", activityType = type, activityConfidence = confidence)
+                    persist(record)
+                    maybeSync()
+                }
             }
         }
         apply(machine.onActivityChange(type, confidence))
