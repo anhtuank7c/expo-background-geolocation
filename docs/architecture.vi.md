@@ -4,6 +4,8 @@
 
 > Diagrams: `diagrams/expo-background-geolocation.drawio`, trang **"Layer architecture"**.
 
+![Kiến trúc phân lớp: sáu lớp trên cả hai nền tảng, với singleton điều phối sống lâu hơn lớp façade module dùng một lần](../diagrams/exports/layer-architecture.png)
+
 ## Phiên bản một đoạn
 
 Một app chỉ nói chuyện với facade TypeScript. Facade gọi một native Expo module, vốn
@@ -247,6 +249,8 @@ gần như không gì.
 
 > Trang diagram: **"Android process lifecycle"**.
 
+![Vòng đời tiến trình Android: đường đánh thức từ khi rời stationary fence qua cổng ACCESS_BACKGROUND_LOCATION, cùng với process death và đường boot](../diagrams/exports/android-process-lifecycle.png)
+
 ### iOS: nền tảng giờ đã làm một phần công việc của chúng ta
 
 `CLLocationUpdate.liveUpdates` (iOS 17+) tự pause khi đứng yên và tự resume trở lại,
@@ -289,6 +293,8 @@ default thay vì fail toàn bộ decode khi thiếu một field. Cho tới khi t
 nó là code đã viết, không phải một tính năng chạy được.
 
 > Trang diagram: **"iOS tiered strategy"**.
+
+![Chiến lược phân tầng iOS: dùng API CoreLocation nào theo deployment target, qua iOS 18+, iOS 17, và iOS 16.4 đến 16.x](../diagrams/exports/ios-tiered-strategy.png)
 
 ## Những gì cố ý không có trong kiến trúc
 

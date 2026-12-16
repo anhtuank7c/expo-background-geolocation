@@ -112,6 +112,8 @@ requires `ACCESS_BACKGROUND_LOCATION`: without it the platform refuses to create
 
 > Page: **Sync pipeline**
 
+![Sync pipeline: a fix through the accuracy gate, odometer, SQLite, a claimed batch, the POST, and delete or release](../diagrams/exports/sync-pipeline.png)
+
 ```
 fix ──▶ accuracy gate ──▶ odometer ──▶ state machine
                                            │
@@ -154,6 +156,8 @@ forever.
 
 > Page: **Geofence paging**
 
+![Geofence paging: monitor the N nearest geofences plus one enclosing proximity fence, and re-page on proximity-fence exit](../diagrams/exports/geofence-paging.png)
+
 User geofences live in SQLite and are re-registered with the OS on `start()`, on boot, and
 after a process restart, because the registry survives reboot but OS registration may not.
 
@@ -180,6 +184,8 @@ silently truncates.
 ## 7. Permission request
 
 > Page: **Permission flow**
+
+![Permission flow: Android's two prompts in their required order, and iOS's single immediately-resolved call](../diagrams/exports/permission-flow.png)
 
 **Android** is two prompts and must be in this order:
 

@@ -11,6 +11,8 @@ Background location is one of the most scrutinised capabilities on both stores. 
 
 **Prominent disclosure before the prompt.** In normal use, before the system location dialog, you must show your own explanation containing the word *location* plus one of *background*, *when the app is closed*, *always in use*, or *when the app is not in use*. The library deliberately does not render this for you. You own the UI and the wording. [Getting started](/expo-background-geolocation/getting-started/#requesting-permission) shows where it goes in the flow.
 
+![Permission flow: Android's two prompts in their required order, and iOS's single immediately-resolved call](/expo-background-geolocation/diagrams/permission-flow.png)
+
 **Background location must be justifiable.** Play rejects `ACCESS_BACKGROUND_LOCATION` for features a foreground service could serve. So a foreground-service-only build is a first-class, documented path:
 
 ```json

@@ -113,6 +113,8 @@ foreground service kiểu `location` từ background, và tracking dừng lại 
 
 > Trang: **Sync pipeline**
 
+![Sync pipeline: một fix qua accuracy gate, odometer, SQLite, một batch đã claim, POST, rồi delete hoặc release](../diagrams/exports/sync-pipeline.png)
+
 ```
 fix ──▶ accuracy gate ──▶ odometer ──▶ state machine
                                            │
@@ -156,6 +158,8 @@ mãi mãi.
 
 > Trang: **Geofence paging**
 
+![Geofence paging: giám sát N geofence gần nhất cộng một proximity fence bao quanh, và re-page khi ra khỏi proximity fence](../diagrams/exports/geofence-paging.png)
+
 Geofence của người dùng nằm trong SQLite và được đăng ký lại với OS khi `start()`, khi boot, và
 sau khi process restart, bởi vì registry sống sót qua reboot nhưng đăng ký với OS thì có thể không.
 
@@ -182,6 +186,8 @@ cảnh báo, Android âm thầm cắt bớt.
 ## 7. Yêu cầu quyền (permission request)
 
 > Trang: **Permission flow**
+
+![Luồng quyền: hai lần prompt của Android theo đúng thứ tự, và lời gọi đơn được resolve ngay của iOS](../diagrams/exports/permission-flow.png)
 
 **Android** là hai lần prompt và phải theo đúng thứ tự này:
 

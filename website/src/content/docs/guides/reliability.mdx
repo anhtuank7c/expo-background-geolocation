@@ -22,6 +22,8 @@ This is not a bug in the wake code. Two independent OS-to-app delivery channels 
 The identical walk, re-run with a battery-optimization exemption applied, **woke the app**: 95 background fixes over about 17 minutes versus **zero** un-exempted, and the user-geofence EXIT and ENTER were recorded. Root cause (OEM suppression) and fix (the exemption) are both confirmed on hardware.
 </Aside>
 
+![Android process lifecycle: the wake path from a stationary-fence exit through the ACCESS_BACKGROUND_LOCATION gate, plus process death and the boot path](/expo-background-geolocation/diagrams/android-process-lifecycle.png)
+
 ## The flow this library ships
 
 Because of that, requesting a Doze exemption and OEM auto-start is a first-class, documented flow, not a hidden flag.

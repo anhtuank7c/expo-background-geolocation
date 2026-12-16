@@ -4,6 +4,8 @@
 
 > Diagrams: `diagrams/expo-background-geolocation.drawio`, page **"Layer architecture"**.
 
+![Layer architecture: the six layers on both platforms, with the orchestration singleton outliving the disposable module facade](../diagrams/exports/layer-architecture.png)
+
 ## The one-paragraph version
 
 An app talks only to the TypeScript facade. The facade calls a native Expo module, which
@@ -252,6 +254,8 @@ almost nothing.
 
 > Diagram page: **"Android process lifecycle"**.
 
+![Android process lifecycle: the wake path from a stationary-fence exit through the ACCESS_BACKGROUND_LOCATION gate, plus process death and the boot path](../diagrams/exports/android-process-lifecycle.png)
+
 ### iOS: the platform now does part of our job
 
 `CLLocationUpdate.liveUpdates` (iOS 17+) pauses itself while stationary and resumes on its
@@ -318,6 +322,8 @@ feature.
 > also keeps the `ios-clmonitor-crash` blast radius on the geofencing feature, not core tracking.
 
 > Diagram page: **"iOS tiered strategy"**.
+
+![iOS tiered strategy: which CoreLocation API is used per deployment target, across iOS 18+, iOS 17, and iOS 16.4 to 16.x](../diagrams/exports/ios-tiered-strategy.png)
 
 ## What is deliberately not in the architecture
 

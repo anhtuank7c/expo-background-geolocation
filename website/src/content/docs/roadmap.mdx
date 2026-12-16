@@ -13,6 +13,8 @@ The iOS 17+ rewrite onto `CLLocationUpdate.liveUpdates`, `CLBackgroundActivitySe
 
 Both platforms cap monitored regions (iOS 20, Android 100), but apps may want thousands. The plan: keep every geofence in SQLite, monitor the nearest N plus one enclosing "proximity" fence, and re-page on exiting it, emitting `geofenceschange` with the on/off split. `TODO(paging)` markers are already in place.
 
+![Geofence paging: monitor the N nearest geofences plus one enclosing proximity fence, and re-page on proximity-fence exit](/expo-background-geolocation/diagrams/geofence-paging.png)
+
 ## 3. Android headless JS
 
 `HeadlessDispatcher` is a stub. Events are persisted and sync regardless, so no data is lost. Only the `registerHeadlessTask` callback does not fire. The integration point is expo-modules-core's `AppLoaderProvider`, with two version-specific hazards to settle first.
