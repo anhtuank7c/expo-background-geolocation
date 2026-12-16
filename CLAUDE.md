@@ -22,7 +22,7 @@ Surviving force-quit is explicitly **out of scope** — see `docs/platform-compl
 | `src/`, `plugin/` TypeScript | compiles clean under `tsc --strict` |
 | `android/` Kotlin | compiles (Gradle `assembleDebug`). First build needed one fix: `requestPermission` passed lambdas to a `Promise`-taking helper |
 | `ios/` Swift | compiles (xcodebuild, Xcode 27.2 / Swift 6.4.2); no changes were needed |
-| On device / simulator | Android (Redmi Note 8 Pro, API 30): foreground **and** background delivery while moving verified on hardware, incl. a no-whitelist / autostart-off run; stop-detection and deep-Doze FGS-survival verified. The stationary→moving wake path does **not** fire on this OEM without a battery-optimization exemption, but **does** fire once exempted (A/B verified — see below), along with user-geofence boundary crossing. The shipped reliability flow is verified on hardware too: the `event` audit-row migration (v1→v2) and `isAutoStartEnabled()` reading MIUI's auto-start app-op. iOS: the foreground path **ran on a simulator** only (iPhone 17, iOS 27.2) |
+| On device / simulator | Android (Redmi Note 8 Pro, API 30): foreground **and** background delivery while moving verified on hardware, incl. a no-whitelist / autostart-off run; stop-detection and deep-Doze FGS-survival verified. The stationary→moving wake path does **not** fire on this OEM without a battery-optimization exemption, but **does** fire once exempted (A/B verified — see below), along with user-geofence boundary crossing. The shipped reliability flow is verified on hardware too: the `event` audit-row migration (v1→v2) and `isAutoStartEnabled()` reading MIUI's auto-start app-op. iOS: the foreground path **ran on a simulator** (iPhone 17, iOS 27.2). First **physical-iPhone** run (12 Pro Max, iOS 27.2): the **stop/teardown path is verified** — after `stop()` the location indicator goes dark, a force-quit app is no longer relaunched, and `start()` re-arms geofences (the stop-indicator `RegionMonitor.teardown()` fix). Background/suspended delivery and the rest of the modern tier are still simulator-only |
 
 The first build pass (2026-12-06) is done. What ran end to end on Android hardware and the iOS
 simulator: the `ready` event over the native→JS bridge, the config plugin's Info.plist / manifest
@@ -110,13 +110,25 @@ boundary firing, or the concurrency changes over the Legacy path — can be exer
 remains for M1 is entirely a **physical-iPhone** verification pass (`TODO(live-verify)`; see the
 free-Apple-ID path in `docs/roadmap.md`).
 
-**Still unverified / known-failing — do not describe these as working:** the entire iOS modern tier
-(code-complete, compiles, but never run on a device — see above); iOS background/suspended delivery
-(iOS has only run on a simulator); HTTP sync (no server wired); and the Android boot/headless path
-(`HeadlessDispatcher` is still a stub). iOS has never run on a physical iPhone. (The Android **field wake
-path with a battery-optimization exemption** and **user-geofence boundary crossing** are now verified — see
-the A/B follow-up above; without the exemption it
-does not wake.)
+**M1 partial physical-iPhone verification (2026-12-16).** The modern tier has now run on a real
+iPhone (12 Pro Max, iOS 27.2). Verified on device: the **stop/teardown path** — `stop()` fully releases
+the modern-tier location clients (`LiveUpdatesDriver.stopUpdates()` invalidates the
+`CLBackgroundActivitySession` / `CLServiceSession`, and `RegionMonitor.teardown()` removes every
+`CLMonitor` identifier, cancels the `events` subscription and drops the monitor instance), so the iOS
+location indicator goes dark, iOS stops relaunching a force-quit app, and `start()` re-arms geofences
+from the SQLite registry. This was a real bug fixed here: the old `stop()` called `removeAll()`, which
+dropped only the monitored conditions and left the named `CLMonitor` + its subscription alive as a
+durable background-location registration — which is why the indicator stayed lit and the force-quit app
+kept being relaunched. Still **not** exercised on device: self-pause/resume, background/suspended
+`liveUpdates` delivery, and a genuine OS relaunch of a terminated app during an active tracked session.
+
+**Still unverified / known-failing — do not describe these as working:** most of the iOS modern tier
+(code-complete, compiles; only the stop/teardown path has run on a physical iPhone — see the M1 partial
+verification above); iOS foreground/background/suspended *delivery* (has only run on a simulator); iOS
+self-pause/resume and genuine OS relaunch of a terminated app during a tracked session (not exercised on
+device); HTTP sync (no server wired); and the Android boot/headless path (`HeadlessDispatcher` is still a
+stub). (The Android **field wake path with a battery-optimization exemption** and **user-geofence boundary
+crossing** are now verified — see the A/B follow-up above; without the exemption it does not wake.)
 
 **Do not describe this library as working, tested, feature-complete or production-ready beyond the
 device/simulator-verified foreground path above** — in README, docs, commit messages or npm metadata —
