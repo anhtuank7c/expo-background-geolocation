@@ -11,6 +11,17 @@ README's build-status table for the current picture.
 
 ## [Unreleased]
 
+### Documentation
+
+- Embedded the rendered architecture and flow diagrams in the docs and the website. The seven
+  `.drawio` pages are exported to PNG and shown inline where each was previously only named, in both
+  English and Vietnamese (#82).
+- Removed em-dashes and other non-ASCII punctuation from the diagram generator so the diagrams match
+  the plain-ASCII style of the rest of the docs. Regenerated the `.drawio` and the exported PNGs (#83).
+
+These are documentation-only changes and do not affect the published package: `docs/`, `diagrams/` and
+`website/` are not part of the npm tarball.
+
 ## [0.1.1] - 2026-12-16
 
 First npm release. The TypeScript, Kotlin and Swift layers compile, and the core tracking path has
