@@ -29,6 +29,15 @@
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
+# WorkManager also instantiates the WorkSpec's InputMerger by reflection, from
+# the class name it stored at enqueue time (the default is
+# androidx.work.OverwritingInputMerger). R8 full mode strips/renames it, so the
+# job fails with "Could not create Input Merger" and WorkerWrapper tears the job
+# down *before* our SyncWorker.doWork() ever runs — the HTTP-sync queue then
+# silently never uploads in a minified release build. Keep every InputMerger by
+# its own name (the <init>() keeps the no-arg constructor Class.newInstance uses).
+-keep class * extends androidx.work.InputMerger { <init>(); }
+
 # WorkManager's internal Room database and its Room-generated implementation,
 # both loaded reflectively.
 -keep class androidx.work.impl.WorkDatabase { *; }
