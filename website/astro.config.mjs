@@ -94,6 +94,21 @@ export default defineConfig({
               translations: { vi: 'expo-morph-menu: nút FAB biến hình cho expo-router' },
               link: 'https://anhtuank7c.github.io/expo-morph-menu/',
             },
+            {
+              label: 'expo-morph-carousel: a liquid carousel with Skia',
+              translations: { vi: 'expo-morph-carousel: carousel hiệu ứng liquid với Skia' },
+              link: 'https://anhtuank7c.github.io/expo-morph-carousel/',
+            },
+            {
+              label: 'expo-stt: speech-to-text, same on every platform',
+              translations: { vi: 'expo-stt: speech-to-text, giống nhau trên mọi nền tảng' },
+              link: 'https://anhtuank7c.github.io/expo-stt/',
+            },
+            {
+              label: 'expo-pdf-reader: a fast PDF reader on PDFium',
+              translations: { vi: 'expo-pdf-reader: trình đọc PDF nhanh trên PDFium' },
+              link: 'https://github.com/anhtuank7c/expo-pdf-reader',
+            },
           ],
         },
       ],
