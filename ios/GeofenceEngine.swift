@@ -98,4 +98,14 @@ final class GeofenceEngine {
       manager.stopMonitoring(for: region)
     }
   }
+
+  func teardown() {
+    // Legacy tier: stop monitoring EVERY region, stationary included. Unlike
+    // removeAll() there is nothing to keep — the session is over. CLCircularRegion
+    // monitoring survives termination, so leaving any region here would keep iOS
+    // relaunching the app and the indicator lit after stop().
+    for region in manager.monitoredRegions {
+      manager.stopMonitoring(for: region)
+    }
+  }
 }

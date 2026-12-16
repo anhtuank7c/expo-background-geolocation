@@ -113,6 +113,10 @@ final class CLMonitorRegionMonitor: RegionMonitor {
     Task { await core.removeAll() }
   }
 
+  func teardown() {
+    Task { await core.teardown() }
+  }
+
   // MARK: - Serial owner of the CLMonitor
 
   @available(iOS 17.0, *)
@@ -274,6 +278,30 @@ final class CLMonitorRegionMonitor: RegionMonitor {
         lastInside[id] = nil
       }
       records.removeAll()
+    }
+
+    func teardown() async {
+      // Reconnect to the durable named monitor even if this process never created
+      // one (a background relaunch while tracking is disabled): the registration
+      // we need to clear lives in CoreLocation's store, keyed by name, not in this
+      // process. ensureMonitor() reconnects without the "already in use" crash,
+      // which only fires for two LIVE instances of one name in the same process.
+      let monitor = await ensureMonitor()
+      // monitoredIdentifiers is what iOS ACTUALLY holds — user fences, the
+      // stationary region, and anything a prior process left behind — so this is
+      // robust against in-memory drift between `records` and the real store.
+      let ids = await monitor.identifiers
+      for id in ids {
+        await monitor.remove(id)
+      }
+      // Drop the live events subscription and the instance. With no conditions
+      // and no subscription, iOS stops treating us as a background-location
+      // client, so the indicator goes dark and a force-quit app is not relaunched.
+      eventsTask?.cancel()
+      eventsTask = nil
+      self.monitor = nil
+      records.removeAll()
+      lastInside.removeAll()
     }
   }
 }
