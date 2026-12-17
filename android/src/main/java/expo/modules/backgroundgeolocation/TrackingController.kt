@@ -147,6 +147,53 @@ object TrackingController : LocationEngine.Listener {
         emit("enabledchange", mapOf("enabled" to true))
     }
 
+    /**
+     * Re-arm an already-enabled session after a process relaunch: a reboot
+     * (BootReceiver) or a START_STICKY service restart. [initialize] only
+     * rebuilds in-memory state; this re-establishes the location engine and/or
+     * the stationary geofence for the restored motion state, which is what
+     * actually keeps tracking alive after an OS kill. Without it, [start] is a
+     * no-op on relaunch (the machine is no longer STOPPED), so the hardware
+     * stays dark and tracking silently dies.
+     *
+     * No-op unless a session is enabled and active (machine not STOPPED) in
+     * location mode with permission. Callers must have run [requireInit] first.
+     * Invariant #4: runs with no JS attached — reads prefs + SQLite only.
+     */
+    fun resume() {
+        if (!appContext.isEnabled) return
+        if (appContext.trackingMode != 1) {
+            // Platform/geofence-only mode: just reconcile the OS geofences.
+            repageGeofences()
+            return
+        }
+        if (machine.state == MotionStateMachine.State.STOPPED) return
+        if (!locationEngine.hasForegroundPermission) {
+            emit("locationerror", mapOf("code" to 1, "message" to "Location permission denied"))
+            return
+        }
+        TrackingService.start(appContext)
+        // The stationary geofence is centred on where the device parked; the
+        // machine does not persist that across a relaunch, so recover the anchor
+        // from the newest persisted fix. Null (empty queue) leaves it unarmed.
+        val anchor = store.query(limit = 1, descending = true).firstOrNull()?.let {
+            MotionStateMachine.Fix(
+                timestamp = it.timestamp,
+                latitude = it.latitude,
+                longitude = it.longitude,
+                accuracy = it.accuracy,
+                speed = it.speed,
+                altitude = it.altitude,
+                heading = it.heading,
+            )
+        }
+        apply(machine.resume(anchor))
+        locationEngine.startActivityUpdates(config)
+        handler.removeCallbacks(ticker)
+        handler.postDelayed(ticker, TICK_INTERVAL_MS)
+        repageGeofences()
+    }
+
     // --- Geofences (public API + paging) -----------------------------------
 
     fun addGeofences(records: List<GeofenceRecord>) {

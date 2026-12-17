@@ -182,6 +182,7 @@ export default function App() {
           activityType: 'fitness',
           stopOnTerminate: false,
           startOnBoot: true,
+          enableHeadless: true, // deliver events to headlessTask.ts when no UI is running
           maxDaysToPersist: 0, // keep forever…
           maxRecordsToPersist: 0, // …and never cap by row count
           debug: true,

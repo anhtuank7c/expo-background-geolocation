@@ -51,9 +51,16 @@ class TrackingService : Service() {
         val config = TrackingController.currentConfig()
         startForegroundCompat(buildNotification(this, config, isMoving = true))
 
-        // START_STICKY so the OS recreates us after a low-memory kill. On a
-        // restart `intent` is null; the controller rebuilds from persisted
-        // state, so there is nothing to carry in the intent.
+        // A null intent is the START_STICKY relaunch after a process kill:
+        // nothing called start(), and initialize() only restored in-memory
+        // state, so re-arm the location engine / stationary geofence for the
+        // restored motion state. A normal start carries a (non-null) intent and
+        // has already armed tracking via the controller, so skip it there.
+        if (intent == null) {
+            TrackingController.resume()
+        }
+
+        // START_STICKY so the OS recreates us after a low-memory kill.
         return START_STICKY
     }
 

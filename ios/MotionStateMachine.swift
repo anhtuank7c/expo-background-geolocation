@@ -166,6 +166,44 @@ final class MotionStateMachine {
     ]
   }
 
+  /// Re-arm hardware for an already-active session after a process relaunch
+  /// (reboot, or an OS relaunch of a terminated app). `restore` only
+  /// re-establishes in-memory state; it does not touch hardware, so without this
+  /// the location clients and stationary region stay dark after a kill and the
+  /// session silently dies. Distinct from `start`, which begins a fresh session
+  /// and is deliberately a no-op unless `.stopped`.
+  ///
+  /// `anchor` is the newest known fix, needed to replace the stationary region
+  /// because the machine does not persist its own lastFix across a relaunch;
+  /// callers pass the last persisted location. It is unused in `.moving`. Returns
+  /// empty for `.stopped`. Keep twin with the Kotlin resume().
+  func resume(anchor: Fix? = nil) -> [Effect] {
+    switch state {
+    case .stopped:
+      return []
+    case .moving:
+      if let anchor { lastFix = anchor }
+      currentDistanceFilter = effectiveDistanceFilter(speed: nil)
+      return [
+        .log("resume → moving (re-arming location)"),
+        .startLocationUpdates(distanceFilter: currentDistanceFilter),
+      ]
+    case .stationary:
+      guard let anchor else {
+        // No fix to centre the region on. Leaving it unarmed is safer than
+        // guessing; the next foreground start or fix re-arms it.
+        return [.log("resume → stationary but no anchor fix; region not re-armed")]
+      }
+      lastFix = anchor
+      return [
+        .log("resume → stationary (re-arming stationary region)"),
+        .setStationaryRegion(
+          latitude: anchor.latitude, longitude: anchor.longitude,
+          radius: config.stationaryRadius),
+      ]
+    }
+  }
+
   func stop() -> [Effect] {
     guard state != .stopped else { return [] }
     state = .stopped

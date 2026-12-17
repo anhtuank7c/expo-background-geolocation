@@ -160,6 +160,11 @@ object HeadlessDispatcher {
             )
             myToRn[myId] = rnId
             rnToMy[rnId] = myId
+            // Positive confirmation for the JS-less wake path: a start here plus
+            // a prompt finish below means a registered task ran end to end. A
+            // finish ~TASK_TIMEOUT_MS later instead means the task never ran (JS
+            // bundle could not load, or no task registered) and RN timed it out.
+            Log.d(TAG, "headless task started: event='$event' myId=$myId rnId=$rnId")
         } catch (e: Exception) {
             // startTask throws if the context was destroyed or (with
             // isAllowedInForeground=false) the app is foregrounded. Neither
@@ -187,6 +192,7 @@ object HeadlessDispatcher {
                         if (myId != null) {
                             myToRn.remove(myId)
                         }
+                        Log.d(TAG, "headless task finished: rnId=$taskId myId=$myId")
                         maybeInvalidate()
                     }
                 },

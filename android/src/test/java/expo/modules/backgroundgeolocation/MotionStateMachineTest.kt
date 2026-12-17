@@ -45,6 +45,51 @@ class MotionStateMachineTest {
         assertTrue(effects.any { it is Effect.StartLocationUpdates })
     }
 
+    // --- resume (process relaunch) -------------------------------------------
+
+    @Test
+    fun `resume in STOPPED is a no-op`() {
+        val m = machine()
+        m.restore(State.STOPPED, odometer = 0f)
+        assertTrue(m.resume().isEmpty())
+        assertEquals(State.STOPPED, m.state)
+    }
+
+    @Test
+    fun `resume re-arms location in restored MOVING where start would no-op`() {
+        val m = machine()
+        m.restore(State.MOVING, odometer = 1234f)
+        // start() guards on STOPPED, so after a relaunch it does nothing (the bug
+        // boot/sticky-restart resume works around)...
+        assertTrue(m.start().isEmpty())
+        // ...but resume() re-arms the location hardware for the restored state.
+        val effects = m.resume()
+        assertEquals(State.MOVING, m.state)
+        assertTrue(effects.any { it is Effect.StartLocationUpdates })
+    }
+
+    @Test
+    fun `resume in STATIONARY with an anchor re-arms the stationary geofence`() {
+        val m = machine()
+        m.restore(State.STATIONARY, odometer = 0f)
+        val effects = m.resume(fix(lat = 1.5, lon = 2.5))
+        assertEquals(State.STATIONARY, m.state)
+        val geofence = effects.filterIsInstance<Effect.SetStationaryGeofence>().single()
+        assertEquals(1.5, geofence.latitude, 0.0)
+        assertEquals(2.5, geofence.longitude, 0.0)
+        // Stationary stays hardware-off: no continuous updates.
+        assertTrue(effects.none { it is Effect.StartLocationUpdates })
+    }
+
+    @Test
+    fun `resume in STATIONARY without an anchor leaves the geofence unarmed`() {
+        val m = machine()
+        m.restore(State.STATIONARY, odometer = 0f)
+        val effects = m.resume(null)
+        assertEquals(State.STATIONARY, m.state)
+        assertTrue(effects.none { it is Effect.SetStationaryGeofence })
+    }
+
     @Test
     fun `stop timer elapsing drives MOVING to STATIONARY`() {
         val m = machine(Config(stopTimeout = 1f)) // 1 minute
