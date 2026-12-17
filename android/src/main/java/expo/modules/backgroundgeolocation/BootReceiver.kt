@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import expo.modules.backgroundgeolocation.Config.Companion.isEnabled
-import expo.modules.backgroundgeolocation.Config.Companion.trackingMode
 
 /**
  * Resumes tracking after reboot or app update, when `startOnBoot` is set.
@@ -27,7 +26,10 @@ class BootReceiver : BroadcastReceiver() {
 
         val engine = LocationEngine(context)
         if (engine.hasBackgroundPermission) {
-            TrackingController.start(context.trackingMode)
+            // resume(), not start(): the session is already enabled and its
+            // motion state was just restored, so start() would be a no-op (it
+            // only arms from STOPPED). resume() re-arms for the restored state.
+            TrackingController.resume()
         } else {
             // Geofences survive reboot in our own DB but not in the OS, so
             // re-register them even when we cannot start the service.

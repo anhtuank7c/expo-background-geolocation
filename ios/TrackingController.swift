@@ -134,7 +134,11 @@ final class TrackingController: NSObject, LocationEngine.Listener, LocationDrive
     } else {
       switch machine.state {
       case .moving:
-        apply(machine.start())
+        // resume(), not start(): the machine was just restored to .moving, and
+        // start() is a no-op unless .stopped, so it would never re-arm the
+        // location client. The anchor is unused in the moving branch. Twin of
+        // the Android TrackingService/BootReceiver resume() path.
+        apply(machine.resume())
       case .stationary:
         // The region survives relaunch in CoreLocation's own store, but
         // re-registering is cheap and guards against it having been evicted.

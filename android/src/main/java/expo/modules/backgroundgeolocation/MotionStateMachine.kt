@@ -188,6 +188,46 @@ class MotionStateMachine(
         )
     }
 
+    /**
+     * Re-arm hardware for an already-active session after a process relaunch
+     * (reboot with startOnBoot, or a START_STICKY service restart). [restore]
+     * only re-establishes in-memory state; it does not touch hardware, so
+     * without this the location engine and stationary geofence stay dark after a
+     * kill and the session silently dies. Distinct from [start], which begins a
+     * fresh session and is deliberately a no-op unless STOPPED.
+     *
+     * [anchor] is the newest known fix, needed to replace the stationary
+     * geofence because the machine does not persist its own lastFix across a
+     * relaunch; callers pass the last persisted location. It is unused in MOVING.
+     * Returns empty for STOPPED.
+     */
+    fun resume(anchor: Fix? = null): List<Effect> = when (state) {
+        State.STOPPED -> emptyList()
+
+        State.MOVING -> {
+            if (anchor != null) lastFix = anchor
+            listOf(
+                Effect.Log("resume → MOVING (re-arming location)"),
+                Effect.StartLocationUpdates(effectiveDistanceFilter(null), config.locationIntervalMs),
+            )
+        }
+
+        State.STATIONARY ->
+            if (anchor == null) {
+                // No fix to centre the geofence on. Leaving it unarmed is safer
+                // than guessing; the next foreground start or fix re-arms it.
+                listOf(Effect.Log("resume → STATIONARY but no anchor fix; geofence not re-armed"))
+            } else {
+                lastFix = anchor
+                listOf(
+                    Effect.Log("resume → STATIONARY (re-arming stationary geofence)"),
+                    Effect.SetStationaryGeofence(
+                        anchor.latitude, anchor.longitude, config.stationaryRadius
+                    ),
+                )
+            }
+    }
+
     fun stop(): List<Effect> {
         if (state == State.STOPPED) return emptyList()
         state = State.STOPPED
